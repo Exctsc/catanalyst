@@ -137,7 +137,7 @@ function Side({ title, state, rows, against, other, otherRows }) {
 }
 
 // Both games side by side, stepped roll by roll. `shared`: just opened from a link.
-export function CompareBoards({ cmp, shared = false, onClose }) {
+export function CompareBoards({ cmp, shared = false, note = null, onClose }) {
   const [at, setAt] = useState(cmp.rolled)
   const step = cmp.steps[at]
   return (
@@ -146,6 +146,7 @@ export function CompareBoards({ cmp, shared = false, onClose }) {
         <Split split={cmp.split} />
         <button className="g-btn g-btn-primary" onClick={onClose}>{shared ? 'Play on from here' : 'Back to the game'}</button>
       </header>
+      {note && <p className="g-note">💬 {note}</p>}
       <div className="g-both-boards">
         <Side title="Real game" state={step.real} rows={step.rows.map(r => r.real)} other={step.line} otherRows={step.rows.map(r => r.line)} />
         <Side title="What if" state={step.line} rows={step.rows.map(r => r.line)} against={step.rows.map(r => r.real)} other={step.real} otherRows={step.rows.map(r => r.real)} />

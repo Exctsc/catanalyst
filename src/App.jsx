@@ -118,7 +118,7 @@ export default function App() {
 
   // A #game=<code> link holds a whole game and the moment to open it at. The
   // code is taken out of the address, so a reload goes on with the saved copy.
-  const [openAt, setOpenAt] = useState(Number.isInteger(reopen?.at) ? reopen : null) // { id, at } for a game opened from a link
+  const [openAt, setOpenAt] = useState(Number.isInteger(reopen?.at) ? reopen : null) // { id, at, note } for a game opened from a link
   useEffect(() => {
     try {
       if (screen === 'game') window.sessionStorage.setItem(OPEN_KEY, JSON.stringify(openAt?.id === currentId ? openAt : { id: currentId }))
@@ -139,11 +139,11 @@ export default function App() {
       added.unshift({ id, name, game, parent })
       return id
     }
-    const { at, real } = shared
+    const { at, real, note } = shared
     const id = keep(shared, real ? { id: keep(real), at: real.at } : undefined)
     setGames(list => [...added, ...list])
     setCurrentId(id)
-    setOpenAt({ id, at })
+    setOpenAt({ id, at, note })
     setScreen('game')
   })
   useEffect(() => {
@@ -160,9 +160,9 @@ export default function App() {
 
   // The link that opens the current game after `at` moves, or null if it is too
   // long. A what-if line brings its real game along, to compare the two.
-  async function shareCurrent(at) {
+  async function shareCurrent(at, note) {
     const origin = current.parent && games.find(g => g.id === current.parent.id)
-    const code = await encodeShare({ name: current.name, game: current.game, at, real: origin ? { ...origin, at: current.parent.at } : null })
+    const code = await encodeShare({ name: current.name, game: current.game, at, note, real: origin ? { ...origin, at: current.parent.at } : null })
     return code && shareLink(code, window.location.origin + window.location.pathname)
   }
 
@@ -343,6 +343,7 @@ export default function App() {
       <GameScreen
         key={openAt?.id === current.id ? `${current.id} at ${openAt.at}` : current.id}
         startAt={openAt?.id === current.id ? openAt.at : null}
+        startNote={openAt?.id === current.id ? openAt.note : null}
         startEditing={editFirst?.id === current.id} picture={editFirst?.id === current.id ? editFirst.picture : null}
         game={current.game} setGame={setGame} online={online} onShare={shareCurrent}
         parent={current.parent ? { game: origin?.game, at: current.parent.at } : null}

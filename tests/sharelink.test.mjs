@@ -1,6 +1,6 @@
 // A whole game, opened at one exact moment, packed into a link.
 import { isDeepStrictEqual } from 'node:util';
-import { encodeShare, decodeShare } from '../src/game/shareLink.js';
+import { NOTE_MAX, encodeShare, decodeShare } from '../src/game/shareLink.js';
 import { newGame, applyAction, replay } from '../src/game/engine.js';
 import { whatIf, compareLines } from '../src/game/whatif.js';
 import { generateBoard } from '../src/game/boardGen.js';
@@ -92,6 +92,17 @@ for (const [what, code] of [['nothing', ''], ['junk', 'hello'], ['a cut off link
 const bomb = Buffer.from(await new Response(new Blob([new Uint8Array(60_000_000)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()).toString('base64url');
 check('a link that unpacks to something huge is refused', typeof await decodeShare(bomb) === 'string');
 check('states along the way match too', isDeepStrictEqual(replay((await back(real)).game.options, real.actions).states[40], replay(real.options, real.actions).states[40]));
+
+// A note for whoever opens the link.
+{
+  const note = 'Orange to move. Ore or brick?\nÉ 漢';
+  check('a note comes along', (await back(real, { at: 40, note })).note === 'Orange to move. Ore or brick? É 漢');
+  const pairNote = await back(longLine, { note: 'Which one?', real: { name: 'Final', game: real, at: 200 } });
+  check('next to the real game too', pairNote.note === 'Which one?' && same(pairNote.real, real));
+  check('no note is no note', (await back(real)).note === null && (await back(real, { note: '  \n ' })).note === null);
+  check('a link without one is as short as before', await encodeShare({ name: 'n', game: real }) === await encodeShare({ name: 'n', game: real, note: ' ' }) && await encodeShare({ name: 'n', game: real }) === await encodeShare({ name: 'n', game: real, note: null }));
+  check('a long note is cut', [...(await back(start, { note: '漢'.repeat(999) })).note].length === NOTE_MAX);
+}
 
 // The real game was taken back past the cut: the line still goes, without it.
 {

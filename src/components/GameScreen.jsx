@@ -3,6 +3,7 @@ import { applyAction, undo, replay, playerTurns, replayStops, leftEditing, dispa
 import { boardPieces } from '../game/gameState'
 import { compareLines, moveText, playReal, playRound, leftOut } from '../game/whatif'
 import { editProblem, draftEdits, clickEdit, NAME_MAX, TURN_MAX, positionWarnings } from '../game/sandbox'
+import { NOTE_MAX } from '../game/shareLink'
 import { DEV_META, DEV_ORDER } from './devMeta'
 import ShowBoard from './ShowBoard'
 import { PIECE_LIMITS, vpCardCount } from '../game/gameActions'
@@ -585,7 +586,7 @@ function GameLog({ log, shown, players, onPick }) {
 
 // The play screen. `game` is the engine record { options, actions, state };
 // every change is handed back through setGame.
-export default function GameScreen({ game, setGame, online = null, parent = null, onHostOnline, onHome, onWhatIf, onRetry, onOpenParent, onExport, onShare, startAt = null, startEditing = false, picture = null }) {
+export default function GameScreen({ game, setGame, online = null, parent = null, onHostOnline, onHome, onWhatIf, onRetry, onOpenParent, onExport, onShare, startAt = null, startNote = null, startEditing = false, picture = null }) {
   // Which seats this screen plays: all of them offline; online, the host plays
   // untaken seats and a guest the seats they took.
   const owns = i => !online || online.seats[i] === (online.role === 'host' ? null : online.myId)
@@ -604,10 +605,12 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const [tracing, setTracing] = useState(picture !== null)
   const [doubt, setDoubt] = useState(picture?.doubt ?? [])
   const [copyLink, setCopyLink] = useState(null) // a share link the browser would not copy
-  const [copied, setCopied] = useState(false)
+  const [noting, setNoting] = useState(false) // writing a note to go with the link
+  const [greeting, setGreeting] = useState(startAt !== null) // the words on a game opened from a link, until closed
+  const [copied, setCopied] = useState(null) // what the message about a copied link says
   useEffect(() => {
     if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 4000)
+    const timer = setTimeout(() => setCopied(null), 7000)
     return () => clearTimeout(timer)
   }, [copied])
   const replayStates = useMemo(
@@ -958,13 +961,14 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
   // Copy a link that opens this game at the moment on screen. Where the browser
   // won't let a page copy, the link is shown to copy by hand.
-  async function share() {
+  async function copyLinkWith(note) {
     setMenuOpen(false)
-    const link = await onShare(replaying ? replayAt : game.actions.length)
+    setNoting(false)
+    const link = await onShare(replaying ? replayAt : game.actions.length, note)
     if (!link) { setMessage('This game is too long for a link. Use Export instead.'); return }
     try {
       await navigator.clipboard.writeText(link)
-      setCopied(true)
+      setCopied(note ? 'Link copied, with your note' : cmp && !replaying ? 'Link copied. It opens both boards side by side' : 'Link copied. It opens the game at this exact moment')
     } catch {
       setCopyLink(link)
     }
@@ -995,7 +999,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         const error = onWhatIf(replayAt, fresh)
         if (error) setMessage(error)
       }}
-      onShare={share}
+      onShare={() => copyLinkWith(null)}
       onExit={() => setReplayAt(null)}
     />
   )
@@ -1003,7 +1007,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const gameButtons = !sandbox && !replaying && !guest && (
     <>
       {!online && <button className="g-btn g-btn-primary" onClick={() => { setMenuOpen(false); onHostOnline() }}>Play online</button>}
-      <button className="g-btn" onClick={share}>Share</button>
+      <button className="g-btn" onClick={() => copyLinkWith(null)}>Share</button>
       <button className="g-btn" onClick={onExport}>Export</button>
       <button className="g-btn" onClick={() => openReplay(game.actions.length)}>
         Replay
@@ -1044,7 +1048,20 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
       <div className="g-body">
         <main className="g-center">
-          {copied && <div className="g-toast g-toast-ok" role="status">{cmp && !replaying ? 'Link copied. It opens both boards side by side' : 'Link copied. It opens the game at this exact moment'}</div>}
+          {copied && <div className="g-toast g-toast-ok" role="status">{copied} <button className="g-btn" onClick={() => { setCopied(null); setNoting(true) }}>💬 Add a note</button></div>}
+          {noting && (
+            <form className="g-toast g-copy-link" onSubmit={e => { e.preventDefault(); copyLinkWith(e.target.elements.note.value) }}>
+              <label>What do you want to say to whoever opens it?<input type="text" name="note" maxLength={NOTE_MAX} autoFocus placeholder="Orange to move. What would you build?" /></label>
+              <button className="g-btn g-btn-primary">Copy link</button>
+              <button type="button" className="g-panel-close" onClick={() => setNoting(false)} aria-label="Close">×</button>
+            </form>
+          )}
+          {greeting && !sandbox && (
+            <div className="g-toast g-copy-link g-greeting" role="status">
+              <span>{startNote ? `💬 ${startNote}` : 'Someone shared this game with you. Play on or press What if: it does not change theirs.'}</span>
+              <button className="g-panel-close" onClick={() => setGreeting(false)} aria-label="Close">×</button>
+            </div>
+          )}
           {copyLink && (
             <div className="g-toast g-copy-link">
               <label>Copy this link<input type="text" readOnly value={copyLink} autoFocus onFocus={e => e.target.select()} /></label>
@@ -1163,7 +1180,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           onClose={() => setShowing(false)}
         />
       )}
-      {comparing && cmp && <CompareBoards key={cmp.rolled} cmp={cmp} shared={shared} onClose={() => { setComparing(false); setShared(false) }} />}
+      {comparing && cmp && <CompareBoards key={cmp.rolled} cmp={cmp} shared={shared} note={shared ? startNote : null} onClose={() => { setComparing(false); setShared(false) }} />}
 
       <footer className="g-tray">
         <button className="g-tray-toggle" onClick={() => setTrayOpen(o => !o)} aria-expanded={trayOpen}>

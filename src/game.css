@@ -109,7 +109,7 @@
   font-size: 16px;
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  z-index: 5;
+  z-index: 12; /* over the "wins!" banner */
 }
 .g-winner {
   position: absolute;
@@ -1129,6 +1129,10 @@ a.g-btn {
   .g-zoom-level { display: none; }
   .g-board-hint { left: 8px; top: 8px; font-size: 13px; max-width: 200px; }
   .g-toast { top: 8px; font-size: 14px; max-width: 90vw; }
+  .g-toast.g-copy-link { flex-wrap: wrap; width: calc(100vw - 16px); max-width: none; box-sizing: border-box; }
+  .g-toast.g-copy-link > label, .g-toast.g-copy-link > span { flex: 1 1 0; min-width: 0; }
+  .g-toast.g-copy-link input { width: 100%; box-sizing: border-box; font-size: 16px; }
+  .g-toast.g-copy-link .g-btn { order: 1; flex: 1 1 100%; }
 
   /* Home: smaller type, saved games stack name over buttons. */
   .g-home { padding: 16px 10px; }
@@ -1187,6 +1191,10 @@ a.g-btn {
 .g-copy-link { background: var(--g-panel); border: 1px solid var(--g-border); display: flex; align-items: flex-start; gap: 8px; }
 .g-copy-link label { display: flex; flex-direction: column; gap: 6px; }
 .g-copy-link input { width: min(420px, 70vw); font-size: 15px; padding: 8px; }
+.g-copy-link .g-btn { align-self: flex-end; flex-shrink: 0; }
+.g-toast-ok { display: flex; align-items: center; gap: 12px; }
+.g-greeting { font-size: 17px; line-height: 1.45; width: max-content; max-width: min(560px, 90%); overflow-wrap: anywhere; }
+.g-note { margin: 0; padding: 10px 18px; font-size: 18px; font-weight: 600; line-height: 1.4; background: var(--g-panel-2); overflow-wrap: anywhere; }
 .g-replay-end .g-btn { flex: 1 1 0; }
 .g-replay-head { justify-content: space-between; }
 .g-replay-head select { padding: 6px 8px; font-size: 15px; border-radius: 6px; background: var(--g-panel-2); color: var(--g-text); border: 1px solid var(--g-border); }

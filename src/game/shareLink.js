@@ -124,31 +124,35 @@ async function inflate(bytes) {
 }
 
 const shortName = name => [...String(name ?? '')].slice(0, 120).join('');
+// A word to whoever opens the link, on one line; null if there is none.
+export const NOTE_MAX = 200;
+const tidyNote = note => (typeof note === 'string' && [...note.replace(/\s+/g, ' ').trim()].slice(0, NOTE_MAX).join('')) || null;
 
 // The code for a game opened after `at` moves, or null if it is too long to share.
 // For a what-if line, `real` is { name, game, at }: the game it was cut from and
 // after how many moves. Only the real moves after the cut are added.
-export async function encodeShare({ name, game, at = game.actions.length, real = null }) {
+export async function encodeShare({ name, game, at = game.actions.length, real = null, note = null }) {
   if (game.actions.length > MAX_MOVES || real?.game.actions.length > MAX_MOVES) return null;
   const start = g => JSON.stringify([g.options, g.actions.slice(0, real.at)]);
   const withReal = real && start(real.game) === start(game);
   const { seed, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [], rules = 1, twist = null } = game.options;
-  const code = encodeBoard(board);
+  const code = encodeBoard(board), words = tidyNote(note);
   return toBase64(await deflate(JSON.stringify([
     VERSION, shortName(name), at, rules, seed, DICE_MODES.indexOf(diceMode), formatDiceQueue(diceQueue), twist,
     equal(decodeBoard(code), board) ? code : board,
     packMoves(game.options, game.actions),
-    ...(withReal ? [[shortName(real.name), real.at, packMoves(game.options, real.game.actions, real.at)]] : []),
+    ...(withReal ? [[shortName(real.name), real.at, packMoves(game.options, real.game.actions, real.at)]] : words ? [null] : []),
+    ...(words ? [words] : []),
   ])));
 }
 
-// Returns { name, game, at, real }, or a message saying why the link can't be opened.
+// Returns { name, game, at, real, note }, or a message saying why the link can't be opened.
 export async function decodeShare(code) {
   if (typeof code !== 'string' || !/^[\w-]+$/.test(code)) return BROKEN;
   try {
     const data = JSON.parse(await inflate(fromBase64(code)));
     if (!Array.isArray(data)) return BROKEN;
-    const [version, name, at, rules, seed, dice, queue, twist, board, moves, realPart = null] = data;
+    const [version, name, at, rules, seed, dice, queue, twist, board, moves, realPart = null, note = null] = data;
     if (version !== VERSION) return 'This link was made by a newer version. Reload the page and try again.';
     const raw = {
       seed, rules, diceMode: DICE_MODES[dice], diceQueue: parseDiceScript(String(queue)), twist,
@@ -174,6 +178,7 @@ export async function decodeShare(code) {
       name: title(name, 'Shared game'),
       game,
       real,
+      note: tidyNote(note),
       at: Number.isInteger(at) ? Math.max(0, Math.min(actions.length, at)) : actions.length,
     };
   } catch {
