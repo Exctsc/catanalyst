@@ -20,7 +20,12 @@
 - **The board is drawn on sheets**, bottom to top: `.g-sea-bed`, `.g-water` (two wave patterns that slide), `.g-land` (tiles, numbers,
   ports, light), `.g-island` (robber, roads, houses, places to press), `Sea` (surf) and `Lanterns`. A move only draws `.g-island` again.
   Boards that stand still and exported pictures (`savePicture.js`) draw it all in one svg.
-- **On a wide screen the sea runs under everything** and the panels float on it; a phone keeps its bars.
+- **On a wide screen the sea runs under everything** and the panels float on it; a phone keeps its bars. `.g-game` is a grid there (last part of
+  `game.css`): the hand and the dev cards on the left, the island over the whole height, players and buttons on the right. `.g-body` and `.g-tray` are
+  `display: contents`. With `.g-foot` (a replay, a win) a strip lies along the bottom. Whatever opens for a choice lies over the log, never over the island.
+- **`Verdict.jsx` is the page behind "What cost the game?"**: `game/headline.js` picks the one line that is said large, `game/viewOf.js` works out how
+  the camera flies to the spot (both tested), the rest are cards. The page opens from the win and from the Analysis tab.
+- **Nothing gives a roll away before the dice lie still**: `useLanded` in `GameScreen.jsx` keeps hands, scores and the log on the state before it.
 - `Twin.jsx` is one island that tears into two along a seam: the comparison (`Compare.jsx`) and the home screen (`Hero.jsx`) use it. The dice
   stand on the seam because both games get the same ones. `compareLines` says per roll what each game was paid (`pays`) and by how much
   they are apart (`gap`), and keeps the shared moves before the fork (`trail`).
@@ -28,7 +33,7 @@
   aloud (tested); `HexBoard` gathers the places from whatever can be pressed at that moment.
 - Keep `:has()` off `:root` and off anything that wraps the board: it made every step of a replay restyle the whole page.
 - `Dice.jsx` CSS cubes; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx` the replay's strip (data in `game/timeline.js`);
-  `Compare.jsx` both games and the fork chart. The strip's signs are drawn once: only the handle knows where the replay stands.
+  `Compare.jsx` both games, one tile a player and the road that forks (`forkSigns`). The strip's signs are drawn once: only the handle knows where the replay stands.
 - What a scrub step does not change must stay the same object: `Land`, `Port`, `Road`, the houses and the log are memoised, and
   the log and the sounds wait while the handle is held.
 - **The light follows the leader.** `hour(state)` in `game/events.js` goes from morning (0) to dusk (4, at nine points on view); night (5)
@@ -39,6 +44,7 @@
   svg draws the whole board again every frame, so those are short, and the change of light goes in nine steps.
 - `Hero.jsx` replays turn 75 of a game the test bots played: what happened, and the same position with one more road.
 - `Analysis.jsx`: pips, rolls and where the cards came from. The header's other buttons are in one menu (`#more`, a popover).
+- When every development card nobody has seen is a victory point, buying one is certain, and the search counts it so.
 - `game/verdict.js` runs in a worker. `game/winline.js` is the search; `tests/win-oracle.mjs` is the slow one it is checked against.
 - Fonts: Alegreya Sans and Alegreya (SIL Open Font License, `src/fonts/OFL.txt`), served from here.
 
@@ -402,7 +408,7 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   colour goes to the player it looks most like. A reading that breaks the rules a lot (roads that lead to no building)
   is dropped whole. The robber, hands and dev cards are not read.
 - **Reload** opens the same game again, at the shared moment if it came from a link (`sessionStorage`, `catanalyst.open`).
-- **What cost the game?** (`reasons.js`, `moments.js`, `Moments.jsx`, Analysis tab): both players' final points and when the winner went
+- **What cost the game?** (`reasons.js`, `moments.js`, `Verdict.jsx`): both players' final points and when the winner went
   ahead for good, how close the last turn came to a tenth point (`missed` or `short`), what a player never produced, how late they grew, dice against average, the robber. Then the turns: turns that ended with a city or settlement still
   possible, cards lost to a 7 (with the hand the turn ended on), Longest Road or Largest Army lost. Facts, no verdict.
 - **Log lines are buttons**: each opens the replay just before that move. In a replay the lines still to come are faint.
