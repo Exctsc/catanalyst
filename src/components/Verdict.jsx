@@ -2,17 +2,18 @@
 // won, and shows the place of whatever is pressed. Beside it the one thing to say, large, and the facts under it.
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { City, Settlement, RoadIcon, DevCardIcon, Robber } from './BoardArt'
-import { MiniCard } from './Cards'
+import { MiniCard, CardFace } from './Cards'
 import Icon from './Icons'
 import HexBoard from './HexBoard'
 import { headline } from '../game/headline'
 import { BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 import { boardPieces } from '../game/gameState'
-import { countPoints, hour, COUNT } from '../game/events'
+import { hour } from '../game/events'
+import { vpCardCount } from '../game/gameActions'
 import { RESOURCES } from '../game/analysis'
 import { legalSpots } from '../game/engine'
 import { countedFrom } from '../game/reasons'
-import { lineSteps, lineText, lineMarks, lineSaid, playOut, gained, oddsText } from '../game/lineWords'
+import { lineSteps, lineText, lineMarks, lineSaid, playOut, gained, cardMoves, oddsText } from '../game/lineWords'
 
 const byTrading = trades => (trades ? ` by trading ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}` : '')
 const WORDS = {
@@ -81,11 +82,11 @@ function Step({ step, colour }) {
   )
 }
 
-// What a chance hung on.
-function chanceWords({ gamble }, state) {
-  const { good, of } = gamble
-  if (gamble.kind === 'steal') return `${good} of the ${of} cards ${state.players[gamble.victim].name} held win${good === 1 ? 's' : ''}`
-  return `${good} of the ${of} dev cards nobody has seen win${good === 1 ? 's' : ''}${gamble.need > 1 ? `, and it takes ${gamble.need}` : ''}`
+// What a chance hung on, and whether it would have come.
+function chanceWords({ gamble, was }, state) {
+  const { good, of } = gamble, card = gamble.kind === 'steal' ? 'card they would have taken' : 'next card'
+  const what = gamble.kind === 'steal' ? `cards ${state.players[gamble.victim].name} held` : 'dev cards nobody had seen'
+  return `${good} of the ${of} ${what} would have won it${gamble.need > 1 ? `, and it took ${gamble.need} of them` : ''}. The ${card} was ${was ? 'one' : 'not one'} of them`
 }
 
 // What another place for the robber would have done, on the loser's last turn.
@@ -108,16 +109,16 @@ function finishWords({ winner, how, came, robber }, players, who) {
 }
 
 // One number for every player, as bars in their colours: whose page it is stands out.
-function Bars({ values, who, players, sign = false }) {
+function Bars({ values, who, players, of, sign = false }) {
   const most = Math.max(1, ...values.map(v => Math.abs(v ?? 0))), below = values.some(v => v < 0), above = values.some(v => v > 0)
   return (
-    <span className={`g-bars${below ? ' g-bars-below' : ''}${below && above ? ' g-bars-both' : ''}`} aria-hidden="true">
+    <span className="g-bars-of" aria-hidden="true"><span className={`g-bars${below ? ' g-bars-below' : ''}${below && above ? ' g-bars-both' : ''}`}>
       {values.map((v, i) => (
         <span key={i} className={i === who ? 'g-bar g-bar-who' : 'g-bar'} style={{ '--who': players[i].colour, '--long': Math.abs(v ?? 0) / most }}>
           <i className={v < 0 ? 'g-bar-low' : undefined} /><b>{v === null ? 'never' : v < 0 ? `−${-v}` : sign && v > 0 ? `+${v}` : v}</b>
         </span>
       ))}
-    </span>
+    </span><small>{of}</small></span>
   )
 }
 
@@ -140,18 +141,18 @@ function factOf(r, who, players, from, finish) {
   }
   if (r.kind === 'slow') return {
     title: r.turn === null ? 'Never built a new settlement or city' : `First new settlement or city on turn ${r.turn}`, more: `${players[r.best.player].name} had one on turn ${r.best.turn}.`,
-    picture: <Bars values={r.all} who={who} players={players} />,
+    picture: <Bars values={r.all} who={who} players={players} of="first build, turn" />,
   }
   if (r.kind === 'dice') {
     const off = r.all.map(d => Math.round(d.got - d.expected)), mine = off[who]
     return {
       title: mine === 0 ? 'Average dice' : `${cards(Math.abs(mine))} ${mine < 0 ? 'fewer' : 'more'} than average dice`, more: `The dice paid them ${r.got}. Their numbers bring ${Math.round(r.expected)} on average.`,
-      picture: <Bars values={off} who={who} players={players} sign />,
+      picture: <Bars values={off} who={who} players={players} of="cards from luck" sign />,
     }
   }
   return {
     title: `${cards(r.stolen + r.blocked)} lost to the robber`, more: `${r.stolen} stolen, ${r.blocked} blocked.${r.most ? ' The most at the table.' : ''}`,
-    picture: <Bars values={r.all} who={who} players={players} />,
+    picture: <Bars values={r.all} who={who} players={players} of="cards lost" />,
   }
 }
 
@@ -177,29 +178,45 @@ function spotsFor(state, who, build) {
 }
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const FIRST = 1100, EACH = 950
+const FIRST = 1200, EACH = 1500 // long enough to see which cards went
 
-// The island. With a line it plays its moves one after another, and if they win, counts the points as at a real win.
+// The hand a line is played from: at every move the cards that go and the cards that come.
+function StageHand({ frames, at, who }) {
+  const { resources, devCards } = frames[at].state.players[who], moved = at ? cardMoves(frames[at - 1].state, frames[at].state, who) : {}
+  const cards = [...RESOURCES.map(r => [r, resources[r]]), ...(devCards.length || frames.at(-1).state.players[who].devCards.length ? [['dev', devCards.length]] : [])]
+  return (
+    <div className="g-stage-hand">
+      {cards.map(([card, n]) => (
+        <span key={card} className={`g-stage-card${n || moved[card] ? '' : ' g-stage-none'}${moved[card] ? ' g-stage-hot' : ''}`} title={card === 'dev' ? 'Dev cards' : card}>
+          {card === 'dev' ? <svg className="g-mini-art" viewBox="-19 -16 38 32" aria-hidden="true"><DevCardIcon /></svg> : <CardFace card={card} />}<b>{n}</b>
+          {moved[card] && <i key={at} className={`g-stage-moved${moved[card] < 0 ? ' g-stage-less' : ''}`} style={{ fontStyle: 'normal' }}>{moved[card] < 0 ? `−${-moved[card]}` : `+${moved[card]}`}</i>}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+const pointsOf = (state, who) => state.players[who].victoryPoints + vpCardCount(state.players[who])
+
+// The island. With a line it plays its moves one after another: what is new on it stays marked, the hand under it
+// shows the cards that go and come, and if the line wins, the points climb to ten.
 function Stage({ state, line, sure, odds, marks = [], who, turn, text, back, onBack }) {
   const frames = useMemo(() => playOut(state, line ?? []), [state, line]), last = frames.length - 1, colour = state.players[who].colour
   const [run, setRun] = useState(0), [at, setAt] = useState(() => (calm() ? last : 0))
-  const steps = useMemo(() => (sure ? countPoints(frames[last].state, who) : []), [sure, frames, last, who]), counted = last + 1 // once the count is over
   useEffect(() => {
-    if (at >= (sure && !calm() ? counted : last)) return
-    const wait = at === 0 ? FIRST : at < last ? EACH : COUNT.start + steps.length * COUNT.step + 3400
-    const timer = setTimeout(() => setAt(at + 1), wait)
+    if (at >= last) return
+    const timer = setTimeout(() => setAt(at + 1), at === 0 ? FIRST : EACH)
     return () => clearTimeout(timer)
-  }, [at, run, sure, last, counted, steps.length])
-  const { state: now, step } = frames[Math.min(at, last)], counting = sure && at === last && last > 0 && !calm(), done = at >= last && !counting
-  const parts = line ? lineSteps(state, line) : []
+  }, [at, run, last])
+  const { state: now, step } = frames[Math.min(at, last)], done = at >= last, had = pointsOf(state, who), has = pointsOf(now, who)
+  const parts = line ? lineSteps(state, line) : [], tags = line ? lineMarks(line, colour) : []
   return (
     <div className={`g-stage${back ? ' g-stage-fact' : ''}`}>
       <div className="g-stage-sea" aria-hidden="true">
         <div className="g-stage-isle" style={{ '--isle': BOARD_WIDTH / BOARD_HEIGHT }}>
           <HexBoard
-            key={run} board={now.board} hidden={now.hidden} robberHex={now.robberHex} {...boardPieces(now)} live water
-            hour={counting ? 5 : Math.min(3, hour(state))} count={counting ? { steps, colour } : null}
-            marks={line ? [] : marks} halos={line && done ? lineMarks(line, colour) : []}
+            key={run} board={now.board} hidden={now.hidden} robberHex={now.robberHex} {...boardPieces(now)} live water labels
+            hour={Math.min(3, hour(state))} marks={line ? [] : marks} halos={tags.slice(0, lineMarks(line?.slice(0, at) ?? []).length)}
           />
         </div>
       </div>
@@ -209,10 +226,13 @@ function Stage({ state, line, sure, odds, marks = [], who, turn, text, back, onB
         {text && <span className="g-stage-text">{text}</span>}
       </div>
       {parts.length > 0 && (
-        <div className="g-stage-line">
-          {parts.map((part, i) => <span key={i} className={`g-line-step${i <= step ? ' g-step-on' : ''}${i === step && !done ? ' g-step-now' : ''}`} title={part.words}><Step step={part} colour={colour} /></span>)}
-          <span className={`g-line-step g-line-end${at >= last ? ' g-step-on' : ''}`}>{sure ? <><Icon name="trophy" /><b>10</b></> : <><Icon name="dice" /><b>{odds}</b></>}</span>
-          <button className="g-round" onClick={() => { setRun(run + 1); setAt(calm() ? last : 0) }} aria-label="Play it again"><Icon name="undo" size={18} /></button>
+        <div className="g-stage-foot">
+          <StageHand frames={frames} at={Math.min(at, last)} who={who} />
+          <div className="g-stage-line">
+            {parts.map((part, i) => <span key={i} className={`g-line-step${i <= step ? ' g-step-on' : ''}${i === step && !done ? ' g-step-now' : ''}`} title={part.words}><Step step={part} colour={colour} /></span>)}
+            <span className={`g-line-step g-line-end${done ? ' g-step-on' : ''}`}>{sure ? <><Icon name="trophy" />{has > had && <i>{had} ›</i>}<b key={has}>{has}</b></> : <><Icon name="dice" /><b>{odds}</b></>}</span>
+            <button className="g-round" onClick={() => { setRun(run + 1); setAt(calm() ? last : 0) }} aria-label="Play it again"><Icon name="undo" size={18} /></button>
+          </div>
         </div>
       )}
     </div>
@@ -264,12 +284,12 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
   // What the board shows for the headline, and what is said under it.
   const spot = about?.index ?? about?.robber?.index ?? null // where in the game it happened
   const at = states[spot ?? states.length - 1], rings = kind === 'finish' ? hexesOf(about, players) : kind === 'short' ? { marks: spotsFor(at, who, about.build), text: null } : null
-  const said = line && lineSaid(at, line), then = line && lineSaid(at, about.instead).then, title = line && sure ? gained(at, playOut(at, line).at(-1).state, who) : null
+  const said = line && lineSaid(at, line), then = line && lineSaid(at, about.instead).then, end = line && sure ? playOut(at, line).at(-1).state : null, title = end && gained(at, end, who)
   const main = {
-    key: 'main', state: at, line, sure, odds: kind === 'chance' ? oddsText(about.odds).replace('about ', '') : null, marks: rings?.marks, turn: spot === null ? null : at.turn, text: rings?.text,
+    state: at, line, sure, odds: kind === 'chance' ? oddsText(about.odds).replace('about ', '') : null, marks: rings?.marks, turn: spot === null ? null : at.turn, text: rings?.text,
   }
   const words = !about ? [] : line
-    ? [sure ? `${said.now}. ${title ? `${title} makes it 10 points` : 'That makes 10 points'}.` : `${said.now}: ${chanceWords(about, at)}.`]
+    ? [sure ? `${said.now}. ${title ? `${title} makes it` : 'That makes'} ${pointsOf(end, who)} points.` : `${said.now}. ${chanceWords(about, at)}.`]
     : kind === 'finish' ? [sentences(finishWords(about, players, who).slice(1))]
       : kind === 'short' ? [factOf(about, who, players, from).more]
         : [about.turn === null ? `${players[about.winner].name} was never caught.` : `${players[about.winner].name} went ahead for good there.`]
@@ -329,7 +349,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
                 <h2>{first.big}</h2>
                 {words.filter(Boolean).map(t => <p key={t}>{t}</p>)}
                 {sure && about.counted && <p>{about.counted.cards ? `Only for someone who had counted the dev cards: the last ${about.counted.cards} were all victory points.` : `Only for someone who had counted the ${about.counted.resource}.`}</p>}
-                {line && <p className="g-win-instead"><Icon name="close" size={16} /> {then ? `They ${then[0].toLowerCase()}${then.slice(1)}.` : 'They ended the turn.'}{kind === 'chance' && ` It would ${about.was ? '' : 'not '}have come.`}</p>}
+                {line && <p className="g-win-instead"><Icon name="close" size={16} /> {then ? `They ${then[0].toLowerCase()}${then.slice(1)} instead.` : 'They ended the turn instead.'}</p>}
                 <div className="g-row">
                   {line && <button className="g-btn g-btn-primary" onClick={() => openWin(about)}><Icon name="on" size={15} /> {sure ? 'Play it out' : 'Open it in the replay'}</button>}
                   {!line && main.turn !== null && <button className="g-btn g-btn-primary" onClick={() => onOpen(spot, rings, who)}><Icon name="on" size={15} /> Open it in the replay</button>}

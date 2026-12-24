@@ -1,5 +1,5 @@
-import { Fragment, useState } from 'react'
-import { Die } from './BoardArt'
+import { useState } from 'react'
+import { Die, Settlement } from './BoardArt'
 import { MiniCard } from './Cards'
 
 // A pair of dice; no value draws a question mark instead of pips.
@@ -52,8 +52,19 @@ function Split({ split }) {
   )
 }
 
-// Sidebar panel on a line: the score against the real game, and the dice left.
-export function WhatIfPanel({ cmp, gone, onCompare, onRetry, onParent }) {
+// Over the sea beside the island: this is not the real game, and the way to see the two next to each other.
+export function WhatIfSign({ sameDice, onCompare }) {
+  return (
+    <div className="g-other">
+      <b>What if</b>
+      <span><DicePair dice={sameDice ? { die1: 3, die2: 5 } : null} size={20} /> {sameDice ? 'Same dice' : 'New dice'}</span>
+      <button className="g-btn g-btn-primary" onClick={onCompare}>See both boards</button>
+    </div>
+  )
+}
+
+// Sidebar panel on a line: whose cards differ from the real game (the points do so above it), and the dice left.
+export function WhatIfPanel({ cmp, gone, onRetry, onParent }) {
   const [peek, setPeek] = useState(false)
   if (!cmp) {
     return (
@@ -66,32 +77,20 @@ export function WhatIfPanel({ cmp, gone, onCompare, onRetry, onParent }) {
       </div>
     )
   }
-  const left = cmp.dice.slice(cmp.rolled)
+  const left = cmp.dice.slice(cmp.rolled), apart = cmp.rows.flatMap(({ changes }, i) => (changes.length ? [{ player: cmp.lineState.players[i], changes }] : []))
   return (
     <div className="g-side-section g-whatif">
-      <strong>What if · {cmp.sameDice ? 'same dice' : 'new dice'}</strong>
-      <button className="g-btn g-btn-primary" onClick={onCompare}>See both boards</button>
-      <table className="g-table g-whatif-table">
-        <thead><tr><th /><th>Real</th><th>Now</th><th /></tr></thead>
-        <tbody>
-          {cmp.rows.map(({ real, line, changes }, i) => {
-            const p = cmp.lineState.players[i]
-            return (
-              <Fragment key={p.id}>
-                <tr>
-                  <th style={{ borderLeft: `4px solid ${p.colour}` }}>{p.name}</th>
-                  <td>{real.vp}</td><td><b>{line.vp}</b></td><td><Change real={real.vp} line={line.vp} /></td>
-                </tr>
-                {changes.length > 0 && (
-                  <tr><td colSpan={4} style={{ borderLeft: `4px solid ${p.colour}` }}>
-                    <div className="g-minis">{changes.map(({ card, d }) => <MiniCard key={card} card={card} count={<Change real={0} line={d} />} />)}</div>
-                  </td></tr>
-                )}
-              </Fragment>
-            )
-          })}
-        </tbody>
-      </table>
+      <strong>Cards, against the real game</strong>
+      {apart.length ? (
+        <ul className="g-gaps">
+          {apart.map(({ player, changes }) => (
+            <li key={player.id}>
+              <svg className="g-phouse" viewBox="-15 -13 32 27" role="img" aria-label={player.name}><Settlement x={0} y={0} colour={player.colour} /></svg>
+              <span className="g-minis">{changes.map(({ card, d }) => <MiniCard key={card} card={card} count={<Change real={0} line={d} />} />)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <span className="g-dim">Everyone holds the same as there, so far.</span>}
       {cmp.since && cmp.since.all > cmp.since.same && (
         <span>{cmp.since.all === 1 ? 'The turn since then did not go' : `${cmp.since.same || 'None'} of the ${cmp.since.all} turns since then went`} as in the real game, so this gap is not from that one move alone.</span>
       )}

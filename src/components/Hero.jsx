@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Twin from './Twin'
 import Dice from './Dice'
+import HexBoard from './HexBoard'
 import { DEFAULT_BOARD } from '../game/gameRules'
 import { countPoints } from '../game/events'
 
@@ -62,8 +63,13 @@ export default function Hero({ children }) {
         real={{ title: 'What happened', points: 8, quiet: true, board: { ...island, ghosts: laid ? ROAD : undefined } }}
         line={{ title: 'One more road', points: laid ? 10 : 8, quiet: true, board: { ...island, ...(laid ? LINE : {}), hour: counted ? 5 : 3, halos: laid && !counted ? ROAD : undefined, count: counted ? WON : null } }}
       >
-        <button className="g-hero-dice" onClick={() => setRoll(r => ({ key: (r.key ?? 0) + 1, dice: throwDice() }))} aria-label="Roll the dice, the same for both"><Dice dice={roll.dice} fell={roll.key} /></button>
+        <button className="g-hero-dice" onClick={() => setRoll(r => ({ key: (r.key ?? 0) + 1, dice: throwDice() }))} aria-label="Roll the dice, the same for both"><Dice dice={roll.dice} fell={roll.key} /><span className="g-hero-press">Roll them</span></button>
       </Twin>
     </header>
   )
+}
+
+// The end of the page: the same island from close by, in the evening.
+export function Shore() {
+  return <div className="g-shore" aria-hidden="true"><HexBoard board={DEFAULT_BOARD} {...LINE} robberHex={0} hour={4} view="-215 118 430 132" /></div>
 }

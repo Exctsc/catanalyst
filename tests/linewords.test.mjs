@@ -1,7 +1,8 @@
+import { isDeepStrictEqual } from 'node:util';
 // A line of moves in words and pictures.
 import { newGame, applyAction } from '../src/game/engine.js';
 import { bestWin } from '../src/game/winline.js';
-import { lineSteps, lineText, lineMarks, oddsText, lineSaid, playOut, gained } from '../src/game/lineWords.js';
+import { lineSteps, lineText, lineMarks, oddsText, lineSaid, playOut, gained, cardMoves } from '../src/game/lineWords.js';
 import { EDGES, VERTICES, VERTEX_ADJACENCY } from '../src/game/gameRules.js';
 
 let pass = 0, fail = 0;
@@ -47,6 +48,17 @@ const frames = playOut(s, win.line);
 check('it starts where they stood and ends won', frames[0].state === s && frames[0].step === -1 && frames.at(-1).state.winner === 0);
 check('a frame a move, the pictures in order', frames.length === win.line.length + 1 && frames.every((f, i) => i === 0 || f.step === frames[i - 1].step || f.step === frames[i - 1].step + 1) && frames.at(-1).step === steps.length - 1);
 check('a move that cannot be made ends it there', playOut(s, [{ type: 'placeCity' }]).length === 1);
+
+// What it does to the hand, move by move, and a word for every new thing on the board.
+const cardsAt = frames.map((f, i) => (i ? cardMoves(frames[i - 1].state, f.state, 0) : null)).slice(1), trade = win.line.findIndex(a => a.type === 'bankTrade'), town = win.line.findIndex(a => a.type === 'upgradeToCity');
+check('a trade takes three cards and brings one', cardsAt[trade].ore === -3 && Object.values(cardsAt[trade]).filter(n => n > 0).join() === '1');
+check('a city takes its price and nothing else', isDeepStrictEqual(cardsAt[town], { ore: -3, wheat: -2 }));
+const bought = playOut(twoCards, [{ type: 'buyDevCard', player: 0 }]);
+check('a dev card goes in for three cards', isDeepStrictEqual(cardMoves(bought[0].state, bought[1].state, 0), { ore: -1, wheat: -1, sheep: -1, dev: 1 }));
+check('nothing moved, nothing to show', isDeepStrictEqual(cardMoves(s, s, 0), {}));
+check('one new piece is named', lineMarks([{ type: 'placeRoad', edge: 3 }], 'blue')[0].tag === 'new road' && lineMarks([{ type: 'upgradeToCity', vertex: 3 }], 'blue')[0].tag === 'new city');
+check('several are numbered in their order', isDeepStrictEqual(lineMarks([{ type: 'placeRoad', edge: 3 }, { type: 'buyDevCard' }, { type: 'placeSettlement', vertex: 4 }], 'blue').map(m => m.tag), ['1', '2']));
+check('the robber has a place too', isDeepStrictEqual(lineMarks([{ type: 'moveRobber', hex: 7 }], 'blue'), [{ hex: 7, tag: 'robber here' }]));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

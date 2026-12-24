@@ -40,7 +40,8 @@ const Moments = memo(function Moments({ moments, stops, players }) {
   })
 })
 
-export default function Timeline({ at, total, starts, states, stops, actions, moments, players, onSeek, onDrag, held }) {
+// `last`: what the move just made was, in words; it is written on the flag of the handle.
+export default function Timeline({ at, total, starts, states, stops, actions, moments, players, last, onSeek, onDrag, held }) {
   const [playing, setPlaying] = useState(false)
   const [mark, setMark] = useState(null) // the turn under the mouse
   const x = stop => (total ? (stop / total) * 1000 : 0)
@@ -98,17 +99,18 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
       <div className="g-lanes" style={{ '--lanes': players.length }}>
         <div className="g-lane-heads" aria-hidden="true">
           {lines.map((line, i) => <span key={i} title={`${players[i].name}: points here, their victory point cards counted`}><svg viewBox="-15 -13 32 27"><Settlement x={0} y={0} colour={colours[i]} /></svg><b>{line.findLast(([stop]) => stop <= at)[1]}</b></span>)}
+          {moments.length > 0 && <em>Look again</em>}
         </div>
         <div className="g-strip g-strip-game" onPointerMove={point} onPointerLeave={() => setMark(null)}>
         <svg viewBox={`0 0 1000 ${players.length * LANE}`} preserveAspectRatio="none" aria-hidden="true">
-          {areas.map((d, i) => <g key={i}><rect x={0} y={i * LANE + LANE - FOOT} width={1000} height={2 * FOOT - LANE} fill={colours[i]} opacity={0.13} /><path d={d} fill={colours[i]} opacity={0.66} /></g>)}
+          {areas.map((d, i) => <g key={i}><rect x={0} y={i * LANE + LANE - FOOT} width={1000} height={2 * FOOT - LANE} fill={colours[i]} opacity={0.17} /><path d={d} fill={colours[i]} opacity={0.82} stroke={colours[i]} strokeWidth={2.5} vectorEffect="non-scaling-stroke" /></g>)}
           <rect x={x(now.from)} width={Math.max(4, x(now.to) - x(now.from))} y={0} height={players.length * LANE} fill="#fff" opacity={0.2} />
           {shown && <rect x={x(shown.from)} width={x(shown.to) - x(shown.from)} y={0} height={players.length * LANE} fill="#fff" opacity={0.12} />}
         </svg>
         <Signs signs={signs} colours={colours} />
         <span className="g-strip-later" style={here} />
-        <span className="g-strip-head" style={here}><i /></span>
-        <span className="g-strip-label" style={{ ...here, background: now.player === null ? '#8ba3b0' : players[now.player].colour }}>{name(now)}</span>
+        <span className="g-strip-head" style={here} />
+        <span className="g-strip-label" style={{ ...here, background: now.player === null ? '#8ba3b0' : players[now.player].colour }}>{now.player === null ? 'Setup' : `Turn ${now.turn}`} · {last ?? 'the empty island'}</span>
         {shown && shown !== now && <span className="g-strip-hover" style={{ '--at': (shown.from + shown.to) / 2 / total }}>{name(shown)}</span>}
         <input
           type="range" min={0} max={total} value={at} aria-label="Replay position" aria-valuetext={`${name(now)}, move ${at} of ${total}`}

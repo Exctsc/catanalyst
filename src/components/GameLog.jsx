@@ -71,7 +71,9 @@ export default function GameLog({ log, shown, players, onPick, open }) {
     // Once more when the parts it passes have been measured.
     const go = () => { list.scrollTop = shown === log.length ? list.scrollHeight : list.scrollTop + now.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2 }
     go(); const again = requestAnimationFrame(go)
-    return () => cancelAnimationFrame(again)
+    // The tray below grows and shrinks with the cards in it: what just happened stays in sight.
+    const sized = new ResizeObserver(go); sized.observe(list)
+    return () => { cancelAnimationFrame(again); sized.disconnect() }
   }, [log.length, shown, open])
   return (
     <div className="g-log" ref={box}>

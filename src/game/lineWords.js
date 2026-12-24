@@ -70,12 +70,24 @@ export function playOut(state, line) {
   return frames;
 }
 
-// What a line builds, to show on the board: { vertex } or { edge }, and with a colour the piece itself.
-const PIECES = { placeSettlement: 'house', upgradeToCity: 'city', placeRoad: 'road' };
-export const lineMarks = (line, colour = null) => line.flatMap(a => {
-  const more = colour && PIECES[a.type] ? { piece: PIECES[a.type], colour } : {};
-  return Number.isInteger(a.vertex) ? [{ vertex: a.vertex, ...more }] : Number.isInteger(a.edge) ? [{ edge: a.edge, ...more }] : [];
-});
+// What a line changes on the board, to show there: { vertex }, { edge } or the robber's { hex }, with a word for it
+// (`tag`: its number when there are several), and with a colour the piece itself.
+const PIECES = { placeSettlement: ['house', 'new settlement'], upgradeToCity: ['city', 'new city'], placeRoad: ['road', 'new road'], moveRobber: [null, 'robber here'] };
+export function lineMarks(line, colour = null) {
+  const placed = line.filter(a => PIECES[a.type]);
+  return placed.map((a, i) => {
+    const [piece, word] = PIECES[a.type], where = Number.isInteger(a.vertex) ? { vertex: a.vertex } : Number.isInteger(a.edge) ? { edge: a.edge } : { hex: a.hex };
+    return { ...where, tag: placed.length > 1 ? `${i + 1}` : word, ...(colour && piece ? { piece, colour } : {}) };
+  });
+}
+
+// What came into a hand and left it between two positions: { ore: -3, wheat: 1, dev: 1 }, only what moved.
+export function cardMoves(before, after, who) {
+  const [a, b] = [before, after].map(s => s.players[who]), moved = {};
+  for (const r of Object.keys(b.resources)) if (b.resources[r] !== a.resources[r]) moved[r] = b.resources[r] - a.resources[r];
+  if (b.devCards.length !== a.devCards.length) moved.dev = b.devCards.length - a.devCards.length;
+  return moved;
+}
 
 // 0.2 → "1 in 5". A strong player reads odds, not percentages of percentages.
 export function oddsText(odds) {

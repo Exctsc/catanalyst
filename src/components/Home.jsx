@@ -3,7 +3,7 @@ import DiceSetup from './DiceSetup'
 import TwistPicker from './TwistPicker'
 import FilePicker from './FilePicker'
 import HexBoard, { Hex } from './HexBoard'
-import Hero from './Hero'
+import Hero, { Shore } from './Hero'
 import Pills from './Pills'
 import Icon from './Icons'
 import { boardPieces } from '../game/gameState'
@@ -122,6 +122,7 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
             Games are kept in this browser. Catanalyst is open source: <a href="https://github.com/Exctsc/catanalyst" target="_blank" rel="noreferrer">the code</a>.
           </p>
         </div>
+        <Shore />
       </div>
     </div>
   )
