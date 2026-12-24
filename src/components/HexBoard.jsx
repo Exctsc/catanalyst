@@ -433,16 +433,16 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {onHexClick && HEX_CENTERS.map(({ cx, cy }, i) => <path key={`hex ${i}`} data-hex={i} d={HEX_PATH} transform={`translate(${cx},${cy})`} fill="transparent" onClick={() => onHexClick(i)} style={{ cursor: 'pointer' }} />)}
       {/* The robber's tile lies in the dark. */}
       {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={SLAB_PATH} transform={`translate(${HEX_CENTERS[robberHex].cx},${HEX_CENTERS[robberHex].cy - RISE[board.tiles[robberHex]]})`} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
-      {roll && <Lift key={roll.key} board={board} total={roll.total} robberHex={robberHex} clip={clip} hour={hour} />}
+      {roll && <Lift key={`lift ${roll.key}`} board={board} total={roll.total} robberHex={robberHex} clip={clip} hour={hour} />}
       {/* In a comparison what both games have lies in the shade. */}
-      {veiled && <>{pieceArt(key => !only.has(key))}<path className="g-veil" d={ISLAND} fill="#0a1c2c" fillOpacity={0.44} pointerEvents="none" /></>}
+      {veiled && <>{pieceArt(key => !only.has(key))}<path className="g-veil" d={ISLAND} fill="#0a1c2c" fillOpacity={0.36} pointerEvents="none" /></>}
       {/* Gold in a dark setting under a piece: only this game has it. */}
       {[[11, '#0b1c28', 0.85], [7.5, '#ffb52e', 1], [3, '#fff2c4', 1]].map(([out, colour, opacity]) => (
         <g key={out} className="g-halos" fill={colour} stroke={colour} strokeLinecap="round" opacity={opacity} pointerEvents="none">
           {halos.map(({ vertex, edge, hex }) => {
             if (edge !== undefined) return <line key={`e${edge}`} {...edgeEndpoints(edge, 0.8)} strokeWidth={13 + 2 * out} />;
             const { x, y } = vertex !== undefined ? VERTICES[vertex] : robberAt(hex);
-            return <circle key={`${vertex} ${hex}`} cx={x} cy={y} r={(vertex !== undefined ? 16 : 19) + out} stroke="none" />;
+            return <circle key={`${vertex} ${hex}`} className={hex !== undefined && jump ? 'g-late' : undefined} cx={x} cy={y} r={(vertex !== undefined ? 16 : 19) + out} stroke="none" />;
           })}
         </g>
       ))}
@@ -527,7 +527,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           </g>
         );
       })}
-      {pays && <Pays key={pays.key} list={pays.list} />}
+      {pays && <Pays key={`pays ${pays.key}`} list={pays.list} />}
       {/* Whom the robber may take a card from: a press on their house. */}
       {targets.map(({ vertex, label, colour, onPick }) => (
         <g key={vertex} className="g-target" role="button" aria-label={label} transform={`translate(${VERTICES[vertex].x},${VERTICES[vertex].y})`} onClick={e => { e.stopPropagation(); onPick(); }}>

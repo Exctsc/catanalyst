@@ -356,18 +356,18 @@ function useGains(who, hand, moves) {
   return seen.gains
 }
 
-// A score with its hidden victory point cards apart: 6+1. `open`: whether to show those.
-function Score({ player, open }) {
+// A score; its hidden victory point cards stand apart on a small gold card. `open`: whether to show those; `over`: they are on the table.
+function Score({ player, open, over }) {
   const inHand = open ? vpCardCount(player) : 0, total = player.victoryPoints + inHand
   const [seen, setSeen] = useState({ total, jumps: 0 })
   if (seen.total !== total) setSeen({ total, jumps: seen.jumps + 1 })
-  return <span key={seen.jumps} className={seen.jumps ? 'g-score-new' : undefined}>{player.victoryPoints}{inHand > 0 && <small title={`${inHand} more in victory point cards`}>+{inHand}</small>}</span>
+  return <span key={seen.jumps} className={seen.jumps ? 'g-score-new' : undefined}>{over ? total : player.victoryPoints}{inHand > 0 && !over && <small title={`${inHand} more in victory point cards`}><Icon name="trophy" size={13} />{inHand}</small>}</span>
 }
 
 const devCounts = p => p.devCards.reduce((n, c) => ({ ...n, [c.type]: (n[c.type] ?? 0) + 1 }), {})
 
 // `hands`: everyone's cards under their name, as in a replay.
-function PlayerList({ players, open, hands = false, currentPlayerIndex, largestArmy, longestRoad, ownerLabel }) {
+function PlayerList({ players, open, over, hands = false, currentPlayerIndex, largestArmy, longestRoad, ownerLabel }) {
   return (
     <div className="g-players">
       {players.map((p, i) => {
@@ -379,7 +379,7 @@ function PlayerList({ players, open, hands = false, currentPlayerIndex, largestA
             {largestArmy === i && <span className="g-badge"><Icon name="army" label="Largest Army" /></span>}
             {longestRoad === i && <span className="g-badge"><Icon name="road" label="Longest Road" /></span>}
             <span className="g-pstat" title="resource cards"><Icon name="cards" /> {cards}</span>
-            <span className="g-pvp" title="victory points"><Score player={p} open={open} /></span>
+            <span className="g-pvp" title="victory points"><Score player={p} open={open} over={over} /></span>
             {hands && <MiniHand row={{ hand: p.resources, dev: devCounts(p) }} />}
           </div>
         )
@@ -465,9 +465,6 @@ function OnlinePanel({ online, players }) {
     </section>
   )
 }
-
-// The whole game's log. In a replay the lines after `shown` are still to come. A
-// press on a line opens the replay just before it.
 
 // The play screen. `game` is the engine record { options, actions, state };
 // every change is handed back through setGame.
@@ -965,7 +962,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       <div className="g-scores" aria-label="Score">
         {gameState.players.map((p, i) => (
           <span key={p.id} data-seat={i} className={i === gameState.currentPlayerIndex ? 'g-score-now' : undefined} style={{ borderColor: p.colour }} title={p.name}>
-            <b><Score player={p} open={openCards} /></b> <i><Icon name="cards" /> {RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}</i>
+            <b><Score player={p} open={openCards} over={winner !== null} /></b> <i><Icon name="cards" /> {RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}</i>
           </span>
         ))}
       </div>
@@ -1054,6 +1051,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           <PlayerList
             players={gameState.players}
             open={openCards}
+            over={winner !== null}
             currentPlayerIndex={gameState.currentPlayerIndex}
             largestArmy={gameState.largestArmy}
             longestRoad={gameState.longestRoad}

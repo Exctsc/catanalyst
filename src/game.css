@@ -315,7 +315,7 @@
 .g-player .g-pname { flex: 1 1 0; min-width: 0; font-size: 19px; font-weight: 700; }
 .g-player .g-pstat { display: flex; align-items: center; gap: 5px; font-size: 18px; color: var(--g-text-dim); }
 .g-player .g-pvp { min-width: 40px; font-size: 27px; font-weight: 900; line-height: 1; color: var(--g-accent); text-align: right; }
-.g-pvp small { font-size: 0.62em; }
+:is(.g-pvp, .g-scores) small { display: inline-flex; align-items: center; gap: 1px; margin-left: 4px; padding: 2px 4px 2px 3px; border-radius: 5px; vertical-align: 0.16em; background: #ffd873; color: #2a1c05; font-size: 14px; font-weight: 900; line-height: 1; }
 .g-player .g-badge { display: inline-flex; font-size: 20px; color: var(--g-accent); }
 .g-player .g-minis { flex: 1 1 100%; justify-content: flex-start; gap: 3px 9px; padding-left: 6px; }
 .g-player .g-mini { flex-direction: row; gap: 5px; padding: 0; min-width: 0; border: 0; font-size: 18px; }
@@ -1693,9 +1693,14 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-twin-count { font-size: 15px; }
   .g-twin-count b { font-size: 17px; }
   .g-compare .g-twin { --low: 58px; }
-  .g-compare .g-twin-seam { bottom: auto; transform: translateY(-29px); }
-  .g-compare .g-twin:not(.g-twin-parted) .g-twin-seam { transform: translateY(24svh); }
-  .g-compare .g-twin-seam .g-dice { gap: 9px; }
+  /* The dice lie beside the players' buttons, where they cover neither game; what one game got more stays between the two. */
+  .g-compare .g-twin { overflow: visible; }
+  .g-compare .g-both-foot { position: relative; z-index: 1; }
+  .g-compare .g-twin-seam { display: contents; }
+  .g-compare .g-twin-seam > * { position: absolute; z-index: 3; }
+  .g-compare .g-twin-seam .g-dice { right: 14px; bottom: -47px; gap: 9px; }
+  .g-compare .g-twin-count { right: 146px; bottom: -41px; padding: 0; background: none; }
+  .g-compare .g-pile { top: calc(50% - 58px); right: 12px; }
   .g-twin-seam .g-die { --half: 16px; width: 32px; height: 32px; }
   .g-twin-seam .g-die::before { top: 23px; width: 40px; height: 15px; }
   .g-twin-seam .g-dice-total { font-size: 32px; }
@@ -1754,3 +1759,6 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-home-more .g-join .g-btn { align-self: end; }
 @media (max-width: 720px) { .g-water { inset: -60% -8%; } } /* no more water than there is screen */
 @media (prefers-reduced-motion: reduce) { .g-game .g-sidebar, .g-game .g-sidebar > *, .g-board-controls { transition: none !important; } }
+.g-late { animation: g-late 0.25s 0.7s backwards; } /* the gold ring waits for the robber to land */
+@keyframes g-late { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .g-late { animation: none; } }

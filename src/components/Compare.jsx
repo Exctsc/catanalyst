@@ -133,7 +133,7 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
         >
           {parted && <Pile gap={step.gap[who]} name={cmp.lineState.players[who].name} />}
           {dice && <Dice dice={dice} fell={live && parted ? at : null} />}
-          <span className="g-twin-count">{at > 0 ? <>Roll <b>{at}</b> of {cmp.rolled}</> : parted ? null : 'One game'}</span>
+          <span className="g-twin-count">{at > 0 ? <><span className="g-desk-only">Roll </span><b>{at}</b> of {cmp.rolled}</> : parted ? null : 'One game'}</span>
         </Twin>
         {note && <p className="g-note"><Icon name="note" /> {note}</p>}
       </div>

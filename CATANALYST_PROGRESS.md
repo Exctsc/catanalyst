@@ -14,10 +14,21 @@
 ## The look (2026-12-24)
 
 - `components/land.js` draws each terrain as flat facets in a few colours, seeded by the tile's place, so a board always looks the
-  same. `BoardArt.jsx` has the pieces, ships, sea and beach; `HexBoard.jsx` puts them together and animates only what is new
+  same. Every terrain is a raised slab with a height of its own (`RISE`), and shadows fall where the sun of the hour (`SUN`) throws them.
+  `BoardArt.jsx` has the slabs, pieces, ships, sea bed and beach; `HexBoard.jsx` puts them together and animates only what is new
   (`useFresh`, on while `live`). No filters, no blur, shapes merged by colour: a phone has to scrub it at 60 frames a second.
+- **The board is drawn on sheets**, bottom to top: `.g-sea-bed`, `.g-water` (two wave patterns that slide), `.g-land` (tiles, numbers,
+  ports, light), `.g-island` (robber, roads, houses, places to press), `Sea` (surf) and `Lanterns`. A move only draws `.g-island` again.
+  Boards that stand still and exported pictures (`savePicture.js`) draw it all in one svg.
+- **On a wide screen the sea runs under everything** and the panels float on it; a phone keeps its bars.
+- `Twin.jsx` is one island that tears into two along a seam: the comparison (`Compare.jsx`) and the home screen (`Hero.jsx`) use it. The dice
+  stand on the seam because both games get the same ones. `compareLines` says per roll what each game was paid (`pays`) and by how much
+  they are apart (`gap`), and keeps the shared moves before the fork (`trail`).
+- **The board can be played by keyboard**: Tab to it, arrows go from place to place, Enter presses. `game/cursor.js` picks the place and says it
+  aloud (tested); `HexBoard` gathers the places from whatever can be pressed at that moment.
+- Keep `:has()` off `:root` and off anything that wraps the board: it made every step of a replay restyle the whole page.
 - `Dice.jsx` CSS cubes; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx` the replay's strip (data in `game/timeline.js`);
-  `Compare.jsx` both boards and the fork chart; `Hero.jsx` the home screen's board.
+  `Compare.jsx` both games and the fork chart. The strip's signs are drawn once: only the handle knows where the replay stands.
 - What a scrub step does not change must stay the same object: `Land`, `Port`, `Road`, the houses and the log are memoised, and
   the log and the sounds wait while the handle is held.
 - **The light follows the leader.** `hour(state)` in `game/events.js` goes from morning (0) to dusk (4, at nine points on view); night (5)
