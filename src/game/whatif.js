@@ -45,7 +45,14 @@ function row(state, i) {
   };
 }
 
-const said = (states, i) => states[i + 1].log[states[i].log.length]?.text ?? '';
+// Action `i` in words, from the log line it wrote; null past either end.
+export function moveText(states, actions, i) {
+  if (!actions[i] || !states[i + 1]) return null;
+  if (actions[i].type === 'endTurn') return `${states[i].players[states[i].currentPlayerIndex].name} ended the turn`;
+  if (actions[i].type === 'sandbox') return 'Position edited by hand';
+  if (actions[i].type === 'setDiceLine' || actions[i].type === 'freshLuck') return 'A "what if" starts here';
+  return states[i + 1].log[states[i].log.length]?.text ?? null;
+}
 
 // `line` was cut from `parent` after `at` actions. Lines the two games up by
 // number of rolls since the cut: the line as it stands, and the real game at
@@ -55,26 +62,33 @@ export function compareLines(parent, at, line) {
     || JSON.stringify(parent.options) !== JSON.stringify(line.options)) return null;
   const real = replay(parent.options, parent.actions).states;
   const mine = replay(line.options, line.actions).states;
-  const rolled = rollsAfter(mine, line.actions, at).length;
-  const realRolls = parent.actions.map((_, i) => i).filter(i => i >= at && isRoll(real, parent.actions, i));
-  const realIndex = realRolls[rolled] ?? parent.actions.length;
+  const rollsOf = (states, actions) => actions.map((_, i) => i).filter(i => i >= at && isRoll(states, actions, i));
+  const realRolls = rollsOf(real, parent.actions), lineRolls = rollsOf(mine, line.actions);
+  const rolled = lineRolls.length;
+  // Step k: both games after k rolls, each at the end of that roll's turn.
+  const steps = Array.from({ length: rolled + 1 }, (_, k) => {
+    const r = real[realRolls[k] ?? parent.actions.length], l = k === rolled ? line.state : mine[lineRolls[k]];
+    return {
+      dice: k === 0 ? null : mine[lineRolls[k - 1] + 1].dice,
+      real: r, line: l, rows: l.players.map((_, i) => ({ real: row(r, i), line: row(l, i) })),
+    };
+  });
 
   const moves = line.actions.map((a, i) => [a, i]).filter(([a, i]) => i >= at && a.type !== 'setDiceLine' && a.type !== 'freshLuck');
   const k = moves.findIndex(([a], n) => JSON.stringify(a) !== JSON.stringify(parent.actions[at + n]));
   const split = k >= 0 && at + k < parent.actions.length ? {
-    real: said(real, at + k), realAction: parent.actions[at + k],
-    line: said(mine, moves[k][1]), lineAction: moves[k][0],
+    real: moveText(real, parent.actions, at + k), realAction: parent.actions[at + k],
+    line: moveText(mine, line.actions, moves[k][1]), lineAction: moves[k][0],
   } : null;
 
-  const realState = real[realIndex];
   return {
     sameDice: line.actions[at]?.type === 'setDiceLine',
     rolled,
     dice: realRolls.map(i => real[i + 1].dice),
     split,
-    realIndex,
-    realState,
+    steps,
+    realState: steps.at(-1).real,
     lineState: line.state,
-    rows: line.state.players.map((_, i) => ({ real: row(realState, i), line: row(line.state, i) })),
+    rows: steps.at(-1).rows,
   };
 }

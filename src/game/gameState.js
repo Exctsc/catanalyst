@@ -11,9 +11,14 @@ const DEV_DECK = [
 
 const COLOURS = ['#E74C3C', '#3498DB', '#2ECC71', '#F39C12'];
 
+// Bumped when a rule fix would change how an already saved game replays:
+//   1  a short bank paid players in seat order
+//   2  a short bank pays nobody (unless only one player is owed)
+export const RULES = 2;
+
 // A new game is a pure function of its options, so a saved game only needs
 // these options plus its action list to be rebuilt exactly.
-export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [] } = {}) {
+export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [], rules = RULES } = {}) {
   const [devCardDeck, rng] = shuffle(createRng(seed), DEV_DECK);
   return {
     players: COLOURS.map((colour, id) => ({
@@ -21,6 +26,7 @@ export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random
       resources: { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 },
       settlements: [], roads: [], cities: [], devCards: [], knightsPlayed: 0, victoryPoints: 0,
     })),
+    rules,
     currentPlayerIndex: 0,
     phase: 'setup',
     // Snake-order setup: turnIndex 0–7 maps to players 1,2,3,4,4,3,2,1.
@@ -69,6 +75,16 @@ export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random
     turn: 1,
     // Append-only event log: { id, playerIndex (null = system), text }
     log: [{ id: 0, playerIndex: null, text: 'Setup phase — Player 1, place a settlement' }],
+  };
+}
+
+// Everything standing on the board, in the shape HexBoard draws.
+export function boardPieces(state) {
+  const each = (key, id) => state.players.flatMap(p => p[key].map(b => ({ [id]: b[id], colour: p.colour })));
+  return {
+    placements: each('settlements', 'intersectionIndex'),
+    cities: each('cities', 'intersectionIndex'),
+    roads: each('roads', 'edgeIndex'),
   };
 }
 

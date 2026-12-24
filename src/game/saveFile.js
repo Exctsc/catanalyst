@@ -3,6 +3,7 @@
 // replaying, which also proves the file is internally consistent.
 import { replay, ACTION_TYPES } from './engine.js';
 import { validateBoard } from './boardGen.js';
+import { RULES } from './gameState.js';
 import { DICE_MODES, parseDiceScript, formatDiceQueue } from './dice.js';
 
 export const FILE_FORMAT = 'catanalyst-game';
@@ -10,10 +11,10 @@ export const FILE_VERSION = 1;
 export const STORAGE_KEY = 'catanalyst.games';
 
 export function exportGame(game, name = 'Catanalyst game') {
-  const { seed, board, diceMode = 'random', diceQueue = [] } = game.options;
+  const { seed, board, diceMode = 'random', diceQueue = [], rules = RULES } = game.options;
   return JSON.stringify({
     format: FILE_FORMAT, version: FILE_VERSION, name,
-    options: { seed, board, diceMode, diceQueue }, actions: game.actions,
+    options: { seed, board, diceMode, diceQueue, rules }, actions: game.actions,
   }, null, 2);
 }
 
@@ -27,7 +28,11 @@ function readOptions(o) {
   if (!DICE_MODES.includes(diceMode)) return `Unknown dice mode "${diceMode}"`;
   const queue = parseDiceScript(formatDiceQueue(Array.isArray(o.diceQueue) ? o.diceQueue : []));
   if (typeof queue === 'string' || (o.diceQueue !== undefined && !Array.isArray(o.diceQueue))) return 'Dice queue is malformed';
+  // A game from before the rules were numbered replays under the first ones.
+  const rules = o.rules ?? 1;
+  if (!Number.isInteger(rules) || rules < 1 || rules > RULES) return `Unknown rules version ${o.rules}`;
   return {
+    rules,
     seed: o.seed,
     board: { tiles: o.board.tiles, numbers: o.board.numbers, ports: o.board.ports },
     diceMode,

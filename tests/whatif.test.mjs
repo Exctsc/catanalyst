@@ -2,7 +2,7 @@
 // and compare the two lines at the same roll.
 import { isDeepStrictEqual } from 'node:util';
 import { replay, newGame, applyAction, dispatch } from '../src/game/engine.js';
-import { whatIf, freshBranch, rollsAfter, compareLines } from '../src/game/whatif.js';
+import { whatIf, freshBranch, rollsAfter, compareLines, moveText } from '../src/game/whatif.js';
 import { serializeLibrary, parseLibrary, exportGame, importGame } from '../src/game/saveFile.js';
 import { actorOf } from '../src/game/online.js';
 import { DEFAULT_BOARD } from '../src/game/gameRules.js';
@@ -127,6 +127,11 @@ check('compare: rows cover every player on both sides', cmp.rows.length === 4 &&
 check('compare: a row counts hidden victory point cards', cmp.rows.every((r, i) => r.line.vp === alt.state.players[i].victoryPoints + alt.state.players[i].devCards.filter(c => c.type === 'victoryPoint').length));
 check('compare: a row counts the hand', cmp.rows.every((r, i) => r.real.cards === Object.values(cmp.realState.players[i].resources).reduce((a, b) => a + b, 0)));
 
+check('compare: one step per roll so far, plus the start', cmp.steps.length === 3);
+check('compare: the first step is both games before their next roll', isDeepStrictEqual(cmp.steps[0].real, states[mid]) && isDeepStrictEqual(sameLuckState(cmp.steps[0].line), sameLuckState(states[mid])));
+check('compare: every step shows the same dice on both sides', cmp.steps.slice(1).every(s => s.dice.total === s.line.dice?.total || s.line.dice === null));
+check('compare: the last step is what the rows describe', cmp.steps.at(-1).line === alt.state && cmp.steps.at(-1).real === cmp.realState && isDeepStrictEqual(cmp.steps.at(-1).rows, cmp.rows));
+
 // Where the two games split: the first move that differs, in words.
 const settle = real.actions.findIndex(a => a.type === 'placeSettlement');
 const other = whatIf(real, settle);
@@ -148,6 +153,10 @@ check('compare: a fresh dice branch still compares, with no shared dice', (() =>
   const c = compareLines(real, mid, f1);
   return c !== null && c.sameDice === false && start.sameDice === true;
 })());
+
+check('moves read in plain words', moveText(states, real.actions, real.actions.findIndex(a => a.type === 'endTurn')) === 'Player 1 ended the turn'
+  && moveText(states, real.actions, 0) === 'Player 1 built a settlement');
+check('no move before the start or after the end', moveText(states, real.actions, -1) === null && moveText(states, real.actions, real.actions.length) === null);
 
 // --- saving
 const lib = [{ id: 'b', name: 'line', game: line, parent: { id: 'a', at: mid } }, { id: 'a', name: 'real', game: real }];

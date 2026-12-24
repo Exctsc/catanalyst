@@ -3,7 +3,7 @@
 // createGame(options) followed by the actions in order, and because every
 // random draw comes from the seeded rng in state, the result is identical.
 import * as A from './gameActions.js';
-import { createGame } from './gameState.js';
+import { createGame, RULES } from './gameState.js';
 import { setDiceQueue, setDiceLine, freshLuck } from './dice.js';
 import { sandboxEdit } from './sandbox.js';
 import { EDGES, VERTICES } from './gameRules.js';
@@ -69,7 +69,8 @@ export function applyAction(game, action) {
 }
 
 export function newGame(options) {
-  return { options, actions: [], state: createGame(options) };
+  const full = { rules: RULES, ...options };
+  return { options: full, actions: [], state: createGame(full) };
 }
 
 // Index of the first state of each play-phase turn, for "jump to turn".
@@ -89,6 +90,14 @@ export function branchGame(game, index) {
   const { states, error } = replay(game.options, actions);
   if (error) return error;
   return { options: game.options, actions, state: states.at(-1) };
+}
+
+// The game without its last action, or null at `floor` actions or fewer (a
+// "what if" line keeps the actions it was cut with).
+export function undo(game, floor = 0) {
+  if (game.actions.length <= floor) return null;
+  const back = branchGame(game, game.actions.length - 1);
+  return typeof back === 'string' ? null : back;
 }
 
 // What each purchase costs; the rules in gameActions charge the same (a test

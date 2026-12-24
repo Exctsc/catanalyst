@@ -1,5 +1,8 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { applyAction, replay, turnStarts, branchGame, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
+import { applyAction, undo, replay, turnStarts, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
+import { boardPieces } from '../game/gameState'
+import { compareLines, moveText } from '../game/whatif'
+import { handProblem, draftEdits } from '../game/sandbox'
 import { PIECE_LIMITS } from '../game/gameActions'
 import { parseDiceScript, formatDiceQueue, DICE_LABELS } from '../game/dice'
 import {
@@ -8,6 +11,7 @@ import {
 import { BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 import HexBoard from './HexBoard'
 import BoardViewport from './BoardViewport'
+import { WhatIfButtons, WhatIfPanel, CompareBoards } from './WhatIf'
 import { ResourceCard, CardPicker, Bundle, TradePanel } from './Cards'
 import {
   Settlement, City, TradeIcon, DevCardIcon, RoadIcon, DiceIcon, HourglassIcon, Die,
@@ -103,7 +107,7 @@ function DiscardPanel({ player, required, onConfirm }) {
       <div className="g-panel-head">
         <span><strong style={{ color: player.colour }}>{player.name}</strong> must discard {required}: click the cards to throw away</span>
       </div>
-      <CardPicker counts={counts} max={player.resources} cap={required} onChange={setCounts} />
+      <CardPicker counts={counts} max={player.resources} cap={required} badges={Object.fromEntries(RESOURCES.map(r => [r, `has ${player.resources[r]}`]))} onChange={setCounts} />
       <div className="g-trade-actions">
         <button className="g-btn g-btn-primary" disabled={total !== required} onClick={() => onConfirm(counts)}>
           Discard {total}/{required}
@@ -119,7 +123,7 @@ const EMPTY_HAND = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 }
 function CountInputs({ counts, max, onChange, keys = RESOURCES }) {
   return keys.map(r => (
     <label key={r} title={DEV_META[r]?.label ?? r}>
-      {DEV_META[r] ? DEV_META[r].icon : <ResourceChip resource={r} size={14} />}
+      {DEV_META[r] ? <span>{DEV_META[r].icon} {DEV_META[r].label}</span> : <ResourceChip resource={r} size={14} />}
       <input
         type="number"
         min={0}
@@ -141,18 +145,25 @@ const SANDBOX_TOOLS = [
 
 // Sandbox editor: pieces are placed by clicking the board with the chosen
 // player and tool; hands, dev cards, knights and the turn are set here.
-// Every Apply is a recorded sandbox action.
+// Every change is a recorded sandbox action.
 function SandboxPanel({ state, sandbox, setSandbox, onEdit, onDone }) {
   const p = state.players[sandbox.player]
-  const devCounts = Object.fromEntries(DEV_ORDER.map(t => [t, p.devCards.filter(c => c.type === t).length]))
-  const [hand, setHand] = useState(p.resources)
-  const [dev, setDev] = useState(devCounts)
-  const [knights, setKnights] = useState(p.knightsPlayed)
-  const [turn, setTurn] = useState({ player: state.currentPlayerIndex, rolled: state.dice !== null })
+  // Only what is being typed; kept (recorded) as soon as focus leaves the group.
+  const [draft, setDraft] = useState({})
+  const hand = draft.hand ?? p.resources
+  const dev = draft.dev ?? Object.fromEntries(DEV_ORDER.map(t => [t, p.devCards.filter(c => c.type === t).length]))
+  const knights = draft.knights ?? p.knightsPlayed
+  function keep() {
+    const edits = draftEdits(state, sandbox.player, draft)
+    setDraft({})
+    if (edits.length) onEdit(edits)
+  }
+  const onBlur = e => { if (!e.currentTarget.contains(e.relatedTarget)) keep() }
+  const onKeyDown = e => { if (e.key === 'Enter') keep() }
   return (
     <>
       <div className="g-side-section">
-        <strong>Sandbox: edit position</strong>
+        <strong>Edit position</strong>
         <div className="g-row">
           {state.players.map((pl, i) => (
             <button
@@ -172,44 +183,35 @@ function SandboxPanel({ state, sandbox, setSandbox, onEdit, onDone }) {
             </button>
           ))}
         </div>
-        <span className="g-dim">Click the board to apply. Costs and placement rules are ignored.</span>
+        <span className="g-dim">Click the board to place it. Costs and rules are off.</span>
       </div>
 
-      <div className="g-side-section">
-        <strong style={{ color: p.colour }}>{p.name}: hand</strong>
+      <div className="g-side-section" onBlur={onBlur} onKeyDown={onKeyDown}>
+        <strong style={{ color: p.colour }}>{p.name}: cards</strong>
         <div className="g-modal-row">
-          <CountInputs counts={hand} onChange={setHand} />
-          <button className="g-btn" onClick={() => onEdit({ op: 'setHand', player: sandbox.player, resources: hand })}>Apply hand</button>
+          <CountInputs counts={hand} onChange={h => setDraft({ ...draft, hand: h })} />
         </div>
-      </div>
-
-      <div className="g-side-section">
         <strong style={{ color: p.colour }}>{p.name}: dev cards</strong>
-        <div className="g-modal-row">
-          <CountInputs counts={dev} onChange={setDev} keys={DEV_ORDER} />
-          <label>⚔️ played
+        <div className="g-modal-row g-dev-inputs">
+          <CountInputs counts={dev} onChange={d => setDraft({ ...draft, dev: d })} keys={DEV_ORDER} />
+          <label><span>⚔️ Knights already played</span>
             <input type="number" min={0} value={knights} aria-label="Knights played"
-              onChange={e => setKnights(Math.max(0, Math.floor(+e.target.value || 0)))} />
+              onChange={e => setDraft({ ...draft, knights: Math.max(0, Math.floor(+e.target.value || 0)) })} />
           </label>
-          <button className="g-btn" onClick={() => onEdit([
-            { op: 'setDevCards', player: sandbox.player, counts: dev },
-            { op: 'setKnights', player: sandbox.player, count: knights },
-          ])}>Apply cards</button>
         </div>
       </div>
 
       <div className="g-side-section">
         <label className="g-field">To move
-          <select value={turn.player} onChange={e => setTurn({ ...turn, player: +e.target.value })}>
+          <select value={state.currentPlayerIndex} onChange={e => onEdit({ op: 'setTurn', player: +e.target.value, rolled: state.dice !== null })}>
             {state.players.map((pl, i) => <option key={pl.id} value={i}>{pl.name}</option>)}
           </select>
         </label>
         <label className="g-field">
-          <input type="checkbox" checked={turn.rolled} onChange={e => setTurn({ ...turn, rolled: e.target.checked })} />
+          <input type="checkbox" checked={state.dice !== null} onChange={e => onEdit({ op: 'setTurn', player: state.currentPlayerIndex, rolled: e.target.checked })} />
           has rolled this turn
         </label>
-        <button className="g-btn" onClick={() => onEdit({ op: 'setTurn', ...turn })}>Apply turn</button>
-        <button className="g-btn g-btn-primary" onClick={onDone}>Done: resume play</button>
+        <button className="g-btn g-btn-primary" onClick={() => onDone(draftEdits(state, sandbox.player, draft))}>Done: play from here</button>
       </div>
     </>
   )
@@ -217,7 +219,7 @@ function SandboxPanel({ state, sandbox, setSandbox, onEdit, onDone }) {
 
 // Replay controls: step through every recorded action, jump to a turn, or
 // branch a new game from the position on screen.
-function ReplayPanel({ at, total, starts, onSeek, onBranch, onExit }) {
+function ReplayPanel({ at, total, starts, last, next, dice, onSeek, onWhatIf, onExit }) {
   const currentTurn = [...starts].reverse().find(t => t.index <= at)
   return (
     <div className="g-side-section">
@@ -230,12 +232,16 @@ function ReplayPanel({ at, total, starts, onSeek, onBranch, onExit }) {
         <button className="g-btn" onClick={() => onSeek(total)} disabled={at === total} aria-label="Last action">⏭</button>
       </div>
       <input type="range" min={0} max={total} value={at} onChange={e => onSeek(+e.target.value)} aria-label="Replay position" />
+      <div className="g-moves">
+        {last && <span><b>Just now</b>{last}</span>}
+        {next && <span><b>Next</b>{next}</span>}
+      </div>
       <label className="g-field">Jump to
         <select value={currentTurn?.index ?? 0} onChange={e => onSeek(+e.target.value)}>
           {starts.map(t => <option key={t.turn} value={t.index}>{t.turn === 0 ? 'Setup' : `Turn ${t.turn}`}</option>)}
         </select>
       </label>
-      <button className="g-btn g-btn-primary" onClick={onBranch}>Play from here (new branch)</button>
+      <WhatIfButtons dice={dice} onSame={() => onWhatIf(false)} onFresh={() => onWhatIf(true)} />
       <button className="g-btn" onClick={onExit}>Back to live game</button>
     </div>
   )
@@ -501,7 +507,7 @@ function GameLog({ log, players }) {
 
 // The play screen. `game` is the engine record { options, actions, state };
 // every change is handed back through setGame.
-export default function GameScreen({ game, setGame, online = null, onHostOnline, onHome, onBranch, onExport }) {
+export default function GameScreen({ game, setGame, online = null, parent = null, onHostOnline, onHome, onWhatIf, onRetry, onOpenParent, onExport }) {
   // Which seats this screen plays: all of them offline; online, the host plays
   // untaken seats and a guest the seats they took.
   const owns = i => !online || online.seats[i] === (online.role === 'host' ? null : online.myId)
@@ -526,6 +532,11 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
     const at = replaying ? replayAt : game.actions.length
     return { states: states.slice(0, at + 1), actions: game.actions.slice(0, at) }
   }, [tab, replayStates, replaying, replayAt, game.options, game.actions])
+  // On a "what if" line: how it stands against the game it was cut from.
+  const parentGame = parent?.game, parentAt = parent?.at
+  const cmp = useMemo(() => (parentGame ? compareLines(parentGame, parentAt, game) : null), [parentGame, parentAt, game])
+  const [comparing, setComparing] = useState(false)
+  const [bannerSeen, setBannerSeen] = useState(false)
   const [tradeOpen, setTradeOpen] = useState(false)
   const [buildMode, setBuildMode] = useState(null) // null | 'road' | 'settlement' | 'city'
   const [devPanel, setDevPanel] = useState(null) // null | 'yearOfPlenty' | 'monopoly'
@@ -543,16 +554,6 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
   const roadBuilding = gameState.roadBuilding
   const offer = gameState.tradeOffer
   const winner = gameState.winner !== null ? gameState.players[gameState.winner] : null
-
-  const placements = gameState.players.flatMap(player =>
-    player.settlements.map(s => ({ intersectionIndex: s.intersectionIndex, colour: player.colour }))
-  )
-  const roadPlacements = gameState.players.flatMap(player =>
-    player.roads.map(r => ({ edgeIndex: r.edgeIndex, colour: player.colour }))
-  )
-  const cityPlacements = gameState.players.flatMap(player =>
-    player.cities.map(c => ({ intersectionIndex: c.intersectionIndex, colour: player.colour }))
-  )
 
   // Every change goes through the engine as a recorded action. An error string
   // becomes a transient toast. Returns whether the action(s) applied.
@@ -574,6 +575,8 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
   }
 
   function sandboxEdit(edits) {
+    const bad = [].concat(edits).find(e => e.op === 'setHand' && handProblem(gameState, e.player, e.resources))
+    if (bad) { setMessage(handProblem(gameState, bad.player, bad.resources)); return false }
     return act([].concat(edits).map(edit => ({ type: 'sandbox', edit })))
   }
 
@@ -648,6 +651,19 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
     if (act({ type: 'playMonopoly', player: me, resource })) setDevPanel(null)
   }
 
+  // Take back the last action. Off in online games: the others have seen it.
+  const undoFloor = parent ? parent.at + 1 : 0
+  const canUndo = !online && !replaying && game.actions.length > undoFloor
+  function handleUndo() {
+    const back = undo(game, undoFloor)
+    if (!back) return
+    setGame(back)
+    setMessage(null)
+    setTradeOpen(false)
+    setBuildMode(null)
+    setDevPanel(null)
+  }
+
   function handleEndTurn() {
     setMessage(null)
     setTradeOpen(false)
@@ -656,8 +672,8 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
     act({ type: 'endTurn' })
   }
 
-  function finishSandbox() {
-    if (sandboxEdit({ op: 'resume' })) setSandbox(null)
+  function finishSandbox(edits) {
+    if (sandboxEdit([...edits, { op: 'resume' }])) setSandbox(null)
   }
 
   // Header status chip: reflects robber/discard/road-building state or the setup prompt.
@@ -784,9 +800,7 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
             <HexBoard
               board={gameState.board}
               pipLabels={showPips ? openIntersectionPips(gameState) : null}
-              placements={placements}
-              roads={roadPlacements}
-              cities={cityPlacements}
+              {...boardPieces(gameState)}
               robberHex={gameState.robberHex}
               highlightVertices={spots ? (spotKind && spotKind !== 'road' ? glow : []) : undefined}
               highlightEdges={spots ? (spotKind === 'road' ? glow : []) : undefined}
@@ -795,10 +809,14 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
               onHexClick={boardInteractive && (sandbox ? sandbox.tool === 'robber' : robber?.stage === 'move') ? handleHexClick : undefined}
             />
           </BoardViewport>
-          {winner && !sandbox && !replaying && (
+          {cmp && !sandbox && !replaying && (
+            <button className="g-btn g-compare-btn" onClick={() => setComparing(true)}>⇄ Compare</button>
+          )}
+          {winner && !sandbox && !replaying && !bannerSeen && (
             <div className="g-winner">
               <div className="g-winner-card" style={{ background: winner.colour }}>
                 🏆 {winner.name} wins!
+                <button className="g-btn" onClick={() => setBannerSeen(true)}>Look at the board</button>
               </div>
             </div>
           )}
@@ -822,6 +840,9 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
             longestRoad={gameState.longestRoad}
             ownerLabel={ownerLabel}
           />
+          {parent && !sandbox && !replaying && (
+            <WhatIfPanel cmp={cmp} onCompare={() => { setMenuOpen(false); setComparing(true) }} onRetry={onRetry} onParent={onOpenParent} />
+          )}
           {online && <OnlinePanel online={online} players={gameState.players} />}
           {replaying && (
             <ReplayPanel
@@ -829,18 +850,19 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
               total={game.actions.length}
               starts={replayStarts}
               onSeek={i => setReplayAt(Math.max(0, Math.min(game.actions.length, i)))}
-              onBranch={() => {
-                const branch = branchGame(game, replayAt)
-                if (typeof branch === 'string') { setMessage(branch); return }
-                setReplayAt(null)
-                onBranch(branch, replayStates[replayAt])
+              last={moveText(replayStates, game.actions, replayAt - 1)}
+              next={moveText(replayStates, game.actions, replayAt)}
+              dice={gameState.dice?.die1 ? gameState.dice : null}
+              onWhatIf={fresh => {
+                const error = onWhatIf(replayAt, fresh)
+                if (error) setMessage(error)
               }}
               onExit={() => setReplayAt(null)}
             />
           )}
           {sandbox && (
             <SandboxPanel
-              key={`${sandbox.player}:${game.actions.length}`}
+              key={sandbox.player}
               state={gameState}
               sandbox={sandbox}
               setSandbox={setSandbox}
@@ -873,6 +895,8 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
           </div>
         </aside>
       </div>
+
+      {comparing && cmp && <CompareBoards key={cmp.rolled} cmp={cmp} onClose={() => setComparing(false)} />}
 
       <footer className="g-tray">
         <button className="g-tray-toggle" onClick={() => setTrayOpen(o => !o)} aria-expanded={trayOpen}>
@@ -985,6 +1009,7 @@ export default function GameScreen({ game, setGame, online = null, onHostOnline,
         {!isSetup && !sandbox && !replaying && viewer && <DevHand player={viewer} canPlay={canPlayDev && myTurn} onPlay={handlePlayDev} />}
 
         <div className="g-actions">
+          {canUndo && <button className="g-btn g-undo" onClick={handleUndo}>↶ Undo</button>}
           {gameState.dice && (
             <span className="g-dice" title={gameState.dice.total === null ? 'rolled' : `Rolled ${gameState.dice.total}`}>
               {gameState.dice.total === null ? '🎲 rolled' : (

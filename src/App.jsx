@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { newGame } from './game/engine'
+import { whatIf, freshBranch } from './game/whatif'
 import { createRng, randomSeed } from './game/rng'
 import { generateBoard } from './game/boardGen'
 import { decodeBoard } from './game/boardCode'
@@ -50,7 +51,8 @@ const stamp = () => new Date().toLocaleString([], { dateStyle: 'medium', timeSty
 export default function App() {
   const [linked] = useState(boardFromUrl)
   const [screen, setScreen] = useState(linked.board ? 'editor' : 'home') // 'home' | 'editor' | 'game'
-  // Every game this session, newest first: { id, name, game }. Branches are new entries.
+  // Every game this session, newest first: { id, name, game, parent? }. A branch is a
+  // new entry whose parent is { id, at }: the game it was cut from and after how many actions.
   const [library] = useState(loadLibrary)
   const [games, setGames] = useState(library.games)
   const [currentId, setCurrentId] = useState(library.currentId)
@@ -74,9 +76,9 @@ export default function App() {
   }, [games, currentId])
   const current = games.find(g => g.id === currentId) ?? null
 
-  function addGame(name, game) {
+  function addGame(name, game, parent) {
     const id = `${Date.now()}-${games.length}`
-    setGames(list => [{ id, name, game }, ...list])
+    setGames(list => [{ id, name, game, parent }, ...list])
     setCurrentId(id)
     setScreen('game')
   }
@@ -170,10 +172,15 @@ export default function App() {
     download(`catanalyst-${safe || 'game'}.json`, exportGame(current.game, current.name))
   }
 
-  function branch(game, position) {
-    const at = position.phase === 'setup' ? 'setup' : `turn ${position.turn}`
+  // Cut a new line from `entry` after `at` actions, on the same dice or new ones.
+  // Returns an error message if it can't.
+  function branch(entry, at, fresh) {
+    const game = fresh ? freshBranch(entry.game, at, randomSeed()) : whatIf(entry.game, at)
+    if (typeof game === 'string') return game
+    const where = game.state.phase === 'setup' ? 'setup' : `turn ${game.state.turn}`
     stopHosting()
-    addGame(`${current.name} ↳ branch at ${at}`, game)
+    addGame(`${entry.name} ↳ what if at ${where}`, game, { id: entry.id, at })
+    return null
   }
 
   if (screen === 'guest' && guest) {
@@ -218,7 +225,17 @@ export default function App() {
       onStop: stopHosting,
       onReclaim: seat => hostRef.current && hostUpdate(hostReclaim(hostRef.current.room, seat)),
     } : null
-    return <GameScreen key={current.id} game={current.game} setGame={setGame} online={online} onHostOnline={startHosting} onHome={goHome} onBranch={branch} onExport={handleExport} />
+    const origin = current.parent && games.find(g => g.id === current.parent.id)
+    return (
+      <GameScreen
+        key={current.id} game={current.game} setGame={setGame} online={online}
+        parent={current.parent ? { game: origin?.game, at: current.parent.at } : null}
+        onWhatIf={(at, fresh) => branch(current, at, fresh)}
+        onRetry={() => origin && branch(origin, current.parent.at, false)}
+        onOpenParent={() => { if (origin) { stopHosting(); setCurrentId(origin.id) } }}
+        onHostOnline={startHosting} onHome={goHome} onExport={handleExport}
+      />
+    )
   }
   return (
     <Home

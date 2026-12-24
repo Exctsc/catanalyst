@@ -3,7 +3,7 @@
 // it. The final { op: 'resume' } edit turns the result back into a normal
 // play-phase position.
 import { EDGES, VERTICES } from './gameRules.js';
-import { recomputeAwards } from './gameActions.js';
+import { recomputeAwards, withPublicVP } from './gameActions.js';
 
 const RES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
 const DEV_TYPES = ['knight', 'victoryPoint', 'roadBuilding', 'yearOfPlenty', 'monopoly'];
@@ -108,5 +108,28 @@ const OPS = { setBuilding, setRoad, setHand, setDevCards, setKnights, setRobber,
 export function sandboxEdit(state, edit) {
   const op = edit && OPS[edit.op];
   if (!op) return `Unknown sandbox edit: ${edit && edit.op}`;
-  return op(state, edit);
+  const next = op(state, edit);
+  return typeof next === 'string' ? next : withPublicVP(next);
+}
+
+// Why a hand can't be dealt from the 19 cards of each kind, or null if it can.
+// The editor checks this before recording a hand; the engine stays lenient so
+// positions saved before the check still open.
+export function handProblem(state, player, resources) {
+  for (const r of RES) {
+    const left = BANK_SIZE - state.players.reduce((sum, p, i) => sum + (i === player ? 0 : p.resources[r]), 0);
+    if (resources[r] > left) return `Only ${Math.max(0, left)} ${r} left: the other players hold the rest of the ${BANK_SIZE}`;
+  }
+  return null;
+}
+
+// The edits needed to make a player match what was typed in the editor.
+// `draft` holds only the fields that were touched: { hand, dev, knights }.
+export function draftEdits(state, player, { hand, dev, knights }) {
+  const p = state.players[player];
+  const edits = [];
+  if (hand && RES.some(r => hand[r] !== p.resources[r])) edits.push({ op: 'setHand', player, resources: hand });
+  if (dev && DEV_TYPES.some(t => (dev[t] ?? 0) !== p.devCards.filter(c => c.type === t).length)) edits.push({ op: 'setDevCards', player, counts: dev });
+  if (knights !== undefined && knights !== p.knightsPlayed) edits.push({ op: 'setKnights', player, count: knights });
+  return edits;
 }

@@ -1,0 +1,158 @@
+import { useState } from 'react'
+import { boardPieces } from '../game/gameState'
+import { EDGES, VERTICES, HEX_CENTERS } from '../game/gameRules'
+import HexBoard from './HexBoard'
+import { Die } from './BoardArt'
+
+// A pair of dice; no value draws a question mark instead of pips.
+function DicePair({ dice, size = 26 }) {
+  return (
+    <svg viewBox="-24 -12 48 24" width={size * 2} height={size} aria-hidden="true">
+      <Die value={dice?.die1} x={-11} r={10} />
+      <Die value={dice?.die2} x={11} r={10} />
+      {!dice && [-11, 11].map(x => (
+        <text key={x} x={x} y={1} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={800} fill="#2b2118">?</text>
+      ))}
+    </svg>
+  )
+}
+
+// Replay panel: start a line from the position on screen.
+export function WhatIfButtons({ dice, onSame, onFresh }) {
+  return (
+    <>
+      <strong>What if they did something else?</strong>
+      <div className="g-whatif-picks">
+        <button className="g-pick g-pick-on" onClick={onSame}>
+          <DicePair dice={dice ?? { die1: 3, die2: 5 }} />
+          <b>Same dice</b>
+          <span>Change the move, keep every roll</span>
+        </button>
+        <button className="g-pick" onClick={onFresh}>
+          <DicePair />
+          <b>New dice</b>
+          <span>Same spot, new luck</span>
+        </button>
+      </div>
+    </>
+  )
+}
+
+function Change({ real, line }) {
+  const d = line - real
+  if (d === 0) return <i className="g-change">=</i>
+  return <i className={`g-change ${d > 0 ? 'g-up' : 'g-down'}`}>{d > 0 ? `+${d}` : `−${-d}`}</i>
+}
+
+function Split({ split }) {
+  if (!split) return null
+  return (
+    <div className="g-split">
+      <span><b>Real game</b>{split.real}</span>
+      <span><b>What if</b>{split.line}</span>
+    </div>
+  )
+}
+
+// Sidebar panel on a line: the score against the real game, and the dice left.
+export function WhatIfPanel({ cmp, onCompare, onRetry, onParent }) {
+  const [peek, setPeek] = useState(false)
+  if (!cmp) {
+    return (
+      <div className="g-side-section">
+        <strong>What if</strong>
+        <span className="g-dim">The game this came from was deleted, so there is nothing to compare with.</span>
+      </div>
+    )
+  }
+  const left = cmp.dice.slice(cmp.rolled)
+  return (
+    <div className="g-side-section g-whatif">
+      <strong>What if · {cmp.sameDice ? 'same dice' : 'new dice'}</strong>
+      <Split split={cmp.split} />
+      <table className="g-table g-whatif-table">
+        <thead><tr><th /><th>Real VP</th><th>VP now</th><th /></tr></thead>
+        <tbody>
+          {cmp.rows.map(({ real, line }, i) => {
+            const p = cmp.lineState.players[i]
+            return (
+              <tr key={p.id}>
+                <th style={{ borderLeft: `4px solid ${p.colour}` }}>{p.name}</th>
+                <td>{real.vp}</td><td><b>{line.vp}</b></td><td><Change real={real.vp} line={line.vp} /></td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <button className="g-btn g-btn-primary" onClick={onCompare}>See both boards</button>
+      {cmp.sameDice && (
+        <>
+          <span className="g-dim">
+            {left.length ? `${left.length} real roll${left.length === 1 ? '' : 's'} still to come` : 'The real game has no more rolls. New dice from here.'}
+            {left.length > 0 && <> · <button className="g-link" onClick={() => setPeek(p => !p)}>{peek ? 'hide' : 'show'}</button></>}
+          </span>
+          {peek && left.length > 0 && <div className="g-coming">{left.map((d, i) => <span key={i} className={d.total === 7 ? 'g-seven' : undefined}>{d.total}</span>)}</div>}
+        </>
+      )}
+      <div className="g-row">
+        <button className="g-btn" onClick={onRetry}>Try another move</button>
+        <button className="g-btn" onClick={onParent}>Open the real game</button>
+      </div>
+    </div>
+  )
+}
+
+// Where an action happened, so both boards can point at the move that changed.
+function spotOf(action) {
+  if (!action) return null
+  if (Number.isInteger(action.vertex)) return VERTICES[action.vertex]
+  if (Number.isInteger(action.hex)) return { x: HEX_CENTERS[action.hex].cx, y: HEX_CENTERS[action.hex].cy }
+  if (Number.isInteger(action.edge)) {
+    const [a, b] = EDGES[action.edge].map(v => VERTICES[v])
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  }
+  return null
+}
+
+function Side({ title, state, rows, against, mark }) {
+  return (
+    <section className="g-both-side" aria-label={title}>
+      <h2>{title}{state.winner !== null && <span> · 🏆 {state.players[state.winner].name}</span>}</h2>
+      <div className="g-both-board"><HexBoard board={state.board} robberHex={state.robberHex} mark={mark} {...boardPieces(state)} /></div>
+      <div className="g-both-score">
+        {rows.map((r, i) => (
+          <div key={i} style={{ borderColor: state.players[i].colour }}>
+            <span className="g-both-vp">{r.vp}<small> VP</small>{against && r.vp !== against[i].vp && <Change real={against[i].vp} line={r.vp} />}</span>
+            <span>🃏 {r.cards}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+// Both games side by side, stepped roll by roll.
+export function CompareBoards({ cmp, onClose }) {
+  const [at, setAt] = useState(cmp.rolled)
+  const step = cmp.steps[at]
+  return (
+    <div className="g-both" role="dialog" aria-label="Compare both games">
+      <header className="g-both-head">
+        <Split split={cmp.split} />
+        <button className="g-btn g-btn-primary" onClick={onClose}>Back to the game</button>
+      </header>
+      <div className="g-both-boards">
+        <Side title="Real game" state={step.real} rows={step.rows.map(r => r.real)} mark={spotOf(cmp.split?.realAction)} />
+        <Side title="What if" state={step.line} rows={step.rows.map(r => r.line)} against={step.rows.map(r => r.real)} mark={spotOf(cmp.split?.lineAction)} />
+      </div>
+      <footer className="g-both-foot">
+        <button className="g-btn" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label="One roll back">◀</button>
+        <input type="range" min={0} max={cmp.rolled} value={at} onChange={e => setAt(+e.target.value)} aria-label="Roll" />
+        <button className="g-btn" disabled={at === cmp.rolled} onClick={() => setAt(at + 1)} aria-label="One roll forward">▶</button>
+        <span className="g-both-roll">
+          {step.dice?.die1 ? <><DicePair dice={step.dice} size={34} /> Roll {at} of {cmp.rolled}</> : 'Before the next roll'}
+        </span>
+      </footer>
+    </div>
+  )
+}

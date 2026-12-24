@@ -128,13 +128,14 @@ function RoadSlot({ edgeIndex, onEdgeClick, glow = false }) {
   );
 }
 
-function Road({ edgeIndex, colour }) {
+function Road({ edgeIndex, colour, onEdgeClick }) {
   const { x1, y1, x2, y2 } = edgeEndpoints(edgeIndex, 0.72);
   return (
-    <g>
+    <g data-edge={edgeIndex} onClick={onEdgeClick ? () => onEdgeClick(edgeIndex) : undefined} style={onEdgeClick ? { cursor: 'pointer' } : undefined}>
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#222" strokeWidth={9} strokeLinecap="round" />
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={colour} strokeWidth={5.5} strokeLinecap="round" />
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fff" strokeOpacity={0.3} strokeWidth={1.6} strokeLinecap="round" />
+      {onEdgeClick && <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={HIT_STROKE} strokeLinecap="round" />}
     </g>
   );
 }
@@ -146,7 +147,7 @@ const VB_H = BOARD_HEIGHT;
 const VB_MIN_X = BOARD_MIN_X;
 const VB_MIN_Y = BOARD_MIN_Y;
 
-export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, selectedHex = null, selectedPort = null }) {
+export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, mark = null, selectedHex = null, selectedPort = null }) {
   const settlementMap = new Map(placements.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
   const roadMap = new Map(roads.map(({ edgeIndex, colour }) => [edgeIndex, colour]));
   const cityMap = new Map(cities.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
@@ -164,7 +165,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       width={VB_W}
       height={VB_H}
       viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`}
-      style={{ display: 'block', overflow: 'visible' }}
+      style={{ display: 'block', overflow: 'visible', userSelect: 'none', WebkitUserSelect: 'none' }}
     >
       {hexOpacity === 1 && <SeaAndBeach hexes={hexes} hexPoints={hexPoints} />}
       {/* Board editor tracing: a screenshot drawn under the hexes, in board units. */}
@@ -204,7 +205,8 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       ))}
       {EDGES.map((_, edgeIndex) => {
         const colour = roadMap.get(edgeIndex);
-        if (colour) return <Road key={edgeIndex} edgeIndex={edgeIndex} colour={colour} />;
+        // Without a list of legal edges (the position editor) placed roads can be clicked too.
+        if (colour) return <Road key={edgeIndex} edgeIndex={edgeIndex} colour={colour} onEdgeClick={glowEdges ? undefined : onEdgeClick} />;
         if (!onEdgeClick || (glowEdges && !glowEdges.has(edgeIndex))) return null;
         return <RoadSlot key={edgeIndex} edgeIndex={edgeIndex} onEdgeClick={onEdgeClick} glow={!!glowEdges} />;
       })}
@@ -226,6 +228,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           pointerEvents="none"
         />
       ))}
+      {mark && <circle className="g-spot" cx={mark.x} cy={mark.y} r={21} fill="none" stroke="#fff" strokeWidth={4} pointerEvents="none" />}
       {/* Analysis overlay: pip value at each open intersection. Never clickable. */}
       {pipLabels && pipLabels.map(({ vertex, pips }) => (
         <g key={`pip-${vertex}`} pointerEvents="none">
