@@ -68,7 +68,7 @@ function TracePanel({ trace, order, onOrder, onLoad, onRealign, onUse, onRemove 
         <strong>Screenshot read</strong>
         <span className="g-ok">Read {read.length > 1 ? `${read.slice(0, -1).join(', ')} and ${read.at(-1)}` : read[0]}. Check against your screenshot.</span>
         {check.length > 0 && <span className="g-errors">{check.length === 1 ? 'One number is' : `${check.length} numbers are`} hard to read. Look at the ringed {check.length === 1 ? 'hex' : 'hexes'} and paint in what your picture says.</span>}
-        {checkPorts.length > 0 && <span className="g-errors">{checkPorts.length === 1 ? 'One port is' : `${checkPorts.length} ports are`} hard to read. Look at the ringed {checkPorts.length === 1 ? 'one' : 'ones'} too.</span>}
+        {checkPorts.length > 0 && <span className="g-errors">{checkPorts.length > 4 ? `The ports are a guess. Check all ${checkPorts.length} ringed ones against your picture, and paint in the wrong ones.` : `${checkPorts.length === 1 ? 'One port is' : `${checkPorts.length} ports are`} hard to read. Look at the ringed ${checkPorts.length === 1 ? 'one' : 'ones'} too.`}</span>}
         {pieces && (
           <span className="g-ok">
             Also found {pieces.roads.length} roads, {pieces.buildings.filter(b => !b.city).length} settlements and {pieces.buildings.filter(b => b.city).length} cities of {new Set(pieces.roads.map(r => r.player)).size} players. <b>Set up a position on it</b> starts with them on the board.
@@ -110,7 +110,7 @@ function TurnOrder({ order, onOrder }) {
   }
   return (
     <>
-      <span><b>Who plays first?</b> {picked === null ? 'Press two houses to swap them.' : 'Now press the one to swap it with.'}</span>
+      <span><b>Is this the order they play in?</b> {picked === null ? 'A picture of the board does not say, so check yours. Press two houses to swap them.' : 'Now press the one to swap it with.'}</span>
       <div className="g-row">
         {order.map((colour, seat) => (
           <button key={seat} className={`g-btn g-seat${seat === picked ? ' g-seat-picked' : ''}`} aria-pressed={seat === picked} aria-label={`Seat ${seat + 1}: ${COLOUR_NAMES[colour]}`} onClick={() => press(seat)}>

@@ -80,12 +80,17 @@ export function hexesOutside(getPixel, placement, naturalWidth) {
   return HEX_CENTERS.filter(({ cx, cy }, h) => !inPicture({ x: cx, y: cy }) || samplePoints(h).filter(inPicture).length < 9).length;
 }
 
+// How often a normal board has each kind of land.
+const LAND = { forest: ['wood', 4], pasture: ['sheep', 4], fields: ['wheat', 4], hills: ['brick', 3], mountains: ['ore', 3], desert: ['desert', 1] };
+
 // Why a reading is probably wrong, in words for the player, or null if it looks fine.
 export function readingProblem({ outside, tiles, numbers }) {
   if (outside > 0) return `${outside} of the 19 hexes ${outside === 1 ? 'is' : 'are'} outside your picture. The whole board has to be in it, or the two clicks were not on the right hexes.`;
   const wanted = tiles.filter(t => t !== 'desert').length;
   const read = numbers.filter((n, h) => n !== null && tiles[h] !== 'desert').length;
   if (read < wanted / 2) return `Only ${read} of ${wanted} numbers could be read, so the board is probably not lined up.`;
+  const over = Object.entries(LAND).map(([t, [name, n]]) => ({ name, n, read: tiles.filter(x => x === t).length })).map(x => ({ ...x, by: x.read - x.n })).filter(x => x.by > 0).sort((a, b) => b.by - a.by);
+  if (over.reduce((sum, x) => sum + x.by, 0) > 2) return `The picture gives ${over[0].read} ${over[0].name} hexes, and a normal board has ${over[0].n}, so it is probably not lined up.`;
   return null;
 }
 

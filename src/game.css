@@ -548,6 +548,7 @@
   font-size: 15px;
   text-transform: none;
 }
+.g-field input.g-turn-number { flex: 0 0 64px; width: 64px; text-align: center; }
 .g-row {
   display: flex;
   flex-wrap: wrap;
@@ -1138,6 +1139,7 @@ a.g-btn {
   .g-edit-tray > .g-row:first-child .g-btn { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
   .g-home-card h1 { font-size: 32px; }
   .g-field select, .g-field input[type='text'] { min-width: 0; width: 100%; }
+  .g-field input.g-turn-number { width: 64px; }
   .g-home-card .g-field select, .g-home-card .g-field input[type='text'] { font-size: 16px; }
   .g-game-row { flex-wrap: wrap; }
   .g-game-name { flex-basis: 100%; }

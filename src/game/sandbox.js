@@ -98,11 +98,15 @@ function setRobber(state, { hex }) {
   return { ...state, robberHex: hex };
 }
 
-function setTurn(state, { player, rolled }) {
+export const TURN_MAX = 200;
+
+function setTurn(state, { player, rolled, turn = state.turn }) {
   if (!isIndex(player, state.players.length)) return 'Invalid player';
+  if (!Number.isInteger(turn) || turn < (state.turn === 0 ? 0 : 1) || turn > TURN_MAX) return `A turn is 1 to ${TURN_MAX}`;
   return {
     ...state,
     currentPlayerIndex: player,
+    turn,
     dice: rolled ? (state.dice ?? SANDBOX_ROLLED) : null,
     devCardPlayedThisTurn: false,
   };
@@ -136,9 +140,11 @@ function resume(state) {
     ...revealBoard(state), phase: 'play', setup: null, robber: null, roadBuilding: null, tradeOffer: null, bank,
   });
   const p = s.players[s.currentPlayerIndex];
+  // Set up from nothing: the log's first line asks for a settlement nobody will place.
+  const log = state.phase === 'setup' && s.log.length === 1 ? [{ ...s.log[0], text: 'Position set up by hand' }] : s.log;
   return {
     ...s,
-    log: [...s.log, { id: s.log.length, playerIndex: null, text: `Position edited: ${p.name} to ${s.dice ? 'act' : 'roll'}` }],
+    log: [...log, { id: log.length, playerIndex: null, text: `Position edited: ${p.name} to ${s.dice ? 'act' : 'roll'} on turn ${s.turn}` }],
   };
 }
 

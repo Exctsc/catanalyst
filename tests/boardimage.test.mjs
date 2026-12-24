@@ -85,6 +85,11 @@ const numbers = n => DEFAULT_BOARD.numbers.map((x, i) => (i < n ? x : null));
 check('a good reading has no problem', readingProblem({ outside: 0, tiles: DEFAULT_BOARD.tiles, numbers: DEFAULT_BOARD.numbers }) === null);
 check('a couple of unread numbers are fine', readingProblem({ outside: 0, tiles: DEFAULT_BOARD.tiles, numbers: numbers(15) }) === null);
 check('hexes outside the picture are named', readingProblem({ outside: 7, tiles: DEFAULT_BOARD.tiles, numbers: numbers(9) }).includes('7 of the 19 hexes'));
+{
+  const land = (...swaps) => { const tiles = [...DEFAULT_BOARD.tiles]; for (const [from, to] of swaps) tiles[tiles.indexOf(from)] = to; return readingProblem({ outside: 0, tiles, numbers: DEFAULT_BOARD.numbers }); };
+  check('two hexes read wrong are for the player to put right', land(['forest', 'hills'], ['pasture', 'hills']) === null);
+  check('land that no board has means it is not lined up', /5 brick hexes, and a normal board has 3/.test(land(['forest', 'hills'], ['pasture', 'hills'], ['fields', 'desert'])));
+}
 check('hardly any numbers means it is not lined up', /3 of 18 numbers/.test(readingProblem({ outside: 0, tiles: DEFAULT_BOARD.tiles, numbers: numbers(3) })));
 
 console.log(`\n${pass} passed, ${fail} failed`);

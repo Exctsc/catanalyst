@@ -213,5 +213,22 @@ check('rolling again after undo gives the same roll', isDeepStrictEqual(applyAct
   check('only the four colours', typeof applyAction(newGame({ seed: 1 }), { type: 'sandbox', edit: { op: 'setColour', player: 0, colour: 'url(x)' } }) === 'string');
 }
 
+// A position can be put at the turn it was.
+{
+  const set = extra => applyAction(newGame({ seed: 1 }), { type: 'sandbox', edit: { op: 'setTurn', player: 1, rolled: false, ...extra } });
+  check('the turn number can be set', set({ turn: 35 }).state?.turn === 35 && set({ turn: 35 }).state.currentPlayerIndex === 1);
+  check('and stays as it was if it is not', set({}).state?.turn === newGame({ seed: 1 }).state.turn);
+  check('only a sensible one', [0, -3, 2.5, 1000, '7'].every(turn => typeof set({ turn }) === 'string'));
+}
+
+// A position set up from nothing does not start its log by asking for a settlement.
+{
+  const edit = (g, op) => applyAction(g, { type: 'sandbox', edit: op });
+  const set = edit(edit(newGame({ seed: 1 }), { op: 'setTurn', player: 2, rolled: true, turn: 15 }), { op: 'resume' });
+  check('a position set up by hand says so in the log', set.state.log[0].text === 'Position set up by hand' && set.state.log.length === 2 && set.state.log.every((l, i) => l.id === i));
+  check('and which turn it is', set.state.log[1].text === 'Position edited: Player 3 to act on turn 15');
+  check('a game under way keeps the start of its log', edit(set, { op: 'resume' }).state.log[0].text === 'Position set up by hand' && newGame({ seed: 1 }).state.log[0].text.startsWith('Setup:'));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

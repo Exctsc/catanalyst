@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useEffectEvent, useMemo } from 'react'
 import { applyAction, undo, replay, playerTurns, replayStops, leftEditing, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
 import { boardPieces } from '../game/gameState'
 import { compareLines, moveText, playReal, playRound, leftOut } from '../game/whatif'
-import { editProblem, draftEdits, clickEdit, NAME_MAX, positionWarnings } from '../game/sandbox'
+import { editProblem, draftEdits, clickEdit, NAME_MAX, TURN_MAX, positionWarnings } from '../game/sandbox'
 import { DEV_META, DEV_ORDER } from './devMeta'
 import ShowBoard from './ShowBoard'
 import { PIECE_LIMITS, vpCardCount } from '../game/gameActions'
@@ -195,6 +195,17 @@ function Warnings({ list }) {
 // Sandbox editor: pieces are placed by clicking the board with the chosen
 // player and tool; hands, dev cards, knights and the turn are set here.
 // Every change is a recorded sandbox action.
+// The turn a position is from. Kept while typing; a number no game reaches is put back.
+function TurnNumber({ turn, onTurn }) {
+  const [text, setText] = useState(String(turn))
+  const keep = () => {
+    const n = Number(text)
+    if (!Number.isInteger(n) || n < 1 || n > TURN_MAX) setText(String(turn))
+    else if (n !== turn) onTurn(n)
+  }
+  return <input type="text" inputMode="numeric" className="g-turn-number" value={text} aria-label="Turn number" onChange={e => setText(e.target.value)} onBlur={keep} onKeyDown={e => { if (e.key === 'Enter') keep() }} />
+}
+
 function SandboxPanel({ tracing, onTrace, state, warnings, sandbox, setSandbox, draft, setDraft, onEdit, onDone }) {
   const p = state.players[sandbox.player]
   // `draft` is only what is being typed; recorded as soon as focus leaves the group.
@@ -240,6 +251,9 @@ function SandboxPanel({ tracing, onTrace, state, warnings, sandbox, setSandbox, 
           <select value={state.currentPlayerIndex} onChange={e => onEdit({ op: 'setTurn', player: +e.target.value, rolled: state.dice !== null })}>
             {state.players.map((pl, i) => <option key={pl.id} value={i}>{pl.name}</option>)}
           </select>
+        </label>
+        <label className="g-field">Turn
+          <TurnNumber key={state.turn} turn={state.turn} onTurn={turn => onEdit({ op: 'setTurn', player: state.currentPlayerIndex, rolled: state.dice !== null, turn })} />
         </label>
         <label className="g-field">
           <input type="checkbox" checked={state.dice !== null} onChange={e => onEdit({ op: 'setTurn', player: state.currentPlayerIndex, rolled: e.target.checked })} />
@@ -1006,7 +1020,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home" aria-label="Home">⬡<span className="g-brand-text"> Catanalyst</span></button>
         <span className="g-turn" style={{ color: currentPlayer.colour }}>{currentPlayer.name}'s turn</span>
-        <span className="g-phase">{gameState.hidden ? (gameState.hidden.kind === 'pips' ? 'Setup, numbers hidden' : 'Setup, hexes hidden') : isSetup ? 'Setup' : `Turn ${gameState.turn}`} · 🎲 {DICE_LABELS[gameState.diceMode].split(' (')[0]}</span>
+        <span className="g-phase">{gameState.hidden ? (gameState.hidden.kind === 'pips' ? 'Setup, numbers hidden' : 'Setup, hexes hidden') : sandbox ? `Editing turn ${gameState.turn}` : isSetup ? 'Setup' : `Turn ${gameState.turn}`} · 🎲 {DICE_LABELS[gameState.diceMode].split(' (')[0]}</span>
         <div className="g-header-right">
           {replaying && <button className="g-btn g-btn-primary g-way-out" onClick={() => setReplayAt(null)}>✕ Close replay</button>}
           {sandbox && !replaying && <button className="g-btn g-btn-primary g-way-out" onClick={finishSandbox}>✓ Done editing</button>}
@@ -1059,7 +1073,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           {!sandbox && (
             <div className="g-board-top">
               {cmp && !replaying && <button className="g-btn" onClick={() => setComparing(true)}>⇄ Compare</button>}
-              {!online && <button className="g-btn" onClick={() => setShowing(true)} title="Big board with everyone's cards">⛶<span className="g-desk-only"> Big board</span></button>}
+              {!online && <button className="g-btn" onClick={() => setShowing(true)} title="Big board with everyone's cards. Draw arrows on it and save a picture" aria-label="Big board, to draw on">⛶<span className="g-desk-only"> Big board</span> ✏️</button>}
             </div>
           )}
           {winner && !sandbox && !replaying && !bannerSeen && (
