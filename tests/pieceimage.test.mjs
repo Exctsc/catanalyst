@@ -1,10 +1,11 @@
 // Reading pieces off a screenshot. The pictures here are drawn by this file, in
 // several styles, from positions out of real games.
 import { COLOURS } from '../src/game/gameState.js';
+import { lineUp } from '../src/game/lineUp.js';
 import { readPieces, piecesFor, pieceEdits } from '../src/game/pieceImage.js';
 import { HEX_CENTERS, SIZE, VERTICES, EDGES } from '../src/game/gameRules.js';
 import { replay, newGame, applyAction } from '../src/game/engine.js';
-import { toLab } from '../src/game/boardImage.js';
+import { toLab, toImagePixel, alignFromHexes } from '../src/game/boardImage.js';
 import { playGame } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -127,6 +128,19 @@ for (const [name, style] of Object.entries(STYLES)) {
 
   const many = { colours: [lab('#c62f2f')], roads: EDGES.slice(0, 16).map((_, edge) => ({ edge, colour: 0 })), buildings: [], doubt: [] };
   check('more pieces than the box holds is no reading', piecesFor(many) === null);
+  // Two clicks that miss the middle of their hexes, each its own way, up to almost half a hex.
+  for (const [name, style] of Object.entries(STYLES)) {
+    const right = picture(state, style), real = v => toImagePixel(v, right.placement, right.px);
+    let worst = 0, read = true;
+    [[0, 0, 0, 0], [0.4, 0, 0.4, 0], [-0.15, 0.4, 0, 0.15], [0.3, 0.3, -0.3, -0.2], [0, -0.4, 0.3, 0.1]].forEach(([ax, ay, bx, by]) => {
+      const click = (h, x, y) => { const c = HEX_CENTERS[h]; return real({ x: c.cx + x * SIZE, y: c.cy + y * SIZE }); };
+      const line = lineUp(right.getPixel, alignFromHexes(click(0, ax, ay), click(18, bx, by), right.px), right.px);
+      worst = Math.max(worst, ...VERTICES.map(v => { const q = toImagePixel(v, line, right.px), w = real(v); return Math.hypot(q.x - w.x, q.y - w.y) / (right.px / right.placement.width) / SIZE; }));
+      read &&= Math.abs((piecesFor(readPieces(right.getPixel, line, right.px))?.roads.length ?? 99) - state.players.reduce((n, q) => n + q.roads.length, 0)) <= 1;
+    });
+    check(`${name}: clicks beside the middle are put right (at most ${worst.toFixed(2)} of a hex left)`, worst < 0.08 && read);
+  }
+  check('a picture of something else is still no reading after it', (() => { const wave = (x, y) => (x < 0 || y < 0 || x >= 900 || y >= 900 ? null : [128 + 90 * Math.sin(x / 23), 128 + 90 * Math.sin(y / 31), 128 + 90 * Math.sin((x + y) / 41)]); return piecesFor(readPieces(wave, lineUp(wave, p.placement, 900), 900)) === null; })());
   // Lined up half a hex away, or on something else altogether: better nothing than nonsense.
   for (const [name, style] of Object.entries(STYLES)) {
     const wrong = picture(state, style, { off: [70, 40] });

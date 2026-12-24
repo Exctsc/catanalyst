@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, EDGES, COAST_RING, portSlot } from '../game/gameRules'
-import { detectTerrains, readNumbers, readPorts, alignFromHexes, toImagePixel, hexesOutside, readingProblem } from '../game/boardImage'
+import { detectTerrains, readNumbers, readPorts, alignFromHexes, toImagePixel, hexesOutside, readingProblem, landOdds } from '../game/boardImage'
+import { lineUp } from '../game/lineUp'
 import { readPieces, piecesFor, drawnPieces } from '../game/pieceImage'
 import { generateBoard, validateBoard } from '../game/boardGen'
 import { createRng, randomSeed } from '../game/rng'
@@ -37,7 +38,7 @@ const TRACE_STEPS = {
   bottom: 'Now click the middle of the bottom-right hex.',
 }
 
-function TracePanel({ trace, order, onOrder, onLoad, onRealign, onUse, onRemove }) {
+function TracePanel({ trace, tiles, order, onOrder, onLoad, onRealign, onUse, onRemove }) {
   if (!trace) {
     return (
       <div className="g-side-section">
@@ -62,11 +63,13 @@ function TracePanel({ trace, order, onOrder, onLoad, onRealign, onUse, onRemove 
     )
   }
   if (step === 'done') {
-    const read = ['the land', check.length === 0 ? 'every number' : null, portsRead && checkPorts.length === 0 ? 'the ports' : null].filter(Boolean)
+    const odds = landOdds(tiles) // of the board as it is now, so it goes when put right
+    const read = [odds ? null : 'the land', check.length === 0 ? 'every number' : null, portsRead && checkPorts.length === 0 ? 'the ports' : null].filter(Boolean)
     return (
       <div className="g-side-section">
         <strong>Screenshot read</strong>
-        <span className="g-ok">Read {read.length > 1 ? `${read.slice(0, -1).join(', ')} and ${read.at(-1)}` : read[0]}. Check against your screenshot.</span>
+        {read.length > 0 && <span className="g-ok">Read {read.length > 1 ? `${read.slice(0, -1).join(', ')} and ${read.at(-1)}` : read[0]}. Check against your screenshot.</span>}
+        {odds && <span className="g-errors">Found {odds}. Look for the wrong one and paint over it.</span>}
         {check.length > 0 && <span className="g-errors">{check.length === 1 ? 'One number is' : `${check.length} numbers are`} hard to read. Look at the ringed {check.length === 1 ? 'hex' : 'hexes'} and paint in what your picture says.</span>}
         {checkPorts.length > 0 && <span className="g-errors">{checkPorts.length > 4 ? `The ports are a guess. Check all ${checkPorts.length} ringed ones against your picture, and paint in the wrong ones.` : `${checkPorts.length === 1 ? 'One port is' : `${checkPorts.length} ports are`} hard to read. Look at the ringed ${checkPorts.length === 1 ? 'one' : 'ones'} too.`}</span>}
         {pieces && (
@@ -221,8 +224,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
     const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse())
     const q = toImagePixel(pt, trace.placement, trace.naturalWidth)
     if (trace.step === 'top') { setTrace({ ...trace, q0: q, step: 'bottom' }); return }
-    const placement = alignFromHexes(trace.q0, q, trace.naturalWidth)
-    const { reading, ...found } = detect(placement)
+    const { reading, placement, ...found } = detect(alignFromHexes(trace.q0, q, trace.naturalWidth))
     const problem = readingProblem(found)
     const next = { ...trace, placement, reading, check: found.check, checkPorts: found.checkPorts, portsRead: reading.ports !== null, pieces: problem ? null : found.pieces, problem, step: problem ? 'doubt' : 'done' }
     if (!problem) applyReading(reading)
@@ -231,9 +233,9 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
 
   const applyReading = ({ tiles, numbers, ports }) => edit(b => ({ ...b, tiles, numbers, ports: ports ?? b.ports }))
 
-  // Read every pixel once, then each hex's terrain and number token, and the
+  // Read every pixel once, put the two clicks right, then each hex's terrain and number token, and the
   // ports. Changes nothing: the reading is checked before it goes on the board.
-  function detect(placement) {
+  function detect(clicked) {
     const canvas = document.createElement('canvas')
     canvas.width = trace.naturalWidth
     canvas.height = trace.naturalHeight
@@ -245,12 +247,13 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
       const i = (py * canvas.width + px) * 4
       return [data[i], data[i + 1], data[i + 2]]
     }
+    const placement = lineUp(getPixel, clicked, trace.naturalWidth)
     const tiles = detectTerrains(getPixel, placement, trace.naturalWidth, board.tiles)
     const read = readNumbers(getPixel, placement, trace.naturalWidth)
     const ports = readPorts(getPixel, placement, trace.naturalWidth)
     const numbers = tiles.map((t, i) => (t === 'desert' ? null : read.numbers[i]))
     return {
-      reading: { tiles, numbers, ports: ports?.ports ?? null }, tiles, numbers,
+      placement, reading: { tiles, numbers, ports: ports?.ports ?? null }, tiles, numbers,
       checkPorts: ports?.unsure ?? [],
       pieces: piecesFor(readPieces(getPixel, placement, trace.naturalWidth)),
       outside: hexesOutside(getPixel, placement, trace.naturalWidth),
@@ -288,6 +291,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
         <aside className="g-sidebar">
           <TracePanel
             trace={trace}
+            tiles={board.tiles}
             onLoad={loadTrace}
             order={order}
             onOrder={setOrder}

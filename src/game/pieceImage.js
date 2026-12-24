@@ -33,11 +33,13 @@ function groups(items, same = SAME) {
 // getPixel(px, py) → [r, g, b] or null. Returns { colours: [lab], roads: [{ edge,
 // colour }], buildings: [{ vertex, colour, city }], doubt: [{ edge } | { vertex }] }.
 // `colour` counts into `colours`; at most four, the ones seen most.
-export function readPieces(getPixel, placement, naturalWidth) {
-  // The border lines show how far two clicks by hand were off: put that right first.
+export const readPieces = (getPixel, placement, naturalWidth) => pieces(look(getPixel, settle(getPixel, placement, naturalWidth), naturalWidth, 0.03));
+
+// The border lines show how far two clicks by hand were off: the placement with that put right.
+export function settle(getPixel, placement, naturalWidth) {
   let settled = placement;
   for (const slack of [0.08, 0.08, 0.05]) settled = nudged(settled, look(getPixel, settled, naturalWidth, slack));
-  return pieces(look(getPixel, settled, naturalWidth, 0.03));
+  return settled;
 }
 
 // The placement moved and scaled so the bare borders run down the middle of their edges.

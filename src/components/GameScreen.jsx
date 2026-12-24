@@ -225,7 +225,7 @@ function SandboxPanel({ tracing, onTrace, state, warnings, sandbox, setSandbox, 
         <strong>Edit position</strong>
         <EditTools players={state.players} sandbox={sandbox} setSandbox={setSandbox} tracing={tracing} onTrace={onTrace} />
         <Warnings list={warnings} />
-        {tracing && <span className="g-ok">Your picture lies under the board. Click whatever does not match it.</span>}
+        {tracing && <span className="g-ok">Your picture lies under the board. Click whatever does not match it, then add the robber and the cards.</span>}
         <span className="g-dim">{SANDBOX_TOOLS[sandbox.tool].hint}</span>
       </div>
 

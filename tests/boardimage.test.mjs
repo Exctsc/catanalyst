@@ -1,4 +1,4 @@
-import { hexesOutside, readingProblem, classifyColor, detectTerrains, samplePoints, toLab, alignFromHexes, toImagePixel } from '../src/game/boardImage.js';
+import { landOdds, hexesOutside, readingProblem, classifyColor, detectTerrains, samplePoints, toLab, alignFromHexes, toImagePixel } from '../src/game/boardImage.js';
 import { HEX_CENTERS, SIZE, DEFAULT_BOARD } from '../src/game/gameRules.js';
 import { generateBoard } from '../src/game/boardGen.js';
 import { createRng } from '../src/game/rng.js';
@@ -88,6 +88,8 @@ check('hexes outside the picture are named', readingProblem({ outside: 7, tiles:
 {
   const land = (...swaps) => { const tiles = [...DEFAULT_BOARD.tiles]; for (const [from, to] of swaps) tiles[tiles.indexOf(from)] = to; return readingProblem({ outside: 0, tiles, numbers: DEFAULT_BOARD.numbers }); };
   check('two hexes read wrong are for the player to put right', land(['forest', 'hills'], ['pasture', 'hills']) === null);
+  const odd = (...swaps) => { const tiles = [...DEFAULT_BOARD.tiles]; for (const [from, to] of swaps) tiles[tiles.indexOf(from)] = to; return landOdds(tiles); };
+  check('land that does not add up is named', odd() === null && odd(['pasture', 'fields']) === '5 wheat and 3 sheep hexes. A normal board has 4 wheat and 4 sheep' && odd(['desert', 'fields']) === '5 wheat hexes and no desert. A normal board has 4 wheat and 1 desert');
   check('land that no board has means it is not lined up', /5 brick hexes, and a normal board has 3/.test(land(['forest', 'hills'], ['pasture', 'hills'], ['fields', 'desert'])));
 }
 check('hardly any numbers means it is not lined up', /3 of 18 numbers/.test(readingProblem({ outside: 0, tiles: DEFAULT_BOARD.tiles, numbers: numbers(3) })));
