@@ -70,7 +70,7 @@ different choice. It needs coding to use and has no stars. We read about it and 
 roll. Nobody else has it in a tool you can just open.
 
 **Second:** read a *whole position* from a screenshot, with the settlements, cities and roads, not just the board. Nobody has it.
-Ours reads the hexes, numbers and ports today.
+Ours does now, on pictures we drew ourselves. Real Colonist screenshots are still untested.
 
 **Do not chase:** ranked play, computer opponents, or a computer that grades moves. TwoSheep and Hexbandit are years ahead there.
 
