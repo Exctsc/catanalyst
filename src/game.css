@@ -1781,3 +1781,4 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-toast-ok { background: #1f7a45; }
 .g-copy-link input { border: 2px solid var(--g-border); border-radius: 9px; background: #0b1a25; color: #fff7e2; font: inherit; font-weight: 500; }
 .g-copy-link input::placeholder { color: #8ba3b0; }
+@media (max-width: 720px) { .g-show .g-both-foot .g-btn { flex: 1 1 40%; padding: 11px 6px 12px; } }

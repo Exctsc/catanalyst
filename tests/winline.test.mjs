@@ -97,6 +97,9 @@ const spot = road(0, far[5], next); // a road that ends on a free corner
   check('robber first, then Road Building', win.odds === 1 && wins(seven, win.line) && kinds(win).includes('playRoadBuilding'));
   const eight = at(1038, 'balanced', 766);
   check('a discard, and only real luck after it', bestWin(eight) === null && bestWin(eight, { real: true })?.odds === 1);
+  // Every dev card nobody has seen is a victory point: some stolen cards build the last house, the others buy the last card.
+  const counted = at(6675, 'random', 1045), sureOne = bestWin(counted);
+  check('the robber, when the dev cards left are all victory points', oracle(counted) === true && sureOne?.odds === 1 && wins(counted, sureOne.line) && sureOne.counted.cards === 5);
 }
 
 // Whole games and random hands, against the slow search.

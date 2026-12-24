@@ -274,7 +274,8 @@ export function twoTurns(state, made, check, work) {
 
 // null: no way to win this turn, all of them looked at. Otherwise
 //   { odds: 1, line }                   a sure win: the moves, in order. `counted`: { resource, n } if it
-//                                       takes a Monopoly on cards only a player who counted would know of
+//                                       takes a Monopoly on cards only a player who counted would know of,
+//                                       or { cards } if every one of that many unseen dev cards is a victory point
 //   { odds: 0 to 1, line, gamble, was } a chance: the moves, and what has to come. `gamble` is
 //                                       { kind: 'card', n } dev cards bought, or { kind: 'steal', victim, cards },
 //                                       with how many of the cards it could be are `good`: { good, of }.
@@ -295,7 +296,7 @@ export function bestWin(state, options = {}) {
   let unsure = false, chance = null;
   // The rules have the last word.
   const sure = (line, more) => (wins(state, line, me) ? { odds: 1, line, ...more } : (unsure = true, null));
-  const starts = openings(state, find, start, rolled);
+  const starts = openings(state, find, start, rolled), certain = onlyPoints(state, me);
   const win = find.shortest(starts, rolled);
   if (win === TOO_MANY) unsure = true;
   else if (win) { const w = sure(find.lineTo(win)); if (w) return w; }
@@ -316,9 +317,9 @@ export function bestWin(state, options = {}) {
 
   // No sure win. The best chance with dev cards: the search for it is short, so it is called
   // the best one found, not the best there is.
-  if (chances && rolled && !state.roadBuilding && state.devCardDeck.length) {
-    const unseen = [...state.devCardDeck, ...state.players.flatMap((p, i) => (i === me ? [] : p.devCards.map(c => c.type)))], good = unseen.filter(t => t === 'victoryPoint').length;
-    const w = good && searcher(state, real ? limit : 700, work).shortest([...starts, ...(real ? monopolies : [])], true, n => {
+  if ((chances || certain) && rolled && !state.roadBuilding && state.devCardDeck.length) {
+    const unseen = unseenCards(state, me), good = unseen.filter(t => t === 'victoryPoint').length;
+    const w = good && searcher(state, real || certain ? limit : 700, work).shortest([...starts, ...(real || certain ? monopolies : [])], true, n => {
       const need = 10 - points(n);
       let most = 0;
       while (most < state.devCardDeck.length && tradesNeeded(n.hand, COST.card.map(x => x * (most + 1)), n.rates, n.wild) < Infinity) most++;
@@ -329,12 +330,17 @@ export function bestWin(state, options = {}) {
       const [paid] = payments(n.hand, n.bank, COST.card.map(x => x * most), n.rates, n.wild);
       if (paid) chance = { odds, line: [...find.lineTo({ ...n, picks: [...n.picks, ...paid.picks] }), ...paid.trades.map(([give, get]) => ({ type: 'bankTrade', player: me, give: RES[give], receive: RES[get] })), ...Array(most).fill({ type: 'buyDevCard', player: me })], gamble: { kind: 'card', n: most, need, good, of: unseen.length } };
     });
-    if (real && w === TOO_MANY) unsure = true;
+    if ((real || certain) && w === TOO_MANY) unsure = true;
   }
   if (real && chance) return chance;
+  if (certain && chance?.odds === 1 && wins(state, chance.line, me)) return { odds: 1, line: chance.line, counted: { cards: unseenCards(state, me).length } };
   if (unsure) return { odds: null };
   return chances && chance ? { ...chance, was: wins(state, chance.line, me) } : null;
 }
+
+// The dev cards this player has not seen. If they are all victory points, buying one is no gamble.
+const unseenCards = (state, me) => [...state.devCardDeck, ...state.players.flatMap((p, i) => (i === me ? [] : p.devCards.map(c => c.type)))];
+const onlyPoints = (state, me) => state.devCardDeck.length > 0 && unseenCards(state, me).every(t => t === 'victoryPoint');
 
 const canPlay = (state, me, type) => !state.devCardPlayedThisTurn && !state.roadBuilding && state.players[me].devCards.some(c => c.type === type && !c.newlyBought);
 const takenBy = (state, me) => RES.map(r => total(state.players.map((p, i) => (i === me ? 0 : p.resources[r]))));
@@ -362,7 +368,7 @@ const hopeful = (state, find, from) => find.shortest(from.flatMap(n => [...openi
 // may be. It is a sure win only if each of them wins.
 function afterRobber(state, find, options) {
   const { real = false, chances = true } = options, { me } = find, stealing = state.robber.stage === 'steal', knight = canPlay(state, me, 'knight');
-  if (knight && !chances && !real && !hopeful(state, find, [find.start])) return null;
+  if (knight && !chances && !real && !onlyPoints(state, me) && !hopeful(state, find, [find.start])) return null;
   const spots = [...robberSpots(state, me, knight)].sort((a, b) => lead(state, b) - lead(state, a)), known = new Map();
   const place = ({ victim, hex }) => [...(stealing ? [] : [{ type: 'moveRobber', player: me, hex }]), ...(victim === null ? [] : [{ type: 'steal', player: me, victim }])];
   // With this card stolen, or none that matters (-1).
@@ -396,7 +402,7 @@ function afterRobber(state, find, options) {
     // Whichever card wins: the line goes on with the one it really is. Else with the likeliest.
     const odds = total(good.map(r => hand[r])) / total(hand), card = odds === 1 ? stolenFrom(state, spot, me) : good.reduce((a, b) => (hand[b] > hand[a] ? b : a));
     const w = { ...won[card], odds, line: [...place(spot), ...(won[card]?.line ?? [])] };
-    if (odds === 1) { if (wins(state, w.line, me)) return w; unsure = true; }
+    if (odds === 1) { const counted = won.find(x => x?.counted)?.counted; if (wins(state, w.line, me)) return counted ? { ...w, counted } : w; unsure = true; }
     else if (odds > (chance?.odds ?? 0)) chance = { ...w, gamble: { kind: 'steal', victim: spot.victim, cards: good.map(r => RES[r]), card: RES[card], good: total(good.map(r => hand[r])), of: total(hand) } };
   }
   if (unsure) return { odds: null };
@@ -411,7 +417,7 @@ function afterDiscard(state, find, options) {
   // All of them at once, holding one card more or not: a quick no for nearly every hand.
   const some = r => ways.flatMap(act => { const n = from(act, r); return [...openings(state, find, n, true), ...(canPlay(state, me, 'monopoly') ? monopolyFrom(state, find, n) : [])]; });
   const possible = r => find.shortest(some(r), true) !== null;
-  const hope = options.real || (canPlay(state, me, 'knight') && hopeful(state, find, ways.map(act => from(act)))) || possible(-1) || [...spots].some(({ victim }) => victim !== null && RES.every((res, r) => !state.players[victim].resources[res] || possible(r)));
+  const hope = options.real || onlyPoints(state, me) || (canPlay(state, me, 'knight') && hopeful(state, find, ways.map(act => from(act)))) || possible(-1) || [...spots].some(({ victim }) => victim !== null && RES.every((res, r) => !state.players[victim].resources[res] || possible(r)));
   if (!hope) return null;
   let unsure = false;
   for (const act of ways) {

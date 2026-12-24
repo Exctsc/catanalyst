@@ -928,7 +928,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         Replay
       </button>
       {/* Not while the board is face down: a finished edit ends the setup, which would deal it. */}
-      {!gameState.hidden && <button className="g-btn" onClick={() => { sidebar.current.scrollTop = 0; setSandbox(editor); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
+      {!gameState.hidden && <button className="g-btn" onClick={() => { sidebar.current.scrollTop = 0; setMenuOpen(false); setSandbox(editor); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
         Edit position
       </button>}
     </>

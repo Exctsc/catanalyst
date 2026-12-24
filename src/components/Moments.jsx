@@ -117,7 +117,7 @@ function Win({ r, states, player, onOpen }) {
         <Line state={state} line={r.line} colour={player.colour} end={missed ? 'trophy' : 'dice'} />
         <span>{text}.</span>
         <span className="g-win-instead"><Icon name="close" size={14} /> {instead(state, r.instead)}.</span>
-        {missed && r.counted && <span>Only for someone who had counted the {r.counted.resource}.</span>}
+        {missed && r.counted && <span>{r.counted.cards ? `Only for someone who had counted the dev cards: the last ${r.counted.cards} were all victory points.` : `Only for someone who had counted the ${r.counted.resource}.`}</span>}
         {!missed && <span>{chanceWords(r, state)}</span>}
       </button>
       {missed && r.again.length > 0 && (
