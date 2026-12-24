@@ -23,14 +23,40 @@ function Picture({ kind, n, colour }) {
 }
 
 const cards = n => `${n} card${n === 1 ? '' : 's'}`
+const against = d => { const n = Math.round(d); return n === 0 ? 'as many as their numbers bring on average' : `${Math.abs(n)} ${n < 0 ? 'fewer' : 'more'} than their numbers bring on average` }
+
+// Where someone's points came from, as pictures.
+function Points({ of, player }) {
+  const house = Shape => <svg viewBox="-20 -20 40 40" width={24} height={24} aria-hidden="true"><g transform={`scale(${Shape === City ? 1.4 : 1.9})`}><Shape x={0} y={0} colour={player.colour} /></g></svg>
+  return (
+    <span className="g-points" style={{ borderColor: player.colour }}>
+      <b>{of.vp}</b>
+      {of.settlements > 0 && <span title="Settlements, 1 point each">{house(Settlement)}×{of.settlements}</span>}
+      {of.cities > 0 && <span title="Cities, 2 points each">{house(City)}×{of.cities}</span>}
+      {of.road > 0 && <span title="Longest Road, 2 points">🛣️</span>}
+      {of.army > 0 && <span title="Largest Army, 2 points">⚔️</span>}
+      {of.cards > 0 && <span title="Hidden victory point cards, 1 point each">🏆×{of.cards}</span>}
+    </span>
+  )
+}
 const either = list => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0])
 
 // One thing that held a player back: what to show, the fact, and a second line.
-function reasonWords(r, players, from) {
+function reasonWords(r, who, players, from) {
+  if (r.kind === 'end') return [
+    null,
+    `${players[r.winner].name} won, ${r.theirs.vp} to ${r.mine.vp}`,
+    <span key="m"><Points of={r.mine} player={players[who]} /><Points of={r.theirs} player={players[r.winner]} />{r.index === null ? 'They were ahead from the start' : `They went ahead for good on turn ${r.turn}`}</span>,
+  ]
+  if (r.kind === 'short') return [
+    <span key="p" className="g-minis">{Object.entries(r.missing).map(([res, n]) => <MiniCard key={res} card={res} count={`−${n}`} />)}</span>,
+    `${Object.entries(r.missing).map(([res, n]) => `${n} ${res}`).join(' and ')} short of winning`,
+    `When their last turn ended, a ${r.build} was the tenth point`,
+  ]
   if (r.kind === 'missing') return [
     <span key="p" className="g-minis">{r.resources.map(res => <MiniCard key={res} card={res} count={0} />)}</span>,
     `No ${either(r.resources)} ${r.until === null ? (from === null ? 'all game' : 'since then') : `until turn ${r.until}`}`,
-    r.index === null ? 'None of their settlements touched it' : 'Go back to their second settlement',
+    r.index === null ? 'None of their settlements touched it' : `Go back to ${players[who].name}'s second settlement`,
   ]
   if (r.kind === 'slow') return [
     <Picture key="p" kind="settlement" colour={players[r.best.player].colour} />,
@@ -40,7 +66,7 @@ function reasonWords(r, players, from) {
   if (r.kind === 'dice') return [
     <span key="p" className="g-moment-lost">🎲</span>,
     `${cards(r.got)} from the dice`,
-    `Their numbers bring ${Math.round(r.expected)} on average`,
+    `That is ${against(r.got - r.expected)}${r.winner ? `. ${players[r.winner.player].name} got ${against(r.winner.got - r.winner.expected).replace(' than their numbers bring on average', '').replace('as many as their numbers bring on average', 'the average')}` : ''}`,
   ]
   return [
     <span key="p" className="g-moment-lost">🥷<b>−{r.stolen + r.blocked}</b></span>,
@@ -69,9 +95,9 @@ export default function Moments({ states, actions, moments, players, onOpen }) {
       </div>
       {from !== null && <span className="g-dim">Counted from turn {from}, where the position was set up by hand.</span>}
       {why.map((r, i) => {
-        const [picture, fact, more] = reasonWords(r, players, from)
-        const body = <><span className="g-moment-pictures">{picture}</span><span><b>{fact}</b>{more}</span></>
-        return r.kind === 'missing' && r.index !== null
+        const [picture, fact, more] = reasonWords(r, who, players, from)
+        const body = <>{picture && <span className="g-moment-pictures">{picture}</span>}<span><b>{fact}</b>{more}</span></>
+        return Number.isInteger(r.index)
           ? <button key={i} className="g-moment" style={{ borderColor: players[who].colour }} onClick={() => onOpen(r.index)}>{body}<span className="g-moment-go" aria-hidden="true">›</span></button>
           : <div key={i} className="g-moment" style={{ borderColor: players[who].colour }}>{body}</div>
       })}

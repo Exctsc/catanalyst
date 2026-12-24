@@ -2,8 +2,11 @@
 // never produced, how soon they grew, what the dice gave them, what the robber took.
 import { VERTEX_TO_HEXES, TILE_TO_RESOURCE } from './gameRules.js';
 import { RESOURCES, playerPips, expectedPerRoll } from './analysis.js';
+import { vpCardCount } from './gameActions.js';
+import { legalSpots, BUILD_COSTS } from './engine.js';
 
 const total = cards => Object.values(cards).reduce((a, b) => a + b, 0);
+const points = p => p.victoryPoints + vpCardCount(p); // hidden cards too: the game is over
 const size = p => p.settlements.length + 2 * p.cities.length;
 
 // Where a settlement or city was put or taken by hand it is another position, so all
@@ -14,16 +17,48 @@ const startOf = (states, actions) => states.findIndex((s, i) => i > lastSetUp(ac
 // The turn it counts from if that is not the start of the game, else null.
 export const countedFrom = (states, actions) => (lastSetUp(actions) < 0 ? null : states[startOf(states, actions)]?.turn ?? null);
 
+// Where a player's points come from.
+const pointsOf = (s, i) => ({
+  vp: points(s.players[i]), settlements: s.players[i].settlements.length, cities: s.players[i].cities.length,
+  road: s.longestRoad === i ? 1 : 0, army: s.largestArmy === i ? 1 : 0, cards: vpCardCount(s.players[i]),
+});
+
+// The building worth the last point that was closest at the end of a player's last turn:
+// { build, missing: { resource: n }, turn, index }; null if there was no place for one.
+function lastPoint(states, actions, player, start) {
+  const index = actions.findLastIndex((a, i) => i >= start && a.type === 'endTurn' && states[i].currentPlayerIndex === player);
+  if (index < 0) return null;
+  const state = states[index], hand = state.players[player].resources;
+  const able = { ...state, players: state.players.map((p, i) => (i === player ? { ...p, resources: Object.fromEntries(RESOURCES.map(r => [r, 9])) } : p)) };
+  const options = ['city', 'settlement'].filter(build => legalSpots(able, build).length).map(build => ({
+    build, missing: Object.fromEntries(Object.entries(BUILD_COSTS[build]).filter(([r, n]) => hand[r] < n).map(([r, n]) => [r, n - hand[r]])), turn: state.turn, index,
+  }));
+  return options.sort((a, b) => total(a.missing) - total(b.missing))[0] ?? null;
+}
+
 // [{ kind, ... }], in this order, each only when there is something to say:
+//   end      { winner, mine, theirs, turn, index }  both players' points, and the move the winner went ahead
+//            for good with (null if they were ahead from the start)
+//   short    { build, missing, turn, index }  on nine points: the cards a city or settlement still needed when
+//            their last turn ended
 //   missing  { resources, until, index }  no pips on these at the start, until that turn (null: never).
 //            `index` is their second settlement, null if the position was set up by hand
 //   slow     { turn, best: { player, turn } }  first new settlement or city (null: none), against the quickest
-//   dice     { got, expected }  cards from rolls, against what their numbers bring on average
+//   dice     { got, expected, winner }  cards from rolls, against what their numbers bring on average, and the
+//            same for the winner as { player, got, expected } (null if there is none, or it is them)
 //   robber   { stolen, blocked, most }  cards taken, cards the robber's hex kept back, and whether nobody lost more
 export function reasons(states, actions, player) {
   const start = startOf(states, actions);
   if (start < 0) return [];
-  const out = [], since = states.slice(start);
+  const out = [], since = states.slice(start), last = states.at(-1);
+
+  const winner = last.winner === player ? null : last.winner;
+  if (winner !== null) {
+    const level = states.findLastIndex((s, i) => i >= start && points(s.players[winner]) <= points(s.players[player]));
+    out.push({ kind: 'end', winner, mine: pointsOf(last, player), theirs: pointsOf(last, winner), turn: level < 0 ? null : states[level].turn, index: level < 0 ? null : level });
+    const short = points(last.players[player]) === 9 && lastPoint(states, actions, player, start);
+    if (short && total(short.missing)) out.push({ kind: 'short', ...short });
+  }
 
   const pipsAt = since.map(s => playerPips(s)[player]), waits = new Map();
   for (const r of RESOURCES.filter(r => pipsAt[0][r] === 0)) {
@@ -42,15 +77,18 @@ export function reasons(states, actions, player) {
     out.push({ kind: 'slow', turn: grew[player], best: { player: quickest, turn: grew[quickest] } });
   }
 
-  let rolls = 0, got = 0, expected = 0;
+  let rolls = 0;
+  const got = states[0].players.map(() => 0), expected = states[0].players.map(() => 0);
   const stolen = states[0].players.map(() => 0), blocked = states[0].players.map(() => 0);
   actions.forEach((a, i) => {
     const before = states[i], after = states[i + 1];
     if (i < start || !after) return;
     if (a.type === 'roll') {
       rolls++;
-      got += total(after.players[player].resources) - total(before.players[player].resources);
-      expected += total(expectedPerRoll(before)[player]);
+      expectedPerRoll(before).forEach((cards, n) => {
+        got[n] += total(after.players[n].resources) - total(before.players[n].resources);
+        expected[n] += total(cards);
+      });
       const hex = before.robberHex;
       if (TILE_TO_RESOURCE[before.board.tiles[hex]] && before.board.numbers[hex] === after.dice?.total) {
         before.players.forEach((p, n) => {
@@ -61,7 +99,8 @@ export function reasons(states, actions, player) {
     }
     if (a.type === 'steal') before.players.forEach((p, n) => { if (total(after.players[n].resources) < total(p.resources)) stolen[n]++; });
   });
-  if (rolls) out.push({ kind: 'dice', got, expected });
+  const dice = n => ({ got: got[n], expected: expected[n] });
+  if (rolls) out.push({ kind: 'dice', ...dice(player), winner: winner === null ? null : { player: winner, ...dice(winner) } });
   const lost = stolen.map((n, i) => n + blocked[i]);
   if (lost[player]) out.push({ kind: 'robber', stolen: stolen[player], blocked: blocked[player], most: lost[player] === Math.max(...lost) });
   return out;

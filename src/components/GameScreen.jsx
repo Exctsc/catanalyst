@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useEffectEvent, useMemo } from 'react'
 import { applyAction, undo, replay, playerTurns, replayStops, leftEditing, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
 import { boardPieces } from '../game/gameState'
-import { compareLines, moveText, playReal } from '../game/whatif'
+import { compareLines, moveText, playReal, playRound, leftOut } from '../game/whatif'
 import { editProblem, draftEdits, clickEdit, NAME_MAX, positionWarnings } from '../game/sandbox'
 import { DEV_META, DEV_ORDER } from './devMeta'
 import ShowBoard from './ShowBoard'
@@ -810,16 +810,19 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     setDevPanel(null)
   }
 
-  // On a "what if" line: this player does what they did in the real game.
-  function handleRealTurn() {
-    const { game: next, done, problem } = playReal(game, cmp.turn.actions)
+  // On a "what if" line: do what was done in the real game, in this turn or everyone's
+  // up to the next turn of the player whose move was changed.
+  function playOn({ game: next, done, skipped, stuck }) {
     setGame(next, done)
     setPresses(list => [...list, { from: game.actions.length, to: next.actions.length }])
-    setMessage(problem && `${currentPlayer.name}'s real turn stops here. ${problem}`)
+    setNotice({ at: next.actions, text: [leftOut(skipped, next.state.players), stuck && `${stuck}. Then the real turn goes on.`].filter(Boolean).join(' ') })
+    setMessage(null)
     setTradeOpen(false)
     setBuildMode(null)
     setDevPanel(null)
   }
+  const [notice, setNotice] = useState(null) // what the real moves left out, shown until the next move: { at, text }
+  const told = notice?.at === game.actions && notice.text
   const realTurn = cmp?.turn && !sandbox && !replaying
   const noRealTurn = !sandbox && !replaying && winner === null && cmp?.turnProblem // why it can't go on
   const warnings = useMemo(() => (sandbox ? positionWarnings(game.state) : []), [sandbox, game.state])
@@ -1298,8 +1301,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             <div className="g-actionbar">
               {(prompt || realTurn || noRealTurn) && (
                 <div className="g-prompt">
-                  {realTurn && <button className="g-btn g-real-turn" onClick={handleRealTurn} title="Play this turn the way it went in the real game">⏩ {currentPlayer.name}'s real turn</button>}
-                  {noRealTurn && !message && <span className="g-no-real-turn">The next real move does not fit here: {noRealTurn}</span>}
+                  {realTurn && <button className="g-btn g-real-turn" onClick={() => playOn(playReal(game, cmp.turn.actions))} title="Play this turn the way it went in the real game">⏩ {currentPlayer.name}'s real turn</button>}
+                  {realTurn && <button className="g-btn g-real-turn" onClick={() => playOn(playRound(parentGame, parentAt, game, cmp.mover))} title={`Play every turn the way it went in the real game, up to ${gameState.players[cmp.mover].name}'s next one`}>⏭ To {gameState.players[cmp.mover].name}'s next turn</button>}
+                  {told ? <span className="g-no-real-turn">{told}</span> : noRealTurn && <span className="g-no-real-turn">{noRealTurn}. Then the real turn can go on.</span>}
                   {asked && showActions ? <span className="g-asked">{aboutTile(asked)}</span> : prompt}
                 </div>
               )}

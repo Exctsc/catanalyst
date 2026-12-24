@@ -1105,6 +1105,7 @@ a.g-btn {
   .g-dice svg { width: 44px; height: 22px; }
   .g-actionbar { flex: 1 1 100%; align-items: stretch; gap: 4px; }
   .g-prompt { font-size: 13.5px; text-align: center; }
+  .g-real-turn { margin: 0 3px 5px; padding: 8px 10px; font-size: 14px; }
   .g-tiles { gap: 4px; }
   .g-tile { flex: 1 1 0; width: auto; min-width: 0; padding: 4px 1px 3px; border-radius: 8px; }
   .g-tile svg { width: 30px; height: 30px; }
@@ -1220,6 +1221,10 @@ button.g-moment:hover { background: #3a3220; }
 div.g-moment { cursor: default; }
 .g-seat { display: flex; align-items: center; padding: 6px; font-size: 18px; }
 .g-seat-picked { outline: 3px solid var(--g-accent); }
+/* Whose points came from what: the number, then the pictures. */
+.g-points { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 5px 0; padding-left: 8px; border-left: 4px solid; font-weight: 700; }
+.g-points span { display: inline-flex; align-items: center; }
+.g-points > b { min-width: 24px; font-size: 18px; }
 .g-moment-go { margin-left: auto; color: var(--g-text-dim); font-size: 22px; }
 .g-moment-pictures .g-minis { justify-content: center; max-width: 74px; gap: 1px; }
 .g-moment b { display: block; }

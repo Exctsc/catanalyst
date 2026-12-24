@@ -58,14 +58,27 @@ function cardChanges(real, line) {
 // The first moves of a "what if" line only set its luck; nobody made them.
 const isLuck = a => a.type === 'setDiceLine' || a.type === 'freshLuck';
 
-// The moves from `at` on, cut into turns as { player, moves }; the last one is the
-// turn still going on. A setup turn ends with its road, nobody presses anything there.
+// Somebody has to choose before anything else can happen: whom to rob, where to settle.
+const waiting = s => s.robber !== null || Boolean(s.roadBuilding) || s.phase === 'setup';
+
+// What they have to choose, in words.
+function choice(s) {
+  const name = i => s.players[i].name, now = name(s.currentPlayerIndex);
+  if (s.robber?.stage === 'discard') return `${name(s.robber.pending[0])} must discard ${s.robber.required[s.robber.pending[0]]} cards`;
+  if (s.robber?.stage === 'move') return `${now} moves the robber`;
+  if (s.robber) return `${now} chooses who to rob`;
+  return `${now} places a ${s.phase === 'setup' ? s.setup.expecting : 'free road'}`;
+}
+
+// The moves from `at` on, cut into turns as { player, moves, chosen }; the last one is the
+// turn still going on. `chosen[k]`: whether move k was such a choice. A setup turn ends with its road, nobody presses anything there.
 function turnsAfter(states, actions, at) {
-  const turns = [{ player: states[at].currentPlayerIndex, moves: [] }];
+  const turns = [{ player: states[at].currentPlayerIndex, moves: [], chosen: [] }];
   actions.forEach((a, i) => {
     if (i < at || isLuck(a)) return;
     turns.at(-1).moves.push(a);
-    if (a.type === 'endTurn' || (a.type === 'placeRoad' && states[i].phase === 'setup')) turns.push({ player: states[i + 1].currentPlayerIndex, moves: [] });
+    turns.at(-1).chosen.push(waiting(states[i]));
+    if (a.type === 'endTurn' || (a.type === 'placeRoad' && states[i].phase === 'setup')) turns.push({ player: states[i + 1].currentPlayerIndex, moves: [], chosen: [] });
   });
   return turns;
 }
@@ -75,37 +88,85 @@ function turnsAfter(states, actions, at) {
 // The turn still going on is not counted, unless it won the game.
 function sinceSplit(real, realActions, mine, lineActions, at) {
   const then = turnsAfter(real, realActions, at), now = turnsAfter(mine, lineActions, at).slice(0, mine.at(-1).winner === null ? -1 : undefined);
-  const same = now.map((t, i) => JSON.stringify(t) === JSON.stringify(then[i])), split = same.indexOf(false);
+  const same = now.map((t, i) => t.player === then[i]?.player && JSON.stringify(t.moves) === JSON.stringify(then[i].moves)), split = same.indexOf(false);
   const after = split < 0 ? [] : same.slice(split + 1);
   return { same: after.filter(Boolean).length, all: after.length };
 }
 
-// The rest of this turn the way it went in the real game, as { player, actions },
-// for a line that has not done anything else in it. Turns match by how many have
-// passed since the cut. Null if there is none, it was somebody else's (the editor can
-// pass the turn), or its next move is not possible here.
-// Otherwise { problem }, in words, if that is only because of a rule.
-function restOfRealTurn(real, realActions, mine, lineActions, at) {
-  const state = mine.at(-1), passed = turnsAfter(mine, lineActions, at);
-  const now = passed.at(-1).moves, then = turnsAfter(real, realActions, at)[passed.length - 1];
-  if (then?.player !== state.currentPlayerIndex || !now.every((a, i) => JSON.stringify(a) === JSON.stringify(then.moves[i]))) return null;
-  const rest = then.moves.slice(now.length), edit = rest.findIndex(a => a.type === 'sandbox');
-  const actions = edit < 0 ? rest : rest.slice(0, edit);
-  if (!actions.length) return null;
-  const first = dispatch(state, actions[0]);
-  return typeof first === 'string' ? { problem: first } : { player: state.currentPlayerIndex, actions };
+const CHOICES = ['discard', 'moveRobber', 'steal', 'placeRoad', 'placeSettlement'];
+
+// How far into the real turn's `moves` the line's turn has come. A real move it does not
+// have did not fit here. A choice made here stands for the real one of its kind.
+// -1 if the line has gone another way.
+function placeIn(moves, { moves: mine, chosen }) {
+  let place = 0;
+  for (const [k, a] of mine.entries()) {
+    const found = moves.findIndex((b, i) => i >= place && (chosen[k]
+      ? b.type === a.type && (a.type !== 'discard' || a.player === b.player)
+      : JSON.stringify(a) === JSON.stringify(b)));
+    if (chosen[k] ? found >= 0 && moves.slice(place, found).every(b => CHOICES.includes(b.type)) : found >= 0) place = found + 1;
+    else if (!chosen[k]) return -1;
+  }
+  return place;
 }
 
-// Play `actions` on the line until one is not possible any more. Returns the
-// game, the moves made, and why it stopped (null if they all fit).
+// The real moves still to come in a turn, up to where the real game was edited by hand.
+// Null if there are none, the line has gone another way, or it was somebody else's turn
+// (the editor can pass it).
+function restOfTurn(then, now, state) {
+  const place = then?.player === state.currentPlayerIndex ? placeIn(then.moves, now) : -1;
+  if (place < 0 || state.winner !== null) return null;
+  const rest = then.moves.slice(place), edit = rest.findIndex(a => a.type === 'sandbox');
+  const actions = edit < 0 ? rest : rest.slice(0, edit);
+  return actions.length ? actions : null;
+}
+
+// Play real moves on a line. One that is not possible here is left out. Returns the
+// game, the moves `done`, those `skipped` as { action, why }, and what it is `stuck` on,
+// in words: a choice the real moves don't answer (null if they came to their end).
 export function playReal(line, actions) {
   let game = line;
-  for (const [i, action] of actions.entries()) {
-    const next = applyAction(game, action);
-    if (typeof next === 'string') return { game, done: actions.slice(0, i), problem: next };
-    game = next;
+  const done = [], skipped = [];
+  // Rolling or ending the turn too early changes nothing, and gives no reason.
+  const refused = (state, a) => { const next = dispatch(state, a); return typeof next === 'string' ? next : next === state ? 'Not now' : null; };
+  for (let i = 0; i < actions.length && game.state.winner === null; i++) {
+    // An offer nobody could take here is not made.
+    const answer = actions[i].type === 'proposeTrade' && actions[i + 1]?.type === 'acceptTrade' ? actions[i + 1] : null;
+    const why = refused(game.state, actions[i]) ?? (answer && refused(dispatch(game.state, actions[i]), answer));
+    if (!why) { game = applyAction(game, actions[i]); done.push(actions[i]); continue; }
+    if (waiting(game.state) && actions.slice(i + 1).every(a => refused(game.state, a))) return { game, done, skipped, stuck: choice(game.state) };
+    skipped.push({ action: actions[i], why });
+    if (answer) skipped.push({ action: actions[++i], why });
   }
-  return { game, done: actions, problem: null };
+  return { game, done, skipped, stuck: null };
+}
+
+// Everyone's real moves on a line cut from `parent` at `at`, up to `player`'s next turn,
+// or until a choice or the end of the real game stops it. Returns what playReal does.
+export function playRound(parent, at, line, player) {
+  const then = turnsAfter(replay(parent.options, parent.actions).states, parent.actions, at);
+  const passed = turnsAfter(replay(line.options, line.actions).states, line.actions, at);
+  const out = { game: line, done: [], skipped: [], stuck: null };
+  for (let n = passed.length - 1, now = passed[n]; ; n++, now = { moves: [], chosen: [] }) {
+    const actions = restOfTurn(then[n], now, out.game.state);
+    if (!actions) return out;
+    const { game, done, skipped, stuck } = playReal(out.game, actions);
+    Object.assign(out, { game, stuck, done: [...out.done, ...done], skipped: [...out.skipped, ...skipped] });
+    const over = n < then.length - 1 && done.at(-1) === then[n].moves.at(-1);
+    if (stuck || !over || game.state.winner !== null || game.state.currentPlayerIndex === player) return out;
+  }
+}
+
+const NAMES = {
+  bankTrade: a => `trade of ${a.give} for ${a.receive}`, proposeTrade: () => 'trade', placeRoad: () => 'road', placeSettlement: () => 'settlement',
+  upgradeToCity: () => 'city', buyDevCard: () => 'dev card', playKnight: () => 'knight', playMonopoly: () => 'Monopoly', playYearOfPlenty: () => 'Year of Plenty', playRoadBuilding: () => 'Road Building',
+};
+
+// The skipped moves in one line, for whoever pressed; null if none is worth a word.
+export function leftOut(skipped, players) {
+  const all = skipped.filter(s => NAMES[s.action.type]).map(({ action }) => `${players[action.player].name}'s ${NAMES[action.type](action)}`);
+  const some = [...new Set(all)], more = some.length - 3;
+  return some.length ? `Not possible here, so left out: ${some.slice(0, 3).join(', ')}${more > 0 ? ` and ${more} more` : ''}.` : null;
 }
 
 // Action `i` in words, from the log line it wrote; null past either end.
@@ -188,11 +249,15 @@ export function compareLines(parent, at, line) {
   } : null;
 
   const sameDice = line.actions[at]?.type === 'setDiceLine';
-  const next = sameDice ? restOfRealTurn(real, parent.actions, mine, line.actions, at) : null;
+  // The rest of the real turn, if any of it is possible here; else what is in its way.
+  const passed = turnsAfter(mine, line.actions, at);
+  const actions = sameDice ? restOfTurn(turnsAfter(real, parent.actions, at)[passed.length - 1], passed.at(-1), line.state) : null;
+  const tried = actions && playReal(line, actions);
   return {
     sameDice,
-    turn: next?.actions ? next : null,
-    turnProblem: next?.problem ?? null,
+    turn: tried?.done.length ? { player: line.state.currentPlayerIndex, actions } : null,
+    turnProblem: tried && !tried.done.length ? tried.stuck : null,
+    mover: mine[at].currentPlayerIndex, // whose move it was where the line was cut
     since: sameDice ? sinceSplit(real, parent.actions, mine, line.actions, at) : null, // new dice: no turn is the real one
     rolled,
     dice: realRolls.map(i => real[i + 1].dice),

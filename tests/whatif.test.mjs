@@ -2,7 +2,7 @@
 // and compare the two lines at the same roll.
 import { isDeepStrictEqual } from 'node:util';
 import { replay, newGame, applyAction, dispatch, branchGame } from '../src/game/engine.js';
-import { whatIf, freshBranch, rollsAfter, compareLines, piecesOnlyIn, moveText, playReal } from '../src/game/whatif.js';
+import { whatIf, freshBranch, rollsAfter, compareLines, piecesOnlyIn, moveText, playReal, playRound, leftOut } from '../src/game/whatif.js';
 import { serializeLibrary, parseLibrary, exportGame, importGame } from '../src/game/saveFile.js';
 import { actorOf } from '../src/game/online.js';
 import { DEFAULT_BOARD, VERTEX_TO_HEXES } from '../src/game/gameRules.js';
@@ -258,8 +258,8 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
       let line = whatIf(real, at);
       for (let turn = compareLines(real, at, line).turn; turn; turn = compareLines(real, at, line).turn) {
         players &&= turn.player === line.state.currentPlayerIndex;
-        const { game, done, problem } = playReal(line, turn.actions);
-        if (problem || done.length !== turn.actions.length || !done.length) { level = false; break; }
+        const { game, done, skipped, stuck } = playReal(line, turn.actions);
+        if (stuck || skipped.length || done.length !== turn.actions.length || !done.length) { level = false; break; }
         line = game;
       }
       level &&= isDeepStrictEqual(sameLuckState(line.state), sameLuckState(real.state));
@@ -270,35 +270,38 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
 
   // Change one thing, then let everyone else play as they did.
   let counted = true, byHand = 0; // turns since the change, and how many went as they really did
-  let fits = 0, stopped = 0, honest = true, sameRolls = true, asked = true;
+  // A move that no longer fits is left out; a choice nobody made stops it until it is made.
+  let fits = 0, partly = 0, stopped = 0, honest = true, sameRolls = true, asked = true, truly = true;
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const real = playGame({ seed, diceMode: 'balanced' });
     const { states } = replay(real.options, real.actions);
     const at = real.actions.findIndex((a, i) => i > 60 && ['upgradeToCity', 'placeSettlement', 'buyDevCard'].includes(a.type));
     let line = applyAction(whatIf(real, at), { type: 'endTurn' }); // did not build it
     if (typeof line === 'string') continue;
-    let whole = 0, all = 0;
-    for (let k = 0; k < 40 && line.state.winner === null; k++) {
-      const c = compareLines(real, at, line), { turn } = c;
-      if (c.split && line.actions.at(-1).type === 'endTurn') { counted &&= c.since.same === whole && c.since.all === all; if (whole < all) byHand++; }
+    let whole = 0, all = 0, clean = true;
+    for (let k = 0; k < 60 && line.state.winner === null; k++) {
+      const c = compareLines(real, at, line), { turn } = c, ended = line.actions.at(-1).type === 'endTurn';
+      if (ended) { counted &&= c.since.same === whole && c.since.all === all; if (whole < all) byHand++; clean = true; }
+      if (!turn && line.state.robber) { asked &&= c.turnProblem !== null; line = quietRobber(line); clean = false; continue; }
       if (!turn) { [line] = quietTurn(line.state.dice ? run(line, [{ type: 'endTurn' }]) : line); if (typeof line === 'string') break; all++; continue; }
-      const { game, done, problem } = playReal(line, turn.actions);
-      honest &&= isDeepStrictEqual(done, turn.actions.slice(0, done.length)) && done.length > 0 && isDeepStrictEqual(game.state, replay(game.options, game.actions).states.at(-1));
-      asked &&= (problem === null) === (done.length === turn.actions.length);
-      all++;
-      if (!problem) whole++;
-      if (problem) { stopped++; asked &&= compareLines(real, at, game).turn === null; } else fits++;
+      const { game, done, skipped, stuck } = playReal(line, turn.actions);
+      // Every move is made, left out or still to come, in the order of the real turn.
+      let n = 0; const order = turn.actions.map(a => (isDeepStrictEqual(a, done[n]) ? n++ : -1));
+      honest &&= n === done.length && n > 0 && isDeepStrictEqual(game.state, replay(game.options, game.actions).states.at(-1)) && order.filter(x => x < 0).length === (stuck ? turn.actions.length - done.length : skipped.length);
+      truly &&= skipped.every(s => typeof s.why === 'string' && turn.actions.some(a => isDeepStrictEqual(a, s.action)));
+      asked &&= stuck ? Boolean(game.state.robber || game.state.roadBuilding) : game.state.winner !== null || game.actions.at(-1).type === 'endTurn';
+      if (stuck) { stopped++; clean = false; } else { all++; if (skipped.length) partly++; else if (clean) { whole++; fits++; } }
       line = game;
-      if (problem) { while (line.state.robber) line = quietRobber(line); line = applyAction(line, { type: 'endTurn' }); if (typeof line === 'string') break; }
     }
     if (typeof line === 'string') continue;
     const cut = rollsAfter(states, real.actions, at), got = rollsAfter(replay(line.options, line.actions).states, line.actions, at);
     sameRolls &&= got.slice(0, cut.length).every((d, i) => isDeepStrictEqual(d, cut[i]));
   }
-  check(`real turns: after a change most still fit (${fits} did, ${stopped} stopped part way)`, fits > 60 && stopped > 0);
+  check(`real turns: after a change most still fit (${fits} did, ${partly} in part, ${stopped} stopped for a choice)`, fits > 60 && partly > 0 && stopped > 0);
   check(`real turns: how many since the change were real is counted (${byHand} mixed)`, counted && byHand > 0);
   check('real turns: what is played is exactly the real moves, in order', honest);
-  check('real turns: a stop says why, and is not offered again', asked);
+  check('real turns: what is left out says why', truly);
+  check('real turns: it stops only for a choice, and goes on after it', asked);
   check('real turns: on the real rolls', sameRolls);
 
   const real = playGame({ seed: 2, diceMode: 'balanced' });
@@ -317,10 +320,50 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
   const nothing = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 };
   let broke = run(whatIf(real, cut), [{ type: 'roll' }, { type: 'sandbox', edit: { op: 'setHand', player: buyer, resources: nothing } }, { type: 'sandbox', edit: { op: 'resume' } }, { type: 'endTurn' }]);
   check('real turns: nothing to explain while the next move fits', compareLines(real, cut, broke).turn !== null && compareLines(real, cut, broke).turnProblem === null);
-  const stop = playReal(broke, compareLines(real, cut, broke).turn.actions);
-  broke = stop.game;
-  check(`real turns: a stopped turn goes on saying why (${stop.problem})`, stop.problem !== null && compareLines(real, cut, broke).turn === null && compareLines(real, cut, broke).turnProblem === stop.problem);
-  check('real turns: no word once the turn went another way', compareLines(real, cut, applyAction(broke, { type: 'endTurn' })).turnProblem !== stop.problem);
+  const part = playReal(broke, compareLines(real, cut, broke).turn.actions);
+  check(`real turns: a card that can't be paid for is left out, the rest goes on (${part.skipped[0]?.why})`, part.skipped[0]?.action.type === 'buyDevCard' && part.stuck === null && part.game.actions.at(-1).type === 'endTurn');
+  check('real turns: a turn with something left out is not a real one', compareLines(real, cut, part.game).since.same < compareLines(real, cut, part.game).since.all);
+
+  // One press for everyone's turns up to a player's next one.
+  {
+    let round = whatIf(real, cut); const who = round.state.currentPlayerIndex, first = round.state.turn;
+    const r = playRound(real, cut, round, who);
+    check('a round: everyone plays once, up to that player\'s next turn', r.stuck === null && r.skipped.length === 0 && r.game.state.currentPlayerIndex === who && r.game.state.turn === first + 1 && r.game.state.dice === null);
+    check('a round: nothing but the real moves', isDeepStrictEqual(r.game.actions.slice(cut + 1), real.actions.slice(cut, r.game.actions.length - 1)) && isDeepStrictEqual(r.done, r.game.actions.slice(cut + 1)));
+    let end = whatIf(real, cut), presses = 0;
+    for (; presses < 60 && end.state.winner === null; presses++) { const n = playRound(real, cut, end, who); if (!n.done.length) break; end = n.game; }
+    check(`a round: again and again it ends as the real game did (${presses} presses)`, isDeepStrictEqual(sameLuckState(end.state), sameLuckState(real.state)));
+    round = run(whatIf(real, cut), [{ type: 'roll' }, { type: 'sandbox', edit: { op: 'setHand', player: (who + 1) % 4, resources: { ...nothing, sheep: 12 } } }, { type: 'sandbox', edit: { op: 'resume' } }, { type: 'endTurn' }]);
+    let stops = 0, sevens = 0;
+    for (let k = 0; k < 30 && round.state.winner === null; k++) {
+      const n = playRound(real, cut, round, who); round = n.game;
+      if (n.stuck) { stops++; if (round.state.robber) sevens++; while (round.state.robber) round = quietRobber(round); } else if (!n.done.length) break;
+    }
+    check(`a round: a choice stops it, and the next press goes on from there (${stops})`, stops > 0 && sevens > 0 && round.state.turn > first + 3);
+  }
+  // A trade between players: both halves or neither.
+  {
+    const none = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 }, deal = { type: 'proposeTrade', player: 0, to: 1, give: { ...none, ore: 1 }, get: { ...none, sheep: 1 } }, yes = { type: 'acceptTrade', player: 1 };
+    const hands = (a, b) => run(newGame({ seed: 4, board: DEFAULT_BOARD }), [[0, a], [1, b]].map(([player, resources]) => ({ type: 'sandbox', edit: { op: 'setHand', player, resources: { ...none, ...resources } } })).concat({ type: 'sandbox', edit: { op: 'setTurn', player: 0, rolled: true } }, { type: 'sandbox', edit: { op: 'resume' } }));
+    const both = playReal(hands({ ore: 1 }, { sheep: 1 }), [deal, yes, { type: 'endTurn' }]), one = playReal(hands({ ore: 1 }, {}), [deal, yes, { type: 'endTurn' }]);
+    check('real turns: a trade between players is made', both.skipped.length === 0 && both.game.state.players[0].resources.sheep === 1);
+    check('real turns: or left out whole if the other has nothing to give', one.skipped.length === 2 && one.done.length === 1 && one.game.state.players[0].resources.ore === 1 && one.game.state.currentPlayerIndex === 1);
+    check('what was left out, in words', leftOut(one.skipped, one.game.state.players) === "Not possible here, so left out: Player 1's trade.");
+    check('nothing left out, nothing said', leftOut([], one.game.state.players) === null && leftOut([{ action: { type: 'steal', player: 0, victim: 1 }, why: 'x' }], one.game.state.players) === null);
+    check('a long list is cut short', leftOut(['placeRoad', 'upgradeToCity', 'buyDevCard', 'playKnight', 'placeRoad'].map(type => ({ action: { type, player: 2 }, why: 'x' })), one.game.state.players) === "Not possible here, so left out: Player 3's road, Player 3's city, Player 3's dev card and 1 more.");
+  }
+  // Another second settlement: the real road can't follow it, so its owner has to place one.
+  {
+    const cutAt = real.actions.findIndex((a, i) => a.type === 'placeSettlement' && rs[i].players[a.player].settlements.length === 1);
+    const spot = [...Array(54).keys()].findLast(vertex => vertex !== real.actions[cutAt].vertex && typeof dispatch(rs[cutAt], { ...real.actions[cutAt], vertex }) !== 'string');
+    let moved = run(whatIf(real, cutAt), [{ ...real.actions[cutAt], vertex: spot }]);
+    const c = compareLines(real, cutAt, moved), road = [...Array(72).keys()].find(edge => typeof dispatch(moved.state, { type: 'placeRoad', player: real.actions[cutAt].player, edge }) !== 'string');
+    check('real turns: a new settlement needs its own road first', c.turn === null && c.turnProblem === `Player ${real.actions[cutAt].player + 1} places a road`);
+    moved = run(moved, [{ type: 'placeRoad', player: real.actions[cutAt].player, edge: road }]);
+    let after = 0;
+    for (; after < 30 && moved.state.winner === null; after++) { const n = playRound(real, cutAt, moved, moved.state.currentPlayerIndex); moved = n.game; if (n.stuck) while (moved.state.robber) moved = quietRobber(moved); else if (!n.done.length) break; }
+    check(`real turns: and then the game plays on (to turn ${moved.state.turn})`, moved.state.turn > 10);
+  }
   check('real turns: not with new dice', compareLines(real, at, freshBranch(real, at, 3)).turn === null);
 
   // With new dice no turn is the real one, whatever is pressed.

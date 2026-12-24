@@ -1,5 +1,5 @@
 // What held a player back: facts about a game, each checked against a second way of counting.
-import { replay, newGame, applyAction } from '../src/game/engine.js';
+import { replay, newGame, applyAction, dispatch, legalSpots, BUILD_COSTS } from '../src/game/engine.js';
 import { reasons, countedFrom } from '../src/game/reasons.js';
 import { playerPips } from '../src/game/analysis.js';
 import { VERTEX_TO_HEXES, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
@@ -53,6 +53,47 @@ check(`missing resources are missing, and for as long as it says (${missing} in 
 check(`the first growth is on that turn, and the fastest is the fastest (${slow})`, true2 && slow > 0 && slow < games);
 check(`every player with rolls has their dice, counted right (${dice})`, true3 && dice === games);
 check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < games);
+
+// How it ended: the winner's points against the loser's, and when they went ahead for good.
+{
+  let ends = 0, sums = true, ahead = true, luck = true, none = true;
+  const points = (s, i) => s.players[i].victoryPoints + s.players[i].devCards.filter(c => c.type === 'victoryPoint').length;
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = playGame({ seed, diceMode: 'random' }), { states } = replay(g.options, g.actions), won = g.state.winner;
+    for (let player = 0; player < 4; player++) {
+      const list = reasons(states, g.actions, player), [end] = kindOf(list, 'end'), [d] = kindOf(list, 'dice');
+      if (won === null || player === won) { none &&= !end && !d.winner; continue; }
+      ends++;
+      const worth = p => p.settlements + 2 * p.cities + 2 * p.road + 2 * p.army + p.cards;
+      sums &&= end.winner === won && worth(end.mine) === points(g.state, player) && worth(end.theirs) === points(g.state, won) && end.mine.vp === worth(end.mine) && end.theirs.vp === worth(end.theirs);
+      ahead &&= points(states[end.index], won) <= points(states[end.index], player) && states.slice(end.index + 1).every(s => points(s, won) > points(s, player)) && end.turn === states[end.index].turn;
+      const [theirs] = kindOf(reasons(states, g.actions, won), 'dice');
+      luck &&= d.winner.player === won && d.winner.got === theirs.got && d.winner.expected === theirs.expected;
+    }
+  }
+  check(`the points of both add up (${ends})`, sums && ends > 20);
+  check('the winner went ahead for good with that very move', ahead);
+  check('the winner\'s dice stand next to theirs', luck);
+  check('the winner has nobody to compare with', none);
+
+  // One point short: with just the cards it names, the last turn would have won it.
+  let short = 0, enough = true, needed = true, only9 = true;
+  for (let seed = 1; seed <= 90; seed++) {
+    const g = playGame({ seed, diceMode: 'balanced' }), { states } = replay(g.options, g.actions);
+    for (let player = 0; player < 4; player++) for (const s of kindOf(reasons(states, g.actions, player), 'short')) {
+      short++;
+      only9 &&= points(g.state, player) === 9 && g.state.winner !== player;
+      const at = states[s.index], cost = BUILD_COSTS[s.build], add = r => at.players[player].resources[r] + (s.missing[r] ?? 0);
+      const paid = give => ({ ...at, players: at.players.map((p, i) => (i === player ? { ...p, resources: Object.fromEntries(Object.keys(p.resources).map(r => [r, give(r)])) } : p)) });
+      enough &&= g.actions[s.index].type === 'endTurn' && at.currentPlayerIndex === player && Object.entries(cost).every(([r, n]) => add(r) >= n)
+        && legalSpots(paid(add), s.build).some(vertex => dispatch(paid(add), { type: s.build === 'city' ? 'upgradeToCity' : 'placeSettlement', player, vertex }).winner === player);
+      needed &&= Object.values(s.missing).every(n => n > 0) && Object.entries(s.missing).every(([r, n]) => add(r) === cost[r] && n > 0) && !g.actions.slice(s.index + 1).some((a, i) => a.type === 'endTurn' && states[s.index + 1 + i].currentPlayerIndex === player);
+    }
+  }
+  check(`one point short: those cards would have won it on the last turn (${short})`, short > 3 && enough);
+  check('and no card it names was there already', needed);
+  check('only for someone on nine points', only9);
+}
 
 // A set position: one player without brick, wood or sheep.
 {
