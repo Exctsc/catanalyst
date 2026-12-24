@@ -44,9 +44,15 @@ have had analysis boards for decades. Catan players have screenshots.
   the rest of the game's real rolls keep coming. The sidebar scores the new line against the
   real game, and "See both boards" puts the two side by side with the new pieces ringed.
   Pick "New dice" instead to see the same spot with fresh luck.
+
+  ![The real game and the what if, side by side](docs/2026-12-24/shots/new-compare.jpg)
+
 - **Links that hold a moment**: Share copies a link to the whole game, opened at the exact move
   on screen. Whoever opens it can step through it or try their own move. The game is packed into
-  the link itself (well under 1,000 characters for a full game), so nothing is uploaded.
+  the link itself (under 1,000 characters for a typical game), so nothing is uploaded. A link from
+  a "what if" line opens on both boards.
+- **Big board**: the whole screen for one position with all four hands face up, for coaching and
+  video. The arrow keys step the replay.
 - **Flip the pips, Flip the hexes**: two ways to practise settling. Place on the hexes and then
   the numbers are dealt, or place on the numbers and then the land is dealt.
 - **Full base-game rules**: snake-order setup, production, robber (discard, move, steal),
@@ -70,7 +76,8 @@ have had analysis boards for decades. Catan players have screenshots.
   9 ports fill in. Runs entirely in the browser, no OCR: terrain by colour; numbers from the
   token's pips, digit count and closed loops; ports by finding each ship, following its docks to
   the coastal edge, and reading the sail's icon.
-- **Board editor**: set every hex's terrain and number, and every port's type and coastal edge. Validates
+- **Board editor**: pick a picture (land, number or port) and click the board to put it down, and slide
+  ports along the coast. Validates
   against standard counts, with a free mode for custom layouts.
 - **Shareable board codes**: every board packs into a short code (28 characters, or 36 when
   ports sit off the standard slots);
@@ -78,7 +85,8 @@ have had analysis boards for decades. Catan players have screenshots.
 - **Dice modes**: Random, Balanced (a 36-combination deck, reshuffled when it runs low),
   or Scripted (type the rolls in advance, like `6 8 3+4`, and edit the queue mid-game).
 - **Undo**: take back moves one at a time, dice included.
-- **Edit position**: from any moment, place or remove pieces for any player, set hands, dev
+- **Edit position**: one tool builds everything (click a corner for a settlement, again for a city,
+  again to clear; click an edge for a road). From any moment, place or remove pieces for any player, set hands, dev
   cards and knights, move the robber, and pick whose turn it is. Then resume normal rules
   from that position.
 - **Replay**: step through every action with the last and next move named, or jump to any turn.
@@ -138,7 +146,7 @@ and join links work).
   steals, the dev deck shuffle, random boards) comes from a counter-based seeded PRNG whose
   seed and position live in game state. A game is just `{ options, actions }`, which is what
   makes replay, branching, autosave and export cheap and exact.
-- **Tests**: 38 Node suites (`tests/*.test.mjs`, about 870 assertions). These include a
+- **Tests**: 38 Node suites (`tests/*.test.mjs`, about 900 assertions). These include a
   scripted bot that plays complete games, which must replay to a deep-equal state.
 - The SVG board sits inside a CSS-transformed viewport, so hit-testing stays exact at
   any zoom.

@@ -325,8 +325,18 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Rules version** (`RULES` in `gameState.js`, `options.rules`): files with no number replay under
   rules 1, so games saved before this branch still replay move for move. Bump it whenever a rule changes
   what an old action list would do.
-- **Undo** drops the last action. It is off online and while editing, and a what-if line can't undo past
+- **Undo** drops the last action. It is off online and in the replay, and a what-if line can't undo past
   the moment it was cut at.
+- **Comparing** (`compareLines`, `piecesOnlyIn`): the two games are lined up by rolls since the cut. A line
+  that has only repeated the real moves is put against the very same moment, so it starts level. A share
+  link from a line carries the real game's later moves too and opens on both boards.
+- **Position editor**: `clickEdit` turns a board click into an edit (tools `build`, `robber`, `remove`).
+  `setName` names a player. A game left in the middle of an edit opens in the editor again.
+- **Replay stops** (`replayStops`): one visit to the editor is a single step. The arrow keys step.
+- **Big board** (`ShowBoard.jsx`) shows every hand, so it is not offered in online games.
+- **Board editor** (`BoardPalette.jsx`): pick a picture, click the board. No dropdowns.
+- **Screenshot check** (`hexesOutside`, `readingProblem`): a reading with hexes outside the picture, or with
+  fewer than half the numbers, is held back and explained. "Use it anyway" still applies it.
 
 ## Assumptions
 
@@ -345,6 +355,8 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Flip the hexes pays starting cards after the deal**, for each player's second settlement.
 - **Leaving Edit position during a flipped setup deals the board** and keeps the hands as typed.
 - **Hands typed in Edit position can't ask for more than the 19 cards of a resource that exist.**
+- **Player names** are 1 to 20 characters and no two are the same. Log lines keep the name from when they
+  were written.
 
 **Finish run (2026-11-08)**
 - **Turn counter = round number.** `turn` starts at 1 when play begins and advances each time play wraps back to Player 1; setup is not counted (the header shows "Setup" instead). The log marks each new round with `Turn N — …`.

@@ -15,7 +15,7 @@ TwoSheep says rolls after you branch are ["new"](https://twosheep.io/blog/play-f
 That is right for a place to play. It is wrong for study: if the dice also change, you cannot tell whether
 the better result came from your move or from luck.
 
-**So that is what we built tonight.**
+**So that is what we built tonight.** See [what we built](4-playtests-and-build.md).
 
 ## Who does what
 

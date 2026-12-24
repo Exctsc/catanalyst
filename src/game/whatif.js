@@ -3,6 +3,7 @@
 // All pure; the library remembers which game a line came from ({ id, at }).
 import { applyAction, branchGame, replay } from './engine.js';
 import { vpCardCount } from './gameActions.js';
+import { VERTEX_TO_HEXES } from './gameRules.js';
 
 const RES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
 
@@ -51,7 +52,14 @@ export function moveText(states, actions, i) {
   if (actions[i].type === 'endTurn') return `${states[i].players[states[i].currentPlayerIndex].name} ended the turn`;
   if (actions[i].type === 'sandbox') return 'Position edited by hand';
   if (actions[i].type === 'setDiceLine' || actions[i].type === 'freshLuck') return 'A "what if" starts here';
-  return states[i + 1].log[states[i].log.length]?.text ?? null;
+  const text = states[i + 1].log[states[i].log.length]?.text ?? null;
+  return text && Number.isInteger(actions[i].vertex) ? text + spotName(states[i].board, actions[i].vertex) : text;
+}
+
+// Players name a corner by the numbers around it: " on 5-9-10".
+function spotName(board, vertex) {
+  const around = VERTEX_TO_HEXES[vertex].map(h => board.numbers[h]).filter(n => n !== null).sort((a, b) => a - b);
+  return around.length ? ` on ${around.join('-')}` : '';
 }
 
 // What stands on board `a` and not on board `b`, as { vertex }, { edge } or

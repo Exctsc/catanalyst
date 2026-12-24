@@ -1,0 +1,76 @@
+# What we built tonight, and why
+
+December 24, 2026. Three fresh testers used the live site: a tournament player, a casual player on a phone, and a
+creator recording a video. They are AI testers playing those parts, not real people. Real players still need to try this.
+
+## The new thing: "What if?" on the same dice
+
+Go to any moment. Play a different move. **The rest of the real game's dice keep coming.** Then see both boards, with every
+piece that differs ringed.
+
+![The real game and the what if, side by side](shots/new-compare.jpg)
+
+| On a phone | Replay on a phone |
+|---|---|
+| <img src="shots/new-compare-phone.jpg" width="230"> | <img src="shots/new-replay-phone.jpg" width="230"> |
+
+**Share** turns either one into a link. A viewer opens it and lands on that exact moment, or on both boards. The whole game is
+inside the link, so nothing is uploaded and there is no account.
+
+## Tony's two modes
+
+![Before and after: Flip the pips on top, Flip the hexes below](shots/new-flips.jpg)
+
+- **Flip the pips** (top): settle on hexes you can see, then the numbers land.
+- **Flip the hexes** (bottom): settle on numbers you can see, then the land appears.
+
+Both work with friends online, in replays, in "What if?" and in share links.
+
+## What the three testers said, and what changed
+
+| They said | Now |
+|---|---|
+| **"The two rules bugs would make me distrust the answer"** (tournament player) | Both fixed. You win only on your own turn. When the bank runs short, nobody is paid unless only one player is owed |
+| "Comparing lines: no side by side" (tournament player), "I can't show the payoff" (creator) | Both boards side by side, on a phone too |
+| No link to a position (creator) | Share button |
+| About 120 actions to rebuild a position (tournament player), about 65 clicks (creator) | One Build tool: a corner is a settlement, again a city, again clear. An edge is a road. Two players took 11 board clicks in our check |
+| Terrain and numbers were dropdown lists | Pick a picture, click the board |
+| Replay hides the board on a phone (casual) | Controls sit under the board |
+| Points hidden behind the menu on a phone (casual) | Score strip under the top bar |
+| Discard did not show your cards (casual) | Each card says how many you have |
+| Delete had no second chance (casual) | It asks once |
+| Your saved games were far down the page (casual) | They come first |
+| Editing was replayed click by click (creator) | One edit is one step |
+| A wrong screenshot click still said "Screenshot read" (creator) | It says what is wrong and leaves your board alone |
+| Only one hand shows, side panels in every shot (creator) | **Big board**: the whole screen, all four hands. Arrow keys step the replay |
+| Players are only "Player 1" to "Player 4" (creator) | Names |
+| A wrong click could not be undone | Undo, dice included |
+
+| Big board | Painting a board | Setting up a position on a phone |
+|---|---|---|
+| <img src="shots/new-big-board.jpg" width="380"> | <img src="shots/new-palette.jpg" width="380"> | <img src="shots/new-edit-phone.jpg" width="170"> |
+
+## Choices made without asking
+
+| Choice | Why |
+|---|---|
+| Built "same dice" before the two modes | It is what no other tool does. See [the top player report](3-top-players.md) |
+| Old saved games keep the old bank rule | So they still replay move for move |
+| Same steals and dev cards only until the line changes something | After that the hands and the deck are different, so they cannot match |
+| Flip modes leave the ports and the desert in view | The desert is the one hex with no number, so it gives itself away |
+| A balanced board stays balanced after the pips flip | Otherwise two red numbers could land side by side |
+| New words on the home page | The casual tester did not know what "branch" or "control the dice" meant |
+| The name was left alone | Renaming is Tony's call. See [the name report](2-name.md) |
+
+## Not checked
+
+- The "Powered by Netlify" badge covers things on the live site. The page now leaves room for it, but that can only be seen once
+  this is live. It can be switched off in Netlify's settings if the plan allows it.
+- Screenshot reading was tested on a picture of our own board, not on a fresh full Colonist one. Its ports were read wrong
+  there, because the port reader looks for Colonist's ships.
+- No real phone, no real players, no sound check.
+
+## Good next steps
+
+1. **Draw arrows on the board, and download it as a picture.** The other Catanalyst website has both, and creators need them.
+2. **Read settlements, cities and roads from a screenshot**, not just the board. Nobody has this.

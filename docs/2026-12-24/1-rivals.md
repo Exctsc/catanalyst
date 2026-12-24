@@ -95,6 +95,8 @@ not look like it is heading for tournament study.
 | Play the position out | ❌ | ❌ | ✅ |
 | Replay a game move by move | ➖ add-on, on Colonist | ❌ | ✅ |
 | Change a move and play on from there | ❌ | ❌ | ✅ |
+| Same dice after the change, both boards side by side | ❌ | ❌ | ✅ new tonight |
+| Link that opens at an exact moment | ➖ board only | ❌ | ✅ new tonight |
 | Pip counts and production | ➖ add-on | ❌ | ✅ |
 | **Around it** | | | |
 | Stats from real Colonist games | ✅ | ❌ | ❌ |

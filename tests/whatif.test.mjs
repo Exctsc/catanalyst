@@ -5,7 +5,7 @@ import { replay, newGame, applyAction, dispatch } from '../src/game/engine.js';
 import { whatIf, freshBranch, rollsAfter, compareLines, piecesOnlyIn, moveText } from '../src/game/whatif.js';
 import { serializeLibrary, parseLibrary, exportGame, importGame } from '../src/game/saveFile.js';
 import { actorOf } from '../src/game/online.js';
-import { DEFAULT_BOARD } from '../src/game/gameRules.js';
+import { DEFAULT_BOARD, VERTEX_TO_HEXES } from '../src/game/gameRules.js';
 import { playGame } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -162,7 +162,12 @@ check('compare: a fresh dice branch still compares, with no shared dice', (() =>
 })());
 
 check('moves read in plain words', moveText(states, real.actions, real.actions.findIndex(a => a.type === 'endTurn')) === 'Player 1 ended the turn'
-  && moveText(states, real.actions, 0) === 'Player 1 built a settlement');
+  && /^Player 1 built a settlement on \d+(-\d+)*$/.test(moveText(states, real.actions, 0)));
+check('a spot is named by its numbers, low to high, and hidden numbers are not given away', (() => {
+  const [action] = real.actions, around = VERTEX_TO_HEXES[action.vertex].map(h => DEFAULT_BOARD.numbers[h]).filter(Boolean).sort((a, b) => a - b).join('-');
+  const pips = applyAction(newGame({ seed: 1, twist: 'pips' }), action);
+  return moveText(states, real.actions, 0).endsWith(` on ${around}`) && moveText(replay(pips.options, pips.actions).states, pips.actions, 0) === 'Player 1 built a settlement';
+})());
 check('no move before the start or after the end', moveText(states, real.actions, -1) === null && moveText(states, real.actions, real.actions.length) === null);
 
 // --- saving
