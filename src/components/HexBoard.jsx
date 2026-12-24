@@ -20,7 +20,7 @@ const HEX_PATH = 'M0,-50L43.3,-25V25L0,50L-43.3,25V-25Z';
 const SLABS = HEX_CENTERS.map(({ cx, cy }) => `M${cx},${cy - 50 * SLAB}l${43.3 * SLAB},${25 * SLAB}v${50 * SLAB}l${-43.3 * SLAB},${25 * SLAB}l${-43.3 * SLAB},${-25 * SLAB}v${-50 * SLAB}Z`).join('');
 
 const TOKEN_Y = 9; // the number sits just under the middle of its tile
-const ROBBER_Y = -17; // the robber behind it, or in the middle of a tile without one
+const ROBBER_Y = -21; // the robber behind it and clear of it, or in the middle of a tile without one
 const NUMBER_FONT = "'Alegreya Sans', system-ui, sans-serif";
 
 // A round wooden token with its number and pips. `number` null draws one still face down.
@@ -249,16 +249,20 @@ const Dust = ({ y = 8, late = '' }) => (
   </g>
 );
 
-// A winner's points, counted on the board: every piece lights up in its turn with the sum so far.
+// Where a sum hangs by a house: over the road that leaves it upwards, never over a tile's number.
+const byRoof = vertex => {
+  const { x, y } = VERTICES[vertex], roadUp = VERTEX_TO_HEXES[vertex].some(h => (Math.abs(HEX_CENTERS[h].cx - x) < 1 ? HEX_CENTERS[h].cy > y : HEX_CENTERS[h].cy < y));
+  return roadUp ? [0, -31] : [28, -16];
+};
+// A winner's points, counted on the board: every piece lights up in its turn with what it is worth.
 function Count({ steps, colour }) {
-  const until = steps.map((_, i) => steps.slice(0, i + 1).reduce((sum, s) => sum + s.points, 0));
   const middle = edges => { const [a, b] = EDGES[edges[Math.floor(edges.length / 2)]].map(v => VERTICES[v]); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   const spots = steps.flatMap((s, i) => (s.edges || s.vertex !== undefined ? [{ ...s, i, ...(s.edges ? middle(s.edges) : VERTICES[s.vertex]) }] : []));
   const late = i => ({ animationDelay: `${COUNT.start + i * COUNT.step}ms` });
   return (
     <g pointerEvents="none">
       <path className="g-count-veil" d={ISLAND} fill="#050c1d" fillOpacity={0.36} />
-      {/* The road first, then the houses over its ends, then every sum so far. */}
+      {/* The road first, then the houses over its ends, then what each is worth. */}
       {spots.toSorted((a, b) => (a.edges ? 0 : 1) - (b.edges ? 0 : 1)).map(({ i, x, y, edges, kind }) => (
         <g key={i} className="g-count" style={late(i)}>
           {edges
@@ -266,11 +270,11 @@ function Count({ steps, colour }) {
             : <><circle cx={x} cy={y} r={30} fill="#ffb52e" opacity={0.3} /><circle cx={x} cy={y} r={21} fill="#ffd873" opacity={0.65} />{kind === 'city' ? <City x={x} y={y} colour={colour} lit /> : <Settlement x={x} y={y} colour={colour} lit />}</>}
         </g>
       ))}
-      {spots.map(({ i, x, y, edges }) => (
-        <g key={i} transform={`translate(${x},${y - (edges ? 0 : 31)})`}>
+      {spots.map(({ i, x, y, edges, vertex }) => (
+        <g key={i} transform={edges ? `translate(${x},${y})` : `translate(${x + byRoof(vertex)[0]},${y + byRoof(vertex)[1]})`}>
           <g className="g-count-sum" style={late(i)}>
             <circle r={14.5} fill="#1b2129" /><circle r={12.6} fill="#ffd873" />
-            <text textAnchor="middle" dominantBaseline="central" fontFamily={NUMBER_FONT} fontSize={19} fontWeight={900} fill="#1c1606" style={{ fontVariantNumeric: 'lining-nums' }}>{until[i]}</text>
+            <text textAnchor="middle" dominantBaseline="central" fontFamily={NUMBER_FONT} fontSize={19} fontWeight={900} fill="#1c1606" style={{ fontVariantNumeric: 'lining-nums' }}>+{steps[i].points}</text>
           </g>
         </g>
       ))}
@@ -291,7 +295,7 @@ const SWELL = [[-262, -150], [-190, -232], [6, -252], [204, -232], [272, -146], 
 const Sea = memo(function Sea() {
   return (
     <div className="g-sea" aria-hidden="true">
-      {[0, 1].map(i => <svg key={i} className="g-surf" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} style={{ animationDelay: `${i * -4.5}s` }}><path d={COAST} fill="none" stroke="#f2fbf6" strokeWidth={2.4} strokeLinejoin="round" /></svg>)}
+      <svg className="g-surf" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`}><path d={COAST} fill="none" stroke="#f2fbf6" strokeWidth={2.4} strokeLinejoin="round" /></svg>
       {SWELL.map(([x, y], i) => (
         <svg key={i} className="g-swell" viewBox="-20 -7 40 14" style={{ left: `${50 + (x / VB_W) * 100}%`, top: `${50 + (y / VB_H) * 100}%`, animationDelay: `${((i * 5) % 12) * -0.9}s` }}>
           <path d="M-17,1Q-10,-5 -3,0T11,0M-5,5Q0,1.6 5,4.6T15,4.4" fill="none" stroke="#e6f7f4" strokeWidth={2} strokeLinecap="round" />
@@ -304,10 +308,10 @@ const Sea = memo(function Sea() {
 // Then lanterns go up from the winner's roofs, over the board on a sheet of their own: it would be drawn again for every step they take.
 const Lanterns = ({ steps }) => (
   <svg className="g-lanterns" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} aria-hidden="true">
-    {steps.filter(s => s.vertex !== undefined).flatMap(({ vertex }, i) => [0, 1, 2].map(k => (
-      <g key={`${i} ${k}`} transform={`translate(${VERTICES[vertex].x + (k - 1) * 9},${VERTICES[vertex].y - 12})`}>
-        <g className="g-lantern" style={{ animationDelay: `${COUNT.start + steps.length * COUNT.step + ((i * 7 + k * 5) % 11) * 150}ms`, '--dx': `${((i * 37 + k * 53) % 90) - 45}px` }}>
-          <circle r={9} fill="#ffb33d" opacity={0.28} /><path d="M-3.6,-5h7.2l1.2,7.6h-9.6Z" fill="#ffd873" /><path d="M-3.4,2.6h6.8v1.6h-6.8Z" fill="#a5432a" />
+    {steps.filter(s => s.vertex !== undefined).flatMap(({ vertex }, i) => [0, 1].map(k => (
+      <g key={`${i} ${k}`} transform={`translate(${VERTICES[vertex].x + (k * 2 - 1) * 14},${VERTICES[vertex].y - 16}) scale(${k ? 1.7 : 2.3})`}>
+        <g className="g-lantern" style={{ animationDelay: `${COUNT.start + steps.length * COUNT.step + ((i * 7 + k * 5) % 11) * 170}ms`, '--dx': `${((i * 37 + k * 53) % 60) - 30}px` }}>
+          <circle r={12} fill="#ffb33d" opacity={0.16} /><circle r={8} fill="#ffb33d" opacity={0.26} /><path d="M-3.6,-5h7.2l1.2,7.6h-9.6Z" fill="#ffd873" /><path d="M-3.4,2.6h6.8v1.6h-6.8Z" fill="#a5432a" />
         </g>
       </g>
     )))}
@@ -345,6 +349,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
   const pieces = [...placements.map(p => `s${p.intersectionIndex}`), ...cities.map(c => `c${c.intersectionIndex}`), ...roads.map(r => `r${r.edgeIndex}`)].join(' ');
   const { fresh, from } = useFresh(pieces, robberHex, live);
   const robberAt = hex => ({ x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy - (art ? RISE[board.tiles[hex]] : 0) + (board.numbers[hex] !== null || hidden?.hexes?.includes(hex) ? ROBBER_Y : 4) });
+  const slabAt = hex => `translate(${HEX_CENTERS[hex].cx},${HEX_CENTERS[hex].cy - (art ? RISE[board.tiles[hex]] : 0)})`;
   const robber = robberHex !== null ? robberAt(robberHex) : null, jump = from !== null && from !== robberHex ? robberAt(from) : null;
   // A new road grows out of what its owner already has there.
   const laidFrom = edge => {
@@ -436,31 +441,34 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {/* The ports drawn on the sheet below cannot be pressed; these can. */}
       {moving && onPortClick && <g opacity={0}>{board.ports.map((port, i) => <Port key={i} port={port} onClick={() => onPortClick(i)} />)}</g>}
       {/* The robber's tile lies in the dark. */}
-      {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={SLAB_PATH} transform={`translate(${HEX_CENTERS[robberHex].cx},${HEX_CENTERS[robberHex].cy - RISE[board.tiles[robberHex]]})`} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
+      {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={SLAB_PATH} transform={slabAt(robberHex)} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
+      {/* Its number stays as bright as the others: it counts again the moment the robber leaves. */}
+      {robber && art && !count && !dealt && !hidden && board.numbers[robberHex] !== null && <Token cx={tokenAt(board.tiles, robberHex).x} cy={tokenAt(board.tiles, robberHex).y} number={board.numbers[robberHex]} />}
       {roll && <Lift key={`lift ${roll.key}`} board={board} total={roll.total} robberHex={robberHex} clip={clip} hour={hour} />}
       {/* Gold in a dark setting under a piece: only this game has it. */}
       {[[11, '#0b1c28', 0.85], [7.5, '#ffb52e', 1], [3, '#fff2c4', 1]].map(([out, colour, opacity]) => (
         <g key={out} className="g-halos" fill={colour} stroke={colour} strokeLinecap="round" opacity={opacity} pointerEvents="none">
           {halos.map(({ vertex, edge, hex }) => {
+            // The robber's gold runs along the edge of its tile: a ring round it would lie over the number.
+            if (hex !== undefined) return <path key={`h${hex}`} className={jump ? 'g-late' : undefined} d={SLAB_PATH} transform={slabAt(hex)} fill="none" strokeWidth={1.1 * out} strokeLinejoin="round" />;
             if (edge !== undefined) return <line key={`e${edge}`} {...edgeEndpoints(edge, 0.8)} strokeWidth={13 + 2 * out} />;
-            const { x, y } = vertex !== undefined ? VERTICES[vertex] : robberAt(hex);
-            return <circle key={`${vertex} ${hex}`} className={hex !== undefined && jump ? 'g-late' : undefined} cx={x} cy={y} r={(vertex !== undefined ? 16 : 19) + out} stroke="none" />;
+            return <circle key={`v${vertex}`} cx={VERTICES[vertex].x} cy={VERTICES[vertex].y} r={16 + out} stroke="none" />;
           })}
         </g>
       ))}
-      {/* And an empty place where only the other game has something. */}
-      {ghosts.map(({ vertex, edge, hex }) => {
-        const dashed = { stroke: '#ffe08a', strokeWidth: 3.6, strokeDasharray: '6 5', fill: '#0b1c28', fillOpacity: 0.72, pointerEvents: 'none' };
-        const { x, y } = edge !== undefined ? { x: 0, y: 0 } : vertex !== undefined ? VERTICES[vertex] : robberAt(hex);
-        if (edge === undefined) return <circle key={`g${vertex} ${hex}`} cx={x} cy={y} r={vertex !== undefined ? 18 : 21} {...dashed} />;
+      {/* And what only the other game has, to see through, in a dashed line. */}
+      {ghosts.map(({ vertex, edge, hex, piece, colour }) => {
+        const dashed = { stroke: '#fff2c4', strokeWidth: 2.6, strokeDasharray: '5 4.5', fill: 'none' };
+        if (hex !== undefined) return <g key={`h${hex}`} pointerEvents="none"><path d={SLAB_PATH} transform={slabAt(hex)} {...dashed} strokeWidth={3.6} /><g opacity={0.45} transform={`translate(${robberAt(hex).x},${robberAt(hex).y}) scale(0.9)`}><Robber x={0} y={0} /></g></g>;
+        if (vertex !== undefined) return <g key={`v${vertex}`} pointerEvents="none"><g opacity={0.62}>{piece === 'city' ? <City {...VERTICES[vertex]} colour={colour} /> : <Settlement {...VERTICES[vertex]} colour={colour} />}</g><circle cx={VERTICES[vertex].x} cy={VERTICES[vertex].y - 2} r={20} {...dashed} /></g>;
         const e = edgeEndpoints(edge, 0.8), length = Math.hypot(e.x2 - e.x1, e.y2 - e.y1), turn = Math.atan2(e.y2 - e.y1, e.x2 - e.x1) * 180 / Math.PI;
-        return <rect key={`g${edge}`} x={-9} y={-9} width={length + 18} height={18} rx={9} transform={`translate(${e.x1},${e.y1}) rotate(${turn})`} {...dashed} />;
+        return <g key={`e${edge}`} pointerEvents="none"><g opacity={0.62}><RoadPiece {...edgeEndpoints(edge, 0.74)} colour={colour} /></g><rect x={-9} y={-9} width={length + 18} height={18} rx={9} transform={`translate(${e.x1},${e.y1}) rotate(${turn})`} {...dashed} /></g>;
       })}
       {pieceArt()}
       {robber && (
         <g key={`robber ${robberHex}`} transform={`translate(${robber.x},${robber.y})`}>
           {jump && <Dust y={13} late=" g-puff-late" />}
-          <g className={jump ? 'g-jump' : undefined} style={jump ? { '--dx': `${jump.x - robber.x}px`, '--dy': `${jump.y - robber.y}px` } : undefined}><g className="g-piece"><Robber x={0} y={0} /></g></g>
+          <g className={jump ? 'g-jump' : undefined} style={jump ? { '--dx': `${jump.x - robber.x}px`, '--dy': `${jump.y - robber.y}px` } : undefined}><g className="g-piece"><g transform="scale(0.9)"><Robber x={0} y={0} /></g></g></g>
         </g>
       )}
       {/* The whole island open, as in the setup: only dots, so that its numbers can be read. */}

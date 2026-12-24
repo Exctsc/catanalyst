@@ -1,9 +1,7 @@
 // The one thing said first about a lost game, and the part of the board beside it.
 import { headline, closestLoser } from '../src/game/headline.js';
-import { viewOf, flight } from '../src/game/viewOf.js';
 import { replay } from '../src/game/engine.js';
 import { verdict } from '../src/game/verdict.js';
-import { VERTICES, BOARD_MIN_X, BOARD_MIN_Y, BOARD_WIDTH, BOARD_HEIGHT } from '../src/game/gameRules.js';
 import { playGame } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -36,16 +34,6 @@ for (let seed = 1; seed <= 6; seed++) {
   states.at(-1).players.forEach((_, who) => { const why = verdict(g, states, who), h = headline(why, who, states.at(-1)); said &&= who === states.at(-1).winner ? h.about === null : why.includes(h.about) && h.big.length < 40; });
 }
 check('every loser of a whole game hears one of the facts found', said);
-
-// A wider or a narrower look, and the way there from the whole island.
-const [x, y, w, h] = viewOf([{ vertex: 20 }], { shape: 1.5, least: 420 }).split(' ').map(Number);
-check('one corner, in a frame of another shape', w === 420 && h === 280 && Math.abs(x + w / 2 - VERTICES[20].x) < 1e-6 && Math.abs(y + h / 2 - VERTICES[20].y) < 1e-6);
-const f = flight([{ vertex: 20 }], { shape: 1.5, least: 420 });
-// The island fills the frame's height, in its middle. Where the flight puts a point of the board, from the frame's top left, in frame heights.
-const put = (px, py) => { const iw = BOARD_WIDTH / BOARD_HEIGHT; return [(1.5 - iw) / 2 + (f.x / 100) * iw + f.scale * ((px - BOARD_MIN_X) / BOARD_WIDTH) * iw, f.y / 100 + f.scale * ((py - BOARD_MIN_Y) / BOARD_HEIGHT)]; };
-const [cx, cy] = put(VERTICES[20].x, VERTICES[20].y), [ex] = put(x + w, y);
-check('the camera ends with that corner in the middle of the frame', Math.abs(cx - 0.75) < 1e-6 && Math.abs(cy - 0.5) < 1e-6 && Math.abs(ex - 1.5) < 1e-6);
-check('and stays where it is with nothing to look at', flight([], { shape: 1.5 }) === null);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

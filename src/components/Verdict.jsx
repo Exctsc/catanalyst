@@ -1,16 +1,18 @@
-// "What cost the game?": one page for each player. The one thing to say first, large, beside the place on the board
-// where it happened, then everything else that was found, each as a picture with a few words.
-import { useEffect, useEffectEvent, useState } from 'react'
+// "What cost the game?": one page for each player who lost. The board is the page: it plays the moves that would have
+// won, and shows the place of whatever is pressed. Beside it the one thing to say, large, and the facts under it.
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { City, Settlement, RoadIcon, DevCardIcon, Robber } from './BoardArt'
 import { MiniCard } from './Cards'
 import Icon from './Icons'
 import HexBoard from './HexBoard'
-import { viewOf, flight } from '../game/viewOf'
 import { headline } from '../game/headline'
 import { BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 import { boardPieces } from '../game/gameState'
+import { countPoints, hour, COUNT } from '../game/events'
+import { RESOURCES } from '../game/analysis'
+import { legalSpots } from '../game/engine'
 import { countedFrom } from '../game/reasons'
-import { lineSteps, lineText, lineMarks } from '../game/lineWords'
+import { lineSteps, lineText, lineMarks, lineSaid, playOut, gained, oddsText } from '../game/lineWords'
 
 const byTrading = trades => (trades ? ` by trading ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}` : '')
 const WORDS = {
@@ -21,18 +23,7 @@ const WORDS = {
   army: () => 'lost Largest Army after this turn',
 }
 
-function Picture({ kind, n, colour }) {
-  if (kind === 'discard') return <span className="g-moment-lost"><Icon name="cards" /><b>−{n}</b></span>
-  if (kind === 'road' || kind === 'army') return <span className="g-moment-lost"><Icon name={kind === 'road' ? 'road' : 'army'} /><b>−2</b></span>
-  return (
-    <svg viewBox="-20 -20 40 40" width={64} height={64} aria-hidden="true">
-      {kind === 'city' ? <g transform="scale(1.4)"><City x={0} y={0} colour={colour} /></g> : <g transform="scale(1.9)"><Settlement x={0} y={0} colour={colour} /></g>}
-    </svg>
-  )
-}
-
 const cards = n => `${n} card${n === 1 ? '' : 's'}`
-const against = d => { const n = Math.round(d); return n === 0 ? 'just the average' : `${Math.abs(n)} ${n < 0 ? 'under' : 'over'} the average` }
 
 // Where someone's points came from, as pictures.
 function Points({ of, player }) {
@@ -50,10 +41,9 @@ function Points({ of, player }) {
 }
 const either = list => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0])
 
-// One thing that held a player back: what to show, the fact, and a second line.
 // What else there was to pick at the second settlement.
 function cornerWords({ free, yours, resources }) {
-  if (free === null) return 'Go back to the second settlement'
+  if (free === null) return null
   if (free.length === 0) return `At the second settlement, no free corner had ${either(resources)} any more`
   return `At the second settlement, ${free.length} free corner${free.length === 1 ? '' : 's'} had ${either(resources)}. ${free.length === 1 ? 'It' : 'The best'} had ${free[0].pips} pips, theirs ${yours}`
 }
@@ -91,24 +81,11 @@ function Step({ step, colour }) {
   )
 }
 
-// A line of moves in pictures, left to right, up to the win it ends in.
-function Line({ state, line, colour, end = 'trophy' }) {
-  return (
-    <span className="g-line" aria-hidden="true">
-      {lineSteps(state, line).map((step, i) => <span key={i} className="g-line-step" title={step.words}><Step step={step} colour={colour} /></span>)}
-      {end && <span className="g-line-step g-line-end"><Icon name={end} /></span>}
-    </span>
-  )
-}
-
-const instead = (state, moves) => { const text = lineText(state, moves); return text ? `What they did: ${text[0].toLowerCase()}${text.slice(1)}` : 'They ended the turn' }
-
-// What a chance hung on, and whether it would have come.
-function chanceWords({ gamble, was }, state) {
+// What a chance hung on.
+function chanceWords({ gamble }, state) {
   const { good, of } = gamble
-  const what = gamble.kind === 'steal' ? `${good} of the ${of} cards ${state.players[gamble.victim].name} held would do (${either(gamble.cards)})`
-    : `${good} of the ${of} dev cards they had not seen are victory points${gamble.need > 1 ? `, and it takes ${gamble.need}` : gamble.n > 1 ? `, and they could buy ${gamble.n}` : ''}`
-  return `${what}. ${was ? 'This time it would have come' : 'This time it would not have come'}.`
+  if (gamble.kind === 'steal') return `${good} of the ${of} cards ${state.players[gamble.victim].name} held win${good === 1 ? 's' : ''}`
+  return `${good} of the ${of} dev cards nobody has seen win${good === 1 ? 's' : ''}${gamble.need > 1 ? `, and it takes ${gamble.need}` : ''}`
 }
 
 // What another place for the robber would have done, on the loser's last turn.
@@ -120,56 +97,62 @@ function robberWords({ knight, hexes, draw, lucky, none }, how, me, name) {
   return none && !knight ? 'On the same dice, no other spot for the robber would have stopped it' : null
 }
 
-// What the tenth point was, as a picture.
-function WonWith({ how, colour }) {
-  if (how === 'city' || how === 'settlement') return <Picture kind={how} colour={colour} />
-  return <span className="g-moment-lost" style={{ color: '#ffd873' }}><Icon name={{ road: 'road', army: 'army' }[how] ?? 'trophy'} /></span>
-}
-const WON = { city: 'with a city', settlement: 'with a settlement', road: 'with Longest Road', army: 'with Largest Army', card: 'with a victory point card' }
+const LAST = { city: 'a city', settlement: 'a settlement', road: 'Longest Road', army: 'Largest Army', card: 'a victory point card' }
 function finishWords({ winner, how, came, robber }, players, who) {
   const name = players[winner].name, cardsFor = came && Object.entries(came.cards).map(([r, n]) => `${n} ${r}`).join(' and ')
   return [
-    came ? <span key="p" className="g-minis">{Object.entries(came.cards).map(([r, n]) => <MiniCard key={r} card={r} count={`+${n}`} />)}</span> : <WonWith key="p" how={how} colour={players[winner].colour} />,
-    how ? `${name} won ${WON[how]}` : `${name} had the points when their turn came`,
-    [
-      came && `${cardsFor} for it came when ${came.roller === winner ? 'they' : players[came.roller].name} rolled ${came.total}.`,
-      robber && robberWords(robber, how, players[who].name, name),
-    ].filter(Boolean).join(' '),
-  ]
+    how ? `The last point was ${LAST[how]}` : `${name} had the points when their turn came`,
+    came && `${cardsFor} for it came when ${came.roller === winner ? 'they' : players[came.roller].name} rolled ${came.total}`,
+    robber && robberWords(robber, how, players[who].name, name),
+  ].filter(Boolean)
 }
 
-function reasonWords(r, who, players, from) {
-  if (r.kind === 'finish') return finishWords(r, players, who)
-  if (r.kind === 'end') return [
-    <span key="p" className="g-points-both"><Points of={r.theirs} player={players[r.winner]} /><Points of={r.mine} player={players[who]} /></span>,
-    `${players[r.winner].name} won, ${r.theirs.vp} to ${r.mine.vp}`,
-    r.index === null ? 'They were ahead from the start' : `They went ahead for good on turn ${r.turn}`,
-  ]
-  if (r.kind === 'short') return [
-    <span key="p" className="g-minis">{Object.entries(r.missing).map(([res, n]) => <MiniCard key={res} card={res} count={`−${n}`} />)}</span>,
-    `${Object.entries(r.missing).map(([res, n]) => `${n} ${res}`).join(' and ')} short of winning`,
-    `When their last turn ended, a ${r.build} was the tenth point`,
-  ]
-  if (r.kind === 'missing') return [
-    <span key="p" className="g-minis">{r.resources.map(res => <MiniCard key={res} card={res} count={0} />)}</span>,
-    `No settlement on ${either(r.resources)} ${r.until === null ? (from === null ? 'all game' : 'since then') : `until turn ${r.until}`}`,
-    r.index === null ? 'The dice never brought them any' : cornerWords(r),
-  ]
-  if (r.kind === 'slow') return [
-    <Picture key="p" kind="settlement" colour={players[r.best.player].colour} />,
-    r.turn === null ? 'Never built a new settlement or city' : `First new settlement or city on turn ${r.turn}`,
-    `${players[r.best.player].name} had one on turn ${r.best.turn}`,
-  ]
-  if (r.kind === 'dice') return [
-    <span key="p" className="g-moment-lost"><Icon name="dice" />{Math.round(r.got - r.expected) !== 0 && <b style={r.got > r.expected ? { color: '#a8dc6e' } : undefined}>{r.got > r.expected ? '+' : '−'}{Math.abs(Math.round(r.got - r.expected))}</b>}</span>,
-    `${cards(r.got)} from the dice`,
-    `${against(r.got - r.expected).replace(/^./, c => c.toUpperCase())} for their numbers${r.winner ? `. ${players[r.winner.player].name}: ${against(r.winner.got - r.winner.expected)}` : ''}`,
-  ]
-  return [
-    <span key="p" className="g-moment-lost"><Icon name="thief" /><b>−{r.stolen + r.blocked}</b></span>,
-    [r.stolen && `${cards(r.stolen)} stolen`, r.blocked && `${r.stolen ? r.blocked : cards(r.blocked)} blocked by the robber`].filter(Boolean).join(', '),
-    r.most ? 'The most at the table' : 'Someone else lost more',
-  ]
+// One number for every player, as bars in their colours: whose page it is stands out.
+function Bars({ values, who, players, sign = false }) {
+  const most = Math.max(1, ...values.map(v => Math.abs(v ?? 0))), below = values.some(v => v < 0), above = values.some(v => v > 0)
+  return (
+    <span className={`g-bars${below ? ' g-bars-below' : ''}${below && above ? ' g-bars-both' : ''}`} aria-hidden="true">
+      {values.map((v, i) => (
+        <span key={i} className={i === who ? 'g-bar g-bar-who' : 'g-bar'} style={{ '--who': players[i].colour, '--long': Math.abs(v ?? 0) / most }}>
+          <i className={v < 0 ? 'g-bar-low' : undefined} /><b>{v === null ? 'never' : v < 0 ? `−${-v}` : sign && v > 0 ? `+${v}` : v}</b>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+const sentences = list => list.filter(Boolean).map(t => `${t[0].toUpperCase()}${t.slice(1)}.`).join(' ')
+
+// What the page says about one fact: { title, more, picture }.
+function factOf(r, who, players, from, finish) {
+  if (r.kind === 'end') return {
+    title: `${players[r.winner].name} won, ${r.theirs.vp} to ${r.mine.vp}`,
+    more: sentences([...(finish ? finishWords(finish, players, who) : []), r.index === null ? 'They were ahead from the start' : `They went ahead for good on turn ${r.turn}`]),
+    picture: <span className="g-points-both"><Points of={r.theirs} player={players[r.winner]} /><Points of={r.mine} player={players[who]} /></span>,
+  }
+  if (r.kind === 'short') return {
+    title: `${Object.entries(r.missing).map(([res, n]) => `${n} ${res}`).join(' and ')} short of winning`, more: `When their last turn ended, a ${r.build} was the tenth point.`,
+    picture: <span className="g-minis">{Object.entries(r.missing).map(([res, n]) => <MiniCard key={res} card={res} count={`−${n}`} />)}</span>,
+  }
+  if (r.kind === 'missing') return {
+    title: `No settlement on ${either(r.resources)} ${r.until === null ? (from === null ? 'all game' : 'since then') : `until turn ${r.until}`}`, more: r.index === null ? null : cornerWords(r) && `${cornerWords(r)}.`,
+    picture: <span className="g-minis g-minis-bare">{r.resources.map(res => <MiniCard key={res} card={res} count={null} />)}</span>,
+  }
+  if (r.kind === 'slow') return {
+    title: r.turn === null ? 'Never built a new settlement or city' : `First new settlement or city on turn ${r.turn}`, more: `${players[r.best.player].name} had one on turn ${r.best.turn}.`,
+    picture: <Bars values={r.all} who={who} players={players} />,
+  }
+  if (r.kind === 'dice') {
+    const off = r.all.map(d => Math.round(d.got - d.expected)), mine = off[who]
+    return {
+      title: mine === 0 ? 'Average dice' : `${cards(Math.abs(mine))} ${mine < 0 ? 'fewer' : 'more'} than average dice`, more: `The dice paid them ${r.got}. Their numbers bring ${Math.round(r.expected)} on average.`,
+      picture: <Bars values={off} who={who} players={players} sign />,
+    }
+  }
+  return {
+    title: `${cards(r.stolen + r.blocked)} lost to the robber`, more: `${r.stolen} stolen, ${r.blocked} blocked.${r.most ? ' The most at the table.' : ''}`,
+    picture: <Bars values={r.all} who={who} players={players} />,
+  }
 }
 
 // What a worker finds out about one player's game: { list, early }. `list` is null until it is
@@ -187,16 +170,51 @@ function useVerdict(game, who) {
   return found?.game === game && found.who === who ? found : NOTHING
 }
 
-// The place itself: the camera starts on the whole island and goes there.
-const SHAPE = 1.42
-function Scene({ state, marks, children }) {
-  const to = flight(marks, { shape: SHAPE, least: 400 })
+// Where a player could have built one, with the cards for it: what was in reach on that turn.
+function spotsFor(state, who, build) {
+  const able = { ...state, currentPlayerIndex: who, players: state.players.map((p, i) => (i === who ? { ...p, resources: Object.fromEntries(RESOURCES.map(r => [r, 9])) } : p)) }
+  return legalSpots(able, build).map(vertex => ({ vertex }))
+}
+
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const FIRST = 1100, EACH = 950
+
+// The island. With a line it plays its moves one after another, and if they win, counts the points as at a real win.
+function Stage({ state, line, sure, odds, marks = [], who, turn, text, back, onBack }) {
+  const frames = useMemo(() => playOut(state, line ?? []), [state, line]), last = frames.length - 1, colour = state.players[who].colour
+  const [run, setRun] = useState(0), [at, setAt] = useState(() => (calm() ? last : 0))
+  const steps = useMemo(() => (sure ? countPoints(frames[last].state, who) : []), [sure, frames, last, who]), counted = last + 1 // once the count is over
+  useEffect(() => {
+    if (at >= (sure && !calm() ? counted : last)) return
+    const wait = at === 0 ? FIRST : at < last ? EACH : COUNT.start + steps.length * COUNT.step + 3400
+    const timer = setTimeout(() => setAt(at + 1), wait)
+    return () => clearTimeout(timer)
+  }, [at, run, sure, last, counted, steps.length])
+  const { state: now, step } = frames[Math.min(at, last)], counting = sure && at === last && last > 0 && !calm(), done = at >= last && !counting
+  const parts = line ? lineSteps(state, line) : []
   return (
-    <div className="g-scene" style={{ '--shape': SHAPE, '--isle': BOARD_WIDTH / BOARD_HEIGHT }}>
-      <div className={to ? 'g-scene-isle g-scene-goes' : 'g-scene-isle'} style={to ? { transform: `translate(${to.x}%, ${to.y}%) scale(${to.scale})` } : undefined} aria-hidden="true">
-        <HexBoard board={state.board} hidden={state.hidden} robberHex={state.robberHex} {...boardPieces(state)} marks={marks} halos={marks.filter(m => m.piece)} />
+    <div className={`g-stage${back ? ' g-stage-fact' : ''}`}>
+      <div className="g-stage-sea" aria-hidden="true">
+        <div className="g-stage-isle" style={{ '--isle': BOARD_WIDTH / BOARD_HEIGHT }}>
+          <HexBoard
+            key={run} board={now.board} hidden={now.hidden} robberHex={now.robberHex} {...boardPieces(now)} live water
+            hour={counting ? 5 : Math.min(3, hour(state))} count={counting ? { steps, colour } : null}
+            marks={line ? [] : marks} halos={line && done ? lineMarks(line, colour) : []}
+          />
+        </div>
       </div>
-      {children}
+      <div className="g-stage-top">
+        {back && <button className="g-btn" onClick={onBack}><Icon name="back" size={15} /> {back}</button>}
+        {turn !== null && <b className="g-stage-turn">Turn {turn}</b>}
+        {text && <span className="g-stage-text">{text}</span>}
+      </div>
+      {parts.length > 0 && (
+        <div className="g-stage-line">
+          {parts.map((part, i) => <span key={i} className={`g-line-step${i <= step ? ' g-step-on' : ''}${i === step && !done ? ' g-step-now' : ''}`} title={part.words}><Step step={part} colour={colour} /></span>)}
+          <span className={`g-line-step g-line-end${at >= last ? ' g-step-on' : ''}`}>{sure ? <><Icon name="trophy" /><b>10</b></> : <><Icon name="dice" /><b>{odds}</b></>}</span>
+          <button className="g-round" onClick={() => { setRun(run + 1); setAt(calm() ? last : 0) }} aria-label="Play it again"><Icon name="undo" size={18} /></button>
+        </div>
+      )}
     </div>
   )
 }
@@ -216,100 +234,113 @@ function Checked({ searched, missed, early, cut, from }) {
   )
 }
 
-// One more thing that was found: a picture, a few large words, and a line under them. With `go` a press opens the replay there.
-function Card({ picture, spot, title, children, go }) {
-  const body = <><span className="g-card-picture">{spot || picture}</span><b>{title}</b>{children && <span className="g-card-more">{children}</span>}</>
-  return go ? <button className="g-card" onClick={go}>{body}<span className="g-card-go" aria-hidden="true">›</span></button> : <div className="g-card">{body}</div>
+// One fact. With a place on the board a press shows it there, and offers the way into the replay.
+function Fact({ fact, on, onPick }) {
+  const body = <><span className="g-fact-picture">{fact.picture}</span><b>{fact.title}</b>{fact.more && <span className="g-fact-more">{fact.more}</span>}</>
+  if (!fact.scene) return <li className="g-fact">{body}</li>
+  return (
+    <li className={`g-fact g-fact-place${on ? ' g-fact-on' : ''}`}>
+      <button aria-pressed={on} onClick={onPick}>{body}</button>
+      {on && <button className="g-btn g-fact-go" onClick={fact.open}><Icon name="on" size={14} /> Open it in the replay</button>}
+    </li>
+  )
 }
 
 export default function Verdict({ game, states, moments, start, onOpen, onClose }) {
   const { actions } = game, last = states.at(-1), { players } = last
-  const [who, setWho] = useState(start)
+  const [who, setWho] = useState(start), [picked, setPicked] = useState(null)
   const { list: why, early, cut } = useVerdict(game, who)
-  const from = countedFrom(states, actions), player = players[who], won = last.winner === who
-  const onKey = useEffectEvent(e => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } })
+  const from = countedFrom(states, actions), player = players[who]
+  const onKey = useEffectEvent(e => { if (e.key === 'Escape') { e.stopPropagation(); if (picked) setPicked(null); else onClose() } })
   useEffect(() => {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
 
-  const first = why && headline(why, who, last), about = first?.about, kind = about?.kind
-  const missed = why?.find(r => r.kind === 'missed'), searched = why?.find(r => r.kind === 'searched')
-  const wonOn = missed ? [missed.turn, ...missed.again.map(w => w.turn)] : []
-  // A build that would have won is said above, not among the small things.
-  const again = moments.filter(m => m.player === who).flatMap(m => {
-    const kinds = wonOn.includes(m.turn) ? m.kinds.filter(k => k.kind !== 'city' && k.kind !== 'settlement') : m.kinds
-    return kinds.length ? [{ ...m, kinds }] : []
-  }).slice(0, 6)
+  const first = why && headline(why, who, last), about = first?.about, kind = about?.kind, line = about?.line, sure = kind === 'missed'
+  const find = k => why?.find(r => r.kind === k), missed = find('missed'), searched = find('searched'), finish = find('finish')
   const openWin = w => { const words = lineText(states[w.index], w.line); onOpen(w.index, { marks: lineMarks(w.line, player.colour), text: missed ? `${words}: ${player.name} wins` : words, play: missed ? w.line : null }, who) }
 
-  // The scene beside the headline: where it happened, and what to ring there.
-  const line = about?.line, rings = kind === 'finish' ? hexesOf(about, players) : null
-  const at = states[about?.index ?? states.length - 1], marks = line ? lineMarks(line, player.colour) : rings?.marks ?? []
-  const spot = (state, marks) => marks.length > 0 && <span className="g-spot-view" aria-hidden="true"><HexBoard board={state.board} hidden={state.hidden} robberHex={state.robberHex} {...boardPieces(state)} marks={marks} view={viewOf(marks, { shape: 1.8, least: 300 })} /></span>
-
-  const others = (why ?? []).filter(r => r !== about && !['missed', 'searched'].includes(r.kind))
-  const card = r => {
-    if (r.kind === 'chance') return null
-    const [picture, words, more] = reasonWords(r, who, players, from), ring = cornersOf(r) ?? hexesOf(r, players)
-    return <Card key={r.kind + (r.until ?? '') + (r.index ?? '')} picture={picture} spot={ring && Number.isInteger(r.index) ? spot(states[r.index], ring.marks) : null} title={words} go={Number.isInteger(r.index) ? () => onOpen(r.index, ring, who) : null}>{more}</Card>
+  // What the board shows for the headline, and what is said under it.
+  const spot = about?.index ?? about?.robber?.index ?? null // where in the game it happened
+  const at = states[spot ?? states.length - 1], rings = kind === 'finish' ? hexesOf(about, players) : kind === 'short' ? { marks: spotsFor(at, who, about.build), text: null } : null
+  const said = line && lineSaid(at, line), then = line && lineSaid(at, about.instead).then, title = line && sure ? gained(at, playOut(at, line).at(-1).state, who) : null
+  const main = {
+    key: 'main', state: at, line, sure, odds: kind === 'chance' ? oddsText(about.odds).replace('about ', '') : null, marks: rings?.marks, turn: spot === null ? null : at.turn, text: rings?.text,
   }
+  const words = !about ? [] : line
+    ? [sure ? `${said.now}. ${title ? `${title} makes it 10 points` : 'That makes 10 points'}.` : `${said.now}: ${chanceWords(about, at)}.`]
+    : kind === 'finish' ? [sentences(finishWords(about, players, who).slice(1))]
+      : kind === 'short' ? [factOf(about, who, players, from).more]
+        : [about.turn === null ? `${players[about.winner].name} was never caught.` : `${players[about.winner].name} went ahead for good there.`]
+
+  // Everything else that was found, each with its place on the board if it has one.
+  const facts = !why ? [] : why.filter(r => r !== about && !['missed', 'searched', 'chance'].includes(r.kind) && !(r.kind === 'finish' && find('end'))).map(r => {
+    const ring = r.kind === 'end' && finish && finish !== about ? hexesOf(finish, players) : cornersOf(r) ?? (r.kind === 'short' ? { marks: spotsFor(states[r.index], who, r.build), text: null } : null)
+    const index = r.kind === 'end' && ring ? finish.robber.index : r.kind === 'finish' ? r.robber?.index : r.index
+    return {
+      key: `${r.kind} ${r.until ?? ''}`, ...factOf(r, who, players, from, finish === about ? null : finish),
+      ...(Number.isInteger(index) ? { scene: { state: states[index], marks: ring?.marks, turn: states[index].phase === 'setup' ? null : states[index].turn, text: ring?.text }, open: () => onOpen(index, ring, who) } : {}),
+    }
+  })
+  // Turns worth another look. A build that would have won is said above, not among the small things.
+  const wonOn = missed ? [missed.turn, ...missed.again.map(w => w.turn)] : []
+  for (const m of why ? moments.filter(m => m.player === who) : []) {
+    const kinds = wonOn.includes(m.turn) ? m.kinds.filter(k => k.kind !== 'city' && k.kind !== 'settlement') : m.kinds, words = kinds.map(k => WORDS[k.kind](k)).join(', ')
+    if (!kinds.length || facts.length > 9) continue
+    const build = kinds.find(k => k.kind === 'city' || k.kind === 'settlement')
+    facts.push({
+      key: `moment ${m.index}`, title: `Turn ${m.turn}`, more: `${words[0].toUpperCase()}${words.slice(1)}.`,
+      picture: <span className="g-fact-sign">{build ? <svg viewBox="-20 -20 40 40" aria-hidden="true">{build.kind === 'city' ? <g transform="scale(1.4)"><City x={0} y={0} colour={player.colour} /></g> : <g transform="scale(1.9)"><Settlement x={0} y={0} colour={player.colour} /></g>}</svg> : <Icon name={{ discard: 'cards', road: 'road', army: 'army' }[kinds[0].kind]} />}</span>,
+      scene: { state: states[m.index], marks: build ? spotsFor(states[m.index], who, build.kind) : [], turn: m.turn, text: null }, open: () => onOpen(m.index, null, who),
+    })
+  }
+  if (early) {
+    const plan = early.line.length ? lineSaid(states[early.index], early.line).now : 'Keep the cards'
+    facts.push({
+      key: 'early', title: `With hindsight, turn ${early.turn}`, more: `${plan}, then end the turn: on the dice that came, turn ${early.next.turn} wins. Nobody could have known those dice.`,
+      picture: <span className="g-fact-sign"><Icon name="dice" /></span>,
+      scene: { state: states[early.index], line: early.line.length ? early.line : undefined, turn: early.turn, text: null, odds: `turn ${early.next.turn}` },
+      open: () => onOpen(early.index, { marks: lineMarks(early.line, player.colour), text: `With hindsight: ${plan.toLowerCase()} here, and turn ${early.next.turn} wins`, play: early.moves }, who),
+    })
+  }
+  const shown = facts.find(f => f.key === picked && f.scene) ?? null, scene = shown?.scene ?? main
   return (
     <div className="g-why" role="dialog" aria-label="What cost the game?" style={{ '--who': player.colour }}>
       <header className="g-why-head">
         <h1>What cost the game?</h1>
         <div className="g-why-who" role="group" aria-label="Whose game">
-          {players.map((p, i) => (
-            <button key={p.id} style={{ '--who': p.colour }} aria-pressed={i === who} onClick={() => setWho(i)}>
+          {players.map((p, i) => i !== last.winner && (
+            <button key={p.id} style={{ '--who': p.colour }} aria-pressed={i === who} onClick={() => { setWho(i); setPicked(null) }}>
               <svg viewBox="-15 -13 32 27" width={36} height={31} aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg>
-              <span>{p.name}</span>{last.winner === i && <Icon name="trophy" size={18} label="Won" />}
+              <span>{p.name}</span>
             </button>
           ))}
         </div>
         <button className="g-round g-why-close" onClick={onClose} aria-label="Back to the board" autoFocus><Icon name="close" size={20} /></button>
       </header>
-      <div className="g-why-page" key={who}>
-        {!why && <p className="g-why-wait" role="status">Going through every turn<i /><i /><i /></p>}
-        {why && (
-          <section className={`g-why-first${kind === 'missed' ? ' g-why-sure' : ''}`}>
-            <Scene state={at} marks={marks}>{about && Number.isInteger(about.index) && <span className="g-scene-turn">Turn {at.turn}</span>}</Scene>
-            <div className="g-why-words">
-              <h2>{first.big}</h2>
-              {line && <Line state={at} line={line} colour={player.colour} end={kind === 'missed' ? 'trophy' : 'dice'} />}
-              {line && <p>{lineText(at, line)}.</p>}
-              {line && <p className="g-win-instead"><Icon name="close" size={16} /> {instead(at, about.instead)}.</p>}
-              {kind === 'missed' && about.counted && <p>{about.counted.cards ? `Only for someone who had counted the dev cards: the last ${about.counted.cards} were all victory points.` : `Only for someone who had counted the ${about.counted.resource}.`}</p>}
-              {kind === 'chance' && <p>{chanceWords(about, at)}</p>}
-              {kind === 'finish' && <p>{reasonWords(about, who, players, from)[2]}</p>}
-              {kind === 'short' && <><span className="g-minis">{Object.entries(about.missing).map(([res, n]) => <MiniCard key={res} card={res} count={`−${n}`} />)}</span><p>{reasonWords(about, who, players, from)[2]}.</p></>}
-              {kind === 'end' && <><Points of={about.mine} player={player} /><Points of={about.theirs} player={players[about.winner]} /><p>{about.turn === null ? `${players[about.winner].name} was never caught.` : `${players[about.winner].name} went ahead for good there.`}</p></>}
-              {won && <p>Pick someone else to see what cost them the game.</p>}
-              <div className="g-row">
-                {line && <button className="g-btn g-btn-primary" onClick={() => openWin(about)}><Icon name="on" size={15} /> {kind === 'missed' ? 'Play it out' : 'See it on the board'}</button>}
-                {!line && about && Number.isInteger(about.index) && <button className="g-btn g-btn-primary" onClick={() => onOpen(about.index, rings, who)}><Icon name="on" size={15} /> Go to that turn</button>}
-                {missed?.again.map(w => <button key={w.index} className="g-btn" onClick={() => openWin(w)} aria-label={`Turn ${w.turn}: ${lineText(states[w.index], w.line)}`}>Turn {w.turn} too</button>)}
+      <div className="g-why-page">
+        <Stage key={`${who} ${why ? shown?.key ?? 'main' : 'wait'}`} {...scene} who={who} back={shown ? first.big : null} onBack={() => setPicked(null)} />
+        <section className="g-why-side" key={who} aria-live="polite">
+          {!why && <p className="g-why-wait" role="status">Going through every turn<i /><i /><i /></p>}
+          {why && (
+            <>
+              <div className={`g-why-words${sure ? ' g-why-sure' : ''}`}>
+                <h2>{first.big}</h2>
+                {words.filter(Boolean).map(t => <p key={t}>{t}</p>)}
+                {sure && about.counted && <p>{about.counted.cards ? `Only for someone who had counted the dev cards: the last ${about.counted.cards} were all victory points.` : `Only for someone who had counted the ${about.counted.resource}.`}</p>}
+                {line && <p className="g-win-instead"><Icon name="close" size={16} /> {then ? `They ${then[0].toLowerCase()}${then.slice(1)}.` : 'They ended the turn.'}{kind === 'chance' && ` It would ${about.was ? '' : 'not '}have come.`}</p>}
+                <div className="g-row">
+                  {line && <button className="g-btn g-btn-primary" onClick={() => openWin(about)}><Icon name="on" size={15} /> {sure ? 'Play it out' : 'Open it in the replay'}</button>}
+                  {!line && main.turn !== null && <button className="g-btn g-btn-primary" onClick={() => onOpen(spot, rings, who)}><Icon name="on" size={15} /> Open it in the replay</button>}
+                  {missed?.again.map(w => <button key={w.index} className="g-btn" onClick={() => openWin(w)} aria-label={`Turn ${w.turn}: ${lineText(states[w.index], w.line)}`}>Turn {w.turn} too</button>)}
+                </div>
               </div>
+              <ol className="g-facts">{facts.map(f => <Fact key={f.key} fact={f} on={f === shown} onPick={() => setPicked(f === shown ? null : f.key)} />)}</ol>
               <Checked searched={searched} missed={missed} early={early} cut={cut} from={from} />
-            </div>
-          </section>
-        )}
-        {why && (
-          <section className="g-cards">
-            {early && (() => {
-              const first = early.line.length ? lineText(states[early.index], early.line) : 'Keep the cards', marks = lineMarks(early.line, player.colour)
-              return (
-                <Card spot={spot(states[early.index], marks)} picture={<Icon name="cards" size={64} />} title={`With hindsight, turn ${early.turn}`} go={() => onOpen(early.index, { marks, text: `With hindsight: ${first.toLowerCase()} here, and turn ${early.next.turn} wins`, play: early.moves }, who)}>
-                  {first}, then end the turn. On the same dice, turn {early.next.turn} is a sure win. Nobody could have known those dice.
-                </Card>
-              )
-            })()}
-            {others.map(card)}
-            {again.map(m => {
-              const words = m.kinds.map(k => WORDS[k.kind](k)).join(', ')
-              return <Card key={m.index} picture={m.kinds.map((k, i) => <Picture key={i} kind={k.kind} n={k.n} colour={player.colour} />)} title={`Turn ${m.turn}`} go={() => onOpen(m.index, null, who)}>{words[0].toUpperCase() + words.slice(1)}</Card>
-            })}
-          </section>
-        )}
+            </>
+          )}
+        </section>
       </div>
     </div>
   )

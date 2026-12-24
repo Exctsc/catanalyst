@@ -53,10 +53,10 @@ function lastPoint(states, actions, player, start) {
 //   short    { build, missing, turn, index }  the cards the tenth point still needed when their last turn ended
 //   missing  { resources, until, index, free, yours }  no pips on these at the start, until that turn (null: never).
 //            `index` is their second settlement, null if the position was set up by hand
-//   slow     { turn, best: { player, turn } }  first new settlement or city (null: none), against the quickest
+//   slow     { turn, best: { player, turn }, all }  first new settlement or city (null: none), against the quickest; `all`: everyone's
 //   dice     { got, expected, winner }  cards from rolls, against what their numbers bring on average, and the
-//            same for the winner as { player, got, expected } (null if there is none, or it is them)
-//   robber   { stolen, blocked, most }  cards taken, cards the robber's hex kept back, and whether nobody lost more
+//            same for the winner as { player, got, expected } (null if there is none, or it is them); `all`: everyone's
+//   robber   { stolen, blocked, most, all }  cards taken, cards the robber's hex kept back, whether nobody lost more, and what everyone lost
 export function reasons(states, actions, player) {
   const start = startOf(states, actions);
   if (start < 0) return [];
@@ -97,7 +97,7 @@ export function reasons(states, actions, player) {
   const grew = since[0].players.map((p, i) => since.find(s => size(s.players[i]) > size(p))?.turn ?? null);
   const quickest = grew.reduce((best, t, i) => (t !== null && (best === null || t < grew[best]) ? i : best), null);
   if (quickest !== null && (grew[player] === null || grew[player] > grew[quickest])) {
-    out.push({ kind: 'slow', turn: grew[player], best: { player: quickest, turn: grew[quickest] } });
+    out.push({ kind: 'slow', turn: grew[player], best: { player: quickest, turn: grew[quickest] }, all: grew });
   }
 
   let rolls = 0;
@@ -123,8 +123,8 @@ export function reasons(states, actions, player) {
     if (a.type === 'steal') before.players.forEach((p, n) => { if (total(after.players[n].resources) < total(p.resources)) stolen[n]++; });
   });
   const dice = n => ({ got: got[n], expected: expected[n] });
-  if (rolls) out.push({ kind: 'dice', ...dice(player), winner: winner === null ? null : { player: winner, ...dice(winner) } });
+  if (rolls) out.push({ kind: 'dice', ...dice(player), winner: winner === null ? null : { player: winner, ...dice(winner) }, all: got.map((_, n) => dice(n)) });
   const lost = stolen.map((n, i) => n + blocked[i]);
-  if (lost[player]) out.push({ kind: 'robber', stolen: stolen[player], blocked: blocked[player], most: lost[player] === Math.max(...lost) });
+  if (lost[player]) out.push({ kind: 'robber', stolen: stolen[player], blocked: blocked[player], most: lost[player] === Math.max(...lost), all: lost });
   return out;
 }

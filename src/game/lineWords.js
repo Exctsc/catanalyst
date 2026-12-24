@@ -41,6 +41,35 @@ export function lineText(state, line) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
+// The same as a sentence: { now: 'Trade 4 wood for 1 sheep, then buy a dev card', then: 'Traded … bought …' }.
+const SAID = {
+  trade: s => [`trade ${s.n} ${s.give} for ${s.gets} ${s.get}`, `traded ${s.n} ${s.give} for ${s.gets} ${s.get}`],
+  road: s => [`build ${s.n > 1 ? `${s.n} roads` : 'a road'}`, `built ${s.n > 1 ? `${s.n} roads` : 'a road'}`],
+  settlement: s => [`build a ${s.words}`, `built a ${s.words}`],
+  city: s => [`build a ${s.words}`, `built a ${s.words}`],
+  card: s => [`buy ${s.n > 1 ? `${s.n} dev cards` : 'a dev card'}`, `bought ${s.n > 1 ? `${s.n} dev cards` : 'a dev card'}`],
+  knight: () => ['play a knight', 'played a knight'],
+  rob: s => [s.words, s.words.replace(/^rob/, 'robbed')],
+  deal: () => ['trade with another player', 'traded with another player'],
+  discard: s => [s.words, s.words.replace(/^throw/, 'threw')],
+};
+export function lineSaid(state, line) {
+  const said = lineSteps(state, line).map(s => (SAID[s.kind] ? SAID[s.kind](s) : [`play ${s.words}`, `played ${s.words}`]));
+  const join = parts => { const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')}, then ${parts.at(-1)}` : parts[0] ?? ''; return text && text[0].toUpperCase() + text.slice(1); };
+  return { now: join(said.map(x => x[0])), then: join(said.map(x => x[1])) };
+}
+
+// The position before the first move and after each: [{ state, step }], `step`: which of lineSteps the move belongs to.
+export function playOut(state, line) {
+  const frames = [{ state, step: -1 }];
+  for (const [i, action] of line.entries()) {
+    const next = dispatch(frames.at(-1).state, action);
+    if (typeof next === 'string') break;
+    frames.push({ state: next, step: lineSteps(state, line.slice(0, i + 1)).length - 1 });
+  }
+  return frames;
+}
+
 // What a line builds, to show on the board: { vertex } or { edge }, and with a colour the piece itself.
 const PIECES = { placeSettlement: 'house', upgradeToCity: 'city', placeRoad: 'road' };
 export const lineMarks = (line, colour = null) => line.flatMap(a => {
@@ -53,3 +82,6 @@ export function oddsText(odds) {
   if (odds > 0.5) return `${Math.round(odds * 100)}%`;
   return `about 1 in ${Math.round(1 / odds)}`;
 }
+
+// The two points a player has after a line and did not have before it, if they are for a title.
+export const gained = (before, after, who) => (after.longestRoad === who && before.longestRoad !== who ? 'Longest Road' : after.largestArmy === who && before.largestArmy !== who ? 'Largest Army' : null);

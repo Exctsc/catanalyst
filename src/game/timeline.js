@@ -52,3 +52,10 @@ export function forkSigns(cmp, who) {
   };
   return { trunk: mine(cmp.trail), real: branch('real'), line: branch('line') };
 }
+
+// Signs in the order of their stops, in groups where the next lies less than `apart` stops from the group's first.
+export function together(signs, apart) {
+  const groups = [];
+  for (const sign of signs) { if (groups.length && sign.stop - groups.at(-1)[0].stop < apart) groups.at(-1).push(sign); else groups.push([sign]); }
+  return groups;
+}

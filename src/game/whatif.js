@@ -224,15 +224,15 @@ export function spotName(board, vertex) {
   return around.length ? ` on ${around.join('-')}` : '';
 }
 
-// What stands on board `a` and not on board `b`, as { vertex }, { edge } or
-// { hex } (the robber): the same spot counts only for the same player and piece.
+// What stands on board `a` and not on board `b`, as { vertex } or { edge } with its `piece` ('house', 'city',
+// 'road') and `colour`, or { hex } (the robber): the same spot counts only for the same player and piece.
 export function piecesOnlyIn(a, b) {
   const found = a.players.flatMap((p, i) => {
     const missing = (kind, id) => p[kind].map(x => x[id]).filter(at => !b.players[i][kind].some(x => x[id] === at));
     return [
-      ...missing('settlements', 'intersectionIndex').map(vertex => ({ vertex })),
-      ...missing('cities', 'intersectionIndex').map(vertex => ({ vertex })),
-      ...missing('roads', 'edgeIndex').map(edge => ({ edge })),
+      ...missing('settlements', 'intersectionIndex').map(vertex => ({ vertex, piece: 'house', colour: p.colour })),
+      ...missing('cities', 'intersectionIndex').map(vertex => ({ vertex, piece: 'city', colour: p.colour })),
+      ...missing('roads', 'edgeIndex').map(edge => ({ edge, piece: 'road', colour: p.colour })),
     ];
   });
   return a.robberHex === b.robberHex || a.robberHex === null ? found : [...found, { hex: a.robberHex }];

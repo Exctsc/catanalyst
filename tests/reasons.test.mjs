@@ -51,13 +51,13 @@ for (let seed = 1; seed <= 12; seed++) {
       corners += legal.length;
       free &&= JSON.stringify(m.free.map(f => f.vertex).toSorted((x, y) => x - y)) === JSON.stringify(legal) && m.free.every((f, i) => f.pips === vertexPips(then.board, f.vertex) && (i === 0 || f.pips <= m.free[i - 1].pips)) && m.yours === vertexPips(then.board, g.actions[m.index].vertex);
     }
-    for (const s of kindOf(list, 'slow')) { slow++; true2 &&= s.turn === firstGrown[player] && s.best.turn === firstGrown[s.best.player] && firstGrown.every(t => t === null || t >= s.best.turn) && (s.turn === null || s.turn > s.best.turn); }
+    for (const s of kindOf(list, 'slow')) { slow++; true2 &&= s.turn === firstGrown[player] && s.best.turn === firstGrown[s.best.player] && firstGrown.every(t => t === null || t >= s.best.turn) && (s.turn === null || s.turn > s.best.turn) && JSON.stringify(s.all) === JSON.stringify(firstGrown); }
     for (const d of kindOf(list, 'dice')) {
       dice++;
       const got = g.actions.reduce((n, a, i) => (a.type === 'roll' ? n + Object.keys(states[i].players[player].resources).reduce((x, r) => x + states[i + 1].players[player].resources[r] - states[i].players[player].resources[r], 0) : n), 0);
-      true3 &&= d.got === got && d.expected > 0;
+      true3 &&= d.got === got && d.expected > 0 && d.all.length === states[0].players.length && d.all[player].got === got && d.all[player].expected === d.expected && (!d.winner || d.all[d.winner.player].got === d.winner.got);
     }
-    for (const r of kindOf(list, 'robber')) { robbed++; true4 &&= r.stolen === stolen[player] && r.blocked === kept[player] && r.most === (stolen[player] + kept[player] === Math.max(...stolen.map((x, i) => x + kept[i]))); }
+    for (const r of kindOf(list, 'robber')) { robbed++; true4 &&= r.stolen === stolen[player] && r.blocked === kept[player] && r.most === (stolen[player] + kept[player] === Math.max(...stolen.map((x, i) => x + kept[i]))) && r.all.every((n, i) => n === stolen[i] + kept[i]); }
   }
 }
 check(`the corners that had them and were still free (${corners})`, free && corners > 50);

@@ -1,10 +1,8 @@
 // The replay's strip, the part of the board shown for a line, and the drawn land.
 import { replay, replayStops, playerTurns, applyAction } from '../src/game/engine.js';
-import { race, stretches, rest, milestones, forkSigns } from '../src/game/timeline.js';
-import { viewOf } from '../src/game/viewOf.js';
+import { race, stretches, rest, milestones, forkSigns, together } from '../src/game/timeline.js';
 import { landscape } from '../src/components/land.js';
 import { vpCardCount } from '../src/game/gameActions.js';
-import { EDGES, VERTICES, HEX_CENTERS } from '../src/game/gameRules.js';
 import { whatIf, compareLines } from '../src/game/whatif.js';
 import { playGame, chooseAction } from './bot.mjs';
 
@@ -63,12 +61,10 @@ for (let seed = 21; seed <= 26; seed++) {
 check(`a fork: every house and city has its sign, before it or on its branch, and every road laid on one (${parts} on the branches)`, whole && parts > 10);
 check('every kind of move rests long enough to be seen, and none too long', ['roll', 'endTurn', 'placeRoad', 'something new', undefined].every(type => { const ms = rest(type && { type }); return ms >= 200 && ms <= 1500; }));
 
-// The part of the board for a line of moves.
-const shows = marks => { const [x, y, w, h] = viewOf(marks).split(' ').map(Number); return { w, h, has: p => p.x > x + 40 && p.x < x + w - 40 && p.y > y + 40 && p.y < y + h - 40 }; };
-const one = shows([{ vertex: 20 }]);
-check('one corner: a close look, twice as wide as high', one.w === 290 && one.h === 145 && one.has(VERTICES[20]));
-const far = [{ vertex: 0 }, { edge: EDGES.length - 1 }, { hex: 9 }], all = shows(far);
-check('corners far apart: all of them in sight', all.has(VERTICES[0]) && EDGES.at(-1).every(v => all.has(VERTICES[v])) && all.has({ x: HEX_CENTERS[9].cx, y: HEX_CENTERS[9].cy }));
+// Pins that would lie on one another become one pin for all of them.
+const pins = [3, 4, 9, 11, 13, 40].map((stop, i) => ({ stop, id: i })), ids = apart => together(pins, apart).map(g => g.map(p => p.id).join(''));
+check('pins closer than that go together, measured from the first of them', ids(3).join() === '01,23,4,5');
+check('none are lost, and far apart each keeps its own', ids(0.5).join() === '0,1,2,3,4,5' && together([], 3).length === 0);
 
 // The same tile looks the same every time, and two tiles of a kind are not twins.
 const kinds = ['forest', 'fields', 'hills', 'pasture', 'mountains', 'desert'];

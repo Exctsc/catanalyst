@@ -17,18 +17,19 @@ function Cube({ value, fell, from, near }) {
   const [x, y] = SHOW[value] ?? SHOW[1], rest = `rotateX(${x}deg) rotateY(${y}deg)`
   useEffect(() => {
     if (fell === null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    // Out of your hand: from the foot of the screen, on a phone from its top. `near`: only dropped where they lie.
-    const ease = 'cubic-bezier(0.16, 0.8, 0.35, 1)', far = near ? from * 14 : from * 60, up = near || window.innerWidth <= 720
-    const [sx, sy, size] = near ? [10, -90, 1.35] : up ? [190, -230, 3.2] : [-90, 330, 3.2], hop = near ? 0.45 : 1
+    // Out of your hand: in from the right along the water, on a phone up from the board. In sight from the first
+    // frame. `near`: only dropped where they lie.
+    const ease = 'cubic-bezier(0.16, 0.8, 0.35, 1)', far = near ? from * 14 : from * 60, phone = window.innerWidth <= 720
+    const [sx, sy, size] = near ? [10, -90, 1.35] : phone ? [70, 330, 2.7] : [560, 40, 2.1], hop = near ? 0.45 : 1
+    const [bx, by] = near ? [35, -9] : phone ? [44, 120] : [230, -20], [hx, hy] = near ? [19, -30] : phone ? [22, 52] : [110, -74]
     cube.current.animate([{ transform: `rotateX(${x + 760 - far}deg) rotateY(${y - 540 - far}deg)` }, { transform: rest }], { duration: TUMBLE, easing: ease })
     box.current.animate([
       // From over your shoulder, large, down on to the water, and on in ever smaller hops.
-      { transform: `translate3d(${sx + far}px, ${sy + (up ? -far : far)}px, 0) scale(${size})`, opacity: 0, easing: 'cubic-bezier(0.5, 0, 0.9, 0.7)' },
-      { transform: `translate3d(${sx * 0.85 + far}px, ${sy * 0.75}px, 0) scale(${size * 0.94})`, opacity: 1, offset: 0.03, easing: 'cubic-bezier(0.5, 0, 0.9, 0.7)' },
-      { transform: `translate3d(${(up ? 78 : -34) * hop + far}px, ${up ? -20 * hop : -34}px, 0) scale(${1 + 0.5 * hop})`, offset: 0.38, easing: 'cubic-bezier(0.1, 0.6, 0.5, 1)' },
-      { transform: `translate3d(${(up ? 42 : -12) * hop + far / 2}px, ${-66 * hop}px, 0) scale(${1 + 0.55 * hop})`, offset: 0.56, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
-      { transform: `translate3d(${up ? 14 * hop : -4}px, 0, 0) scale(${1 + 0.1 * hop})`, offset: 0.76, easing: 'cubic-bezier(0.1, 0.6, 0.5, 1)' },
-      { transform: `translate3d(${up ? 4 : -1}px, ${-10 * hop}px, 0) scale(${1 + 0.05 * hop})`, offset: 0.88, easing: 'ease-in' },
+      { transform: `translate3d(${sx + far}px, ${sy - far}px, 0) scale(${size})`, easing: 'cubic-bezier(0.3, 0.1, 0.8, 0.75)' },
+      { transform: `translate3d(${bx + far}px, ${by}px, 0) scale(${1 + 0.5 * hop})`, offset: 0.36, easing: 'cubic-bezier(0.1, 0.6, 0.5, 1)' },
+      { transform: `translate3d(${hx + far / 2}px, ${hy}px, 0) scale(${1 + 0.55 * hop})`, offset: 0.55, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+      { transform: `translate3d(${14 * hop}px, 0, 0) scale(${1 + 0.1 * hop})`, offset: 0.76, easing: 'cubic-bezier(0.1, 0.6, 0.5, 1)' },
+      { transform: `translate3d(4px, ${-10 * hop}px, 0) scale(${1 + 0.05 * hop})`, offset: 0.88, easing: 'ease-in' },
       { transform: 'none' },
     ], { duration: TUMBLE })
     splash.current.animate([{ transform: 'scale(0.2)', opacity: 0.95 }, { transform: 'scale(1)', opacity: 0 }], { duration: 620, delay: TUMBLE * 0.76, easing: 'cubic-bezier(0.1, 0.7, 0.4, 1)' })

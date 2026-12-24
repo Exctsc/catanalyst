@@ -1,14 +1,15 @@
-// The whole game as a strip: the race for points with everything built on it, and a handle to pull through it.
+// The whole game as a strip: a lane for each player, filled as high as their points, with everything they built
+// on it, and a handle to pull through it.
 import { memo, useEffect, useEffectEvent, useMemo, useState } from 'react'
-import { race, stretches, rest, milestones } from '../game/timeline'
+import { race, stretches, rest, milestones, together } from '../game/timeline'
 import { Settlement, City } from './BoardArt'
 import Icon from './Icons'
 
-const TOP = 10, FOOT = 92, LEAST = 2 // everyone has two points once the setup is over
+const LANE = 100, FOOT = 94, HIGH = 88
+const NARROW = '(max-width: 720px)'
 
 // The turns to look at again, by what happened there.
 const SIGN = { discard: 'cards', road: 'road', army: 'army' }
-const SAYS = { city: 'A city was possible', settlement: 'A settlement was possible', discard: 'Half a hand lost to a 7', road: 'Longest Road lost', army: 'Largest Army lost' }
 
 // Drawn once: only the handle and the shade behind it know where the replay stands.
 const Signs = memo(function Signs({ signs, colours }) {
@@ -17,15 +18,20 @@ const Signs = memo(function Signs({ signs, colours }) {
       {signs.map(({ stop, player, kind, x: left, y: top }) => (
         <svg key={`${stop} ${player} ${kind}`} className={`g-strip-sign g-strip-${kind}`} viewBox="-17 -17 34 34" style={{ left: `${left}%`, top: `${top}%` }} aria-hidden="true">
           {kind === 'house' ? <Settlement x={0} y={0} colour={colours[player]} /> : kind === 'city' ? <City x={0} y={0} colour={colours[player]} />
+            : kind === 'won' ? <g transform="translate(-15,-15)" color="#ffd873"><Icon name="trophy" size={30} /></g>
             : <><circle r={14.5} fill="#ffd873" stroke={colours[player]} strokeWidth={4} /><g transform="translate(-10,-10)" color="#1c1606"><Icon name={kind} size={20} /></g></>}
         </svg>
       ))}
     </div>
   )
 })
+// The moments to look at again, under the lanes. Those too close to tell apart share a pin that says how many.
 const Moments = memo(function Moments({ moments, stops, colours }) {
-  return moments.map(m => (
-    <span key={m.index} className="g-strip-moment" style={{ left: `${(stops.findLastIndex(s => s <= m.index) / (stops.length - 1)) * 100}%`, '--who': colours[m.player] }} title={SAYS[m.kinds[0].kind]}><Icon name={SIGN[m.kinds[0].kind] ?? 'hammer'} size={15} /></span>
+  const total = stops.length - 1, near = total * (window.matchMedia(NARROW).matches ? 0.075 : 0.026)
+  return together(moments.map(m => ({ ...m, stop: stops.findLastIndex(s => s <= m.index) })), near).map(pins => (
+    <span key={pins[0].index} className="g-strip-moment" style={{ left: `${(pins[0].stop / total) * 100}%`, '--who': colours[pins[0].player] }}>
+      {pins.length > 1 ? <b>{pins.length}</b> : <Icon name={SIGN[pins[0].kinds[0].kind] ?? 'hammer'} size={15} />}
+    </span>
   ))
 })
 
@@ -35,9 +41,12 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
   const x = stop => (total ? (stop / total) * 1000 : 0)
   const colours = useMemo(() => states[0].players.map(p => p.colour), [states])
   const turns = useMemo(() => stretches(starts, total), [starts, total])
-  const [lines, signs] = useMemo(() => {
-    const most = Math.max(10, ...states.at(-1).players.map(p => p.victoryPoints)), y = vp => FOOT - ((Math.max(LEAST, vp) - LEAST) / (most - LEAST)) * (FOOT - TOP), at = stops.map(i => states[i])
-    return [race(at).map((line, i) => line.map(([stop, vp], k) => `${k ? 'H' : 'M'}${x(stop)}${k ? `V${y(vp) + (i - 1.5) * 1.1}` : `,${y(vp) + (i - 1.5) * 1.1}`}`).join('')), milestones(at).map(m => ({ ...m, x: x(m.stop) / 10, y: y(m.vp) }))]
+  const [lines, areas, signs] = useMemo(() => {
+    const last = states.at(-1), at = stops.map(i => states[i]), lines = race(at)
+    const most = Math.max(10, ...lines.map(l => l.at(-1)[1])), high = vp => (vp / most) * HIGH, middle = i => ((i + 0.5) / lines.length) * 100
+    const areas = lines.map((line, i) => { const foot = i * LANE + FOOT; return `M0,${foot}${line.map(([stop, vp]) => `H${x(stop)}V${foot - high(vp)}`).join('')}H1000V${foot}Z` })
+    const signs = milestones(at).map(m => ({ ...m, x: x(m.stop) / 10, y: middle(m.player) }))
+    return [lines, areas, last.winner === null ? signs : [...signs.filter(m => m.player !== last.winner || m.stop < total * 0.99), { stop: total, player: last.winner, kind: 'won', x: 100, y: middle(last.winner) }]]
   }, [states, stops, total]) // eslint-disable-line react-hooks/exhaustive-deps -- x only depends on total
 
   const now = turns.findLast(t => t.from <= at) ?? turns[0]
@@ -80,13 +89,15 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
         <button className="g-round" onClick={() => go(at + 1)} disabled={at === total} aria-label="Step forward" title="Step forward (→)"><Icon name="on" /></button>
         <button className="g-round" onClick={forward} disabled={at === total} aria-label="Turn forward" title="Turn forward (Shift →)"><Icon name="last" /></button>
       </div>
-      <div className="g-strip g-strip-game" onPointerMove={point} onPointerLeave={() => setMark(null)}>
-        <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-          <rect x={x(now.from)} width={Math.max(4, x(now.to) - x(now.from))} y={0} height={100} fill={now.player === null ? '#8ba3b0' : players[now.player].colour} opacity={0.34} />
-          {shown && <rect x={x(shown.from)} width={x(shown.to) - x(shown.from)} y={0} height={100} fill="#fff" opacity={0.1} />}
-          <path d={`M0,${TOP}H1000`} stroke="#ffd873" strokeWidth={1.6} strokeDasharray="2 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={0.7} />
-          {lines.map((d, i) => <path key={`under ${i}`} d={d} fill="none" stroke="#11232f" strokeWidth={6.4} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
-          {lines.map((d, i) => <path key={i} d={d} fill="none" stroke={players[i].colour} strokeWidth={3.8} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
+      <div className="g-lanes" style={{ '--lanes': players.length }}>
+        <div className="g-lane-heads" aria-hidden="true">
+          {lines.map((line, i) => <span key={i} title={`${players[i].name}: points here, their victory point cards counted`}><svg viewBox="-15 -13 32 27"><Settlement x={0} y={0} colour={colours[i]} /></svg><b>{line.findLast(([stop]) => stop <= at)[1]}</b></span>)}
+        </div>
+        <div className="g-strip g-strip-game" onPointerMove={point} onPointerLeave={() => setMark(null)}>
+        <svg viewBox={`0 0 1000 ${players.length * LANE}`} preserveAspectRatio="none" aria-hidden="true">
+          {areas.map((d, i) => <g key={i}><rect x={0} y={i * LANE + LANE - FOOT} width={1000} height={2 * FOOT - LANE} fill={colours[i]} opacity={0.13} /><path d={d} fill={colours[i]} opacity={0.66} /></g>)}
+          <rect x={x(now.from)} width={Math.max(4, x(now.to) - x(now.from))} y={0} height={players.length * LANE} fill="#fff" opacity={0.2} />
+          {shown && <rect x={x(shown.from)} width={x(shown.to) - x(shown.from)} y={0} height={players.length * LANE} fill="#fff" opacity={0.12} />}
         </svg>
         <Signs signs={signs} colours={colours} />
         <span className="g-strip-later" style={here} />
@@ -99,6 +110,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
           onChange={e => go(+e.target.value)}
           onPointerDown={() => onDrag(true)} onPointerUp={() => onDrag(false)} onPointerCancel={() => onDrag(false)}
         />
+        </div>
       </div>
     </div>
   )

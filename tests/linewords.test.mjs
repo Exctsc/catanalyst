@@ -1,7 +1,7 @@
 // A line of moves in words and pictures.
 import { newGame, applyAction } from '../src/game/engine.js';
 import { bestWin } from '../src/game/winline.js';
-import { lineSteps, lineText, lineMarks, oddsText } from '../src/game/lineWords.js';
+import { lineSteps, lineText, lineMarks, oddsText, lineSaid, playOut, gained } from '../src/game/lineWords.js';
 import { EDGES, VERTICES, VERTEX_ADJACENCY } from '../src/game/gameRules.js';
 
 let pass = 0, fail = 0;
@@ -30,6 +30,23 @@ check('the same trade twice is one', lineText(s, [{ type: 'bankTrade', player: p
 check('dev cards are counted', lineText(position(edit({ op: 'setHand', player: 0, resources: hand({ ore: 2, wheat: 2, sheep: 2 }) })), [{ type: 'buyDevCard', player: 0 }, { type: 'buyDevCard', player: 0 }]) === '2 dev cards');
 check('odds the way players say them', oddsText(0.2) === 'about 1 in 5' && oddsText(0.75) === '75%');
 check('nothing to do, nothing to say', lineText(s, []) === '');
+
+// As a sentence, for what to do and for what was done.
+const twoCards = position(edit({ op: 'setHand', player: 0, resources: hand({ ore: 2, wheat: 2, sheep: 2 }) }));
+check('one thing to do', lineSaid(twoCards, [{ type: 'buyDevCard', player: 0 }]).now === 'Buy a dev card');
+check('and done', lineSaid(twoCards, [{ type: 'buyDevCard', player: 0 }, { type: 'buyDevCard', player: 0 }]).then === 'Bought 2 dev cards');
+check('one after the other, the last after "then"', /^Trade 3 ore for 1 (brick|wood), .+, then (build|trade) .+$/.test(lineSaid(s, win.line).now) && /build a city on \d/.test(lineSaid(s, win.line).now));
+check('two things have no comma', lineSaid(s, [{ type: 'bankTrade', player: p, give: 'ore', receive: 'wood' }, win.line.find(a => a.type === 'upgradeToCity')]).then.replace(/ on [\d-]+$/, '') === 'Traded 3 ore for 1 wood, then built a city');
+check('nothing done says nothing', lineSaid(s, []).now === '' && lineSaid(s, []).then === '');
+
+const none = { longestRoad: null, largestArmy: 1 };
+check('what the last points were for', gained(none, { ...none, longestRoad: 0 }, 0) === 'Longest Road' && gained(none, { ...none, largestArmy: 0 }, 0) === 'Largest Army' && gained(none, none, 1) === null);
+
+// The board after every move, and which of the pictures under it each move belongs to.
+const frames = playOut(s, win.line);
+check('it starts where they stood and ends won', frames[0].state === s && frames[0].step === -1 && frames.at(-1).state.winner === 0);
+check('a frame a move, the pictures in order', frames.length === win.line.length + 1 && frames.every((f, i) => i === 0 || f.step === frames[i - 1].step || f.step === frames[i - 1].step + 1) && frames.at(-1).step === steps.length - 1);
+check('a move that cannot be made ends it there', playOut(s, [{ type: 'placeCity' }]).length === 1);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

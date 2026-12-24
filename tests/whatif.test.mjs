@@ -231,8 +231,8 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
     ...q, roads: q.roads.slice(1), settlements: q.settlements.slice(1), cities: [...q.cities, q.settlements[0]],
   })) };
   check('a missing road, a settlement and the robber are found', isDeepStrictEqual(piecesOnlyIn(a, b), [
-    { vertex: p.settlements[0].intersectionIndex }, { edge: p.roads[0].edgeIndex }, { hex: a.robberHex }]));
-  check('a city on the other side counts as different', isDeepStrictEqual(piecesOnlyIn(b, a), [{ vertex: p.settlements[0].intersectionIndex }, { hex: b.robberHex }]));
+    { vertex: p.settlements[0].intersectionIndex, piece: 'house', colour: p.colour }, { edge: p.roads[0].edgeIndex, piece: 'road', colour: p.colour }, { hex: a.robberHex }]));
+  check('a city on the other side counts as different', isDeepStrictEqual(piecesOnlyIn(b, a), [{ vertex: p.settlements[0].intersectionIndex, piece: 'city', colour: p.colour }, { hex: b.robberHex }]));
   const swapped = { ...a, players: a.players.map((q, i) => (i === mover ? { ...q, roads: a.players[(mover + 1) % 4].roads } : i === (mover + 1) % 4 ? { ...q, roads: p.roads } : q)) };
   check('the same road in another colour is different', piecesOnlyIn(a, swapped).length === p.roads.length + a.players[(mover + 1) % 4].roads.length);
 }

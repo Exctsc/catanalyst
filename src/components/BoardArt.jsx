@@ -74,7 +74,7 @@ export const Beach = memo(function Beach({ d }) {
   return (
     <g pointerEvents="none" strokeLinejoin="round">
       <path d={d} fill="none" stroke="#0a2a3c" strokeOpacity={0.34} strokeWidth={26} transform="translate(5,12)" />
-      <path d={d} fill="none" stroke="#e9fbf4" strokeOpacity={0.8} strokeWidth={29} transform="translate(0,3)" />
+      <path d={d} fill="none" stroke="#e9fbf4" strokeOpacity={0.5} strokeWidth={28} transform="translate(0,3)" />
       <path d={d} fill="none" stroke="#6db6b6" strokeWidth={25.5} transform="translate(0,3)" />
       <path d={d} fill="#8d6b41" stroke="#8d6b41" strokeWidth={20} transform="translate(0,7)" />
       <path d={d} fill="#b8935c" stroke="#b8935c" strokeWidth={20} transform="translate(0,3.6)" />
@@ -277,7 +277,7 @@ export function Pier({ x1, y1, x2, y2 }) {
 export function PortArt({ x, y, type, selected = false }) {
   const generic = type === 'generic';
   return (
-    <g transform={`translate(${x},${y})`}>
+    <g transform={`translate(${x},${y}) scale(0.86)`}>
       <ellipse cx={3} cy={23} rx={27} ry={6} fill="#0b2636" opacity={0.4} />
       <circle r={30} cy={-1} fill={selected ? 'rgba(255,255,255,0.25)' : 'transparent'} stroke={selected ? '#fff' : 'none'} strokeWidth={3} />
       <path d="M0,-27V12" stroke="#4a2f19" strokeWidth={2.6} />
@@ -288,8 +288,8 @@ export function PortArt({ x, y, type, selected = false }) {
       <g transform="translate(0,-8)">{generic ? <Anchor /> : <TerrainArt terrain={RESOURCE_TERRAIN[type]} x={0} y={0} scale={0.78} />}</g>
       <path d="M-26,8.4H26Q23,24 13,25H-13Q-23,24 -26,8.4Z" fill="#7a4c28" stroke="#1c2a33" strokeWidth={1.8} strokeLinejoin="round" />
       <path d="M-24.8,9.6H24.8L24,12.8H-24Z" fill="#b57f49" />
-      <rect x={-15} y={10.4} width={30} height={14.6} rx={7.3} fill="#fdf6e3" stroke="#1c2a33" strokeWidth={1.3} />
-      <text y={18} textAnchor="middle" dominantBaseline="central" fontSize={14} fontWeight={900} fill="#22303a">{generic ? '3:1' : '2:1'}</text>
+      <rect x={-20.5} y={9.4} width={41} height={19.4} rx={9.7} fill="#fdf6e3" stroke="#1c2a33" strokeWidth={1.5} />
+      <text y={19.4} textAnchor="middle" dominantBaseline="central" fontSize={19} fontWeight={900} fill="#22303a">{generic ? '3:1' : '2:1'}</text>
     </g>
   );
 }

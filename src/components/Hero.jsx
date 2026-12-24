@@ -24,7 +24,7 @@ const WON = { colour: GREEN, steps: countPoints({
   longestRoad: 3, largestArmy: null,
   players: STANDS.map(([colour, houses, cities, roads]) => ({ devCards: [], settlements: ids(houses, 'intersectionIndex'), cities: ids(cities, 'intersectionIndex'), roads: ids(colour === GREEN ? [...roads, THE_ROAD] : roads, 'edgeIndex') })),
 }, 3) }
-const ROAD = [{ edge: THE_ROAD }], THERE = PIECES.length - 9
+const ROAD = [{ edge: THE_ROAD, piece: 'road', colour: GREEN }], THERE = PIECES.length - 9
 const throwDice = (a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6)) => ({ die1: a, die2: b, total: a + b, isRobber: a + b === 7 })
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 

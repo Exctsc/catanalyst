@@ -981,7 +981,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       <div className="g-scores" aria-label="Score">
         {table.players.map((p, i) => (
           <span key={p.id} data-seat={i} className={i === gameState.currentPlayerIndex ? 'g-score-now' : undefined} style={{ borderColor: p.colour }} title={p.name}>
-            <b><Score player={p} open={openCards} over={winner !== null} /></b> <i><Icon name="cards" /> {RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}</i>
+            <em><svg viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg>{p.name}</em>
+            <b><Score player={p} open={openCards} over={winner !== null} /></b>
+            <i><Icon name="cards" />{RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}{gameState.longestRoad === i && <Icon name="road" label="Longest Road" />}{gameState.largestArmy === i && <Icon name="army" label="Largest Army" />}</i>
           </span>
         ))}
       </div>
@@ -1123,7 +1125,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
                   <div className="g-side-section g-why-door">
                     <h2>What cost the game?</h2>
                     <div>
-                      {game.state.players.map((p, i) => <button key={p.id} style={{ '--who': p.colour }} onClick={() => setWhy(i)}><svg viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg><span>{p.name}</span></button>)}
+                      {game.state.players.map((p, i) => i !== game.state.winner && <button key={p.id} style={{ '--who': p.colour }} onClick={() => setWhy(i)}><svg viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg><span>{p.name}</span></button>)}
                     </div>
                   </div>
                 )}
@@ -1273,7 +1275,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
         {!replaying && <div className="g-actions">
           <div className="g-undo-dice">
-            {canUndo && <button className="g-btn g-undo" onClick={handleUndo}><Icon name="undo" /> Undo</button>}
+            {canUndo && <button className="g-btn g-undo" onClick={handleUndo} title="Undo" aria-label="Undo"><Icon name="undo" /> <span>Undo</span></button>}
           </div>
 
           {stealing && (

@@ -25,7 +25,7 @@ function Versus({ state, other, rows: { real, line, changes }, who, on, onPick }
         {titles.map(({ icon, label, d }) => <span key={icon} className={d > 0 ? 'g-vs-more' : 'g-vs-less'} title={label}><i className="g-vs-title"><Icon name={icon} size={17} /></i>{d > 0 ? '+' : '−'}2</span>)}
         {changes.map(({ card, d }) => <span key={card} className={d > 0 ? 'g-vs-more' : 'g-vs-less'}><CardFace card={card} />{d > 0 ? '+' : '−'}{Math.abs(d)}</span>)}
         {titles.length + changes.length > 2 && <i className="g-vs-rest" aria-hidden="true">…</i>}
-        {titles.length + changes.length === 0 && <span className="g-vs-same">{up ? 'Same cards' : 'All the same'}</span>}
+        {titles.length + changes.length === 0 ? <span className="g-vs-same">{up ? 'Same cards' : 'Same in both'}</span> : on && <em className="g-vs-in">in What if</em>}
       </span>
     </button>
   )
