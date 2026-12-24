@@ -12,14 +12,15 @@ const EMPTY = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 }
 const CARD_BG = { brick: '#C1440E', wood: '#228B22', ore: '#8C8C8C', wheat: '#F4D03F', sheep: '#90EE90' }
 const total = b => RESOURCES.reduce((n, r) => n + (b[r] || 0), 0)
 
-// One card. With onAdd it is a button (click adds one); onRemove adds a − chip.
-export function ResourceCard({ resource, count = null, badge = null, onAdd, onRemove, disabled = false, label }) {
+// One card. `gain`: how many just came in. With onAdd it is a button (click adds one); onRemove adds a − chip.
+export function ResourceCard({ resource, count = null, badge = null, gain = 0, onAdd, onRemove, disabled = false, label }) {
   const body = (
     <>
       <span className="g-rcard-art" style={{ background: CARD_BG[resource] }}><ResourceIcon resource={resource} size={34} /></span>
       {count !== null && <span className="g-rcard-count">{count}</span>}
       <span className="g-rcard-name">{resource}</span>
       {badge && <span className="g-rcard-badge">{badge}</span>}
+      {gain > 0 && <span className="g-rcard-gain">+{gain}</span>}
     </>
   )
   return (
@@ -89,6 +90,19 @@ export function Bundle({ cards }) {
           {cards[r] > 1 && <span className="g-bundle-n">×{cards[r]}</span>}
         </span>
       ))}
+    </span>
+  )
+}
+
+// A cost card by card: a tick on those in the hand, the missing ones faint.
+export function CostCards({ cost, hand }) {
+  return (
+    <span className="g-bundle g-cost">
+      {RESOURCES.flatMap(r => Array.from({ length: cost[r] || 0 }, (_, i) => (
+        <span key={`${r}${i}`} className={hand[r] > i ? 'g-cost-have' : 'g-cost-miss'} title={hand[r] > i ? `${r}: you have it` : `${r}: missing`}>
+          <span className="g-bundle-art" style={{ background: CARD_BG[r] }}><ResourceIcon resource={r} size={20} /></span>
+        </span>
+      )))}
     </span>
   )
 }

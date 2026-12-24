@@ -248,7 +248,7 @@ export default function App() {
     shownScreen.current = screen
     if (screen !== 'home' && !inside) window.history.pushState({ inside: true }, '')
     if (screen === 'home' && inside) {
-      if (moved) window.history.back()
+      if (moved) window.history.go(-1 - (window.history.state.over ?? 0))
       else window.history.replaceState(null, '') // reloaded where there is nothing to open again
     }
   }, [screen, currentId])

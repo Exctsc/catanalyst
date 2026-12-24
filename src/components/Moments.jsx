@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { City, Settlement } from './BoardArt'
 
 const WORDS = {
   city: () => 'could still build a city',
   settlement: () => 'could still build a settlement',
-  discard: ({ n, held }) => `ended with ${held} card${held === 1 ? '' : 's'}, then a 7 took ${n}`,
+  discard: ({ n, held, times }) => `ended with ${held} card${held === 1 ? '' : 's'}, then ${times === 1 ? 'a 7' : `${times} sevens`} took ${n}`,
   road: () => 'lost Longest Road after this turn',
   army: () => 'lost Largest Army after this turn',
 }
@@ -22,14 +22,15 @@ function Picture({ kind, n, colour }) {
 // The turns of one player worth another look. A press opens the replay there.
 export default function Moments({ moments, players, onOpen }) {
   const [who, setWho] = useState(null)
+  const section = useRef(null)
   const list = moments.filter(m => m.player === who)
   return (
-    <div className="g-side-section">
+    <div className="g-side-section" ref={section}>
       <strong>Which turn cost the game?</strong>
       <span className="g-dim">Pick a player to see the turns where they could still build, or lost something.</span>
       <div className="g-row">
         {players.map((p, i) => (
-          <button key={p.id} className={`g-btn${i === who ? ' g-btn-primary' : ''}`} style={{ borderColor: p.colour }} aria-pressed={i === who} onClick={() => setWho(i === who ? null : i)}>
+          <button key={p.id} className={`g-btn${i === who ? ' g-btn-primary' : ''}`} style={{ borderColor: p.colour }} aria-pressed={i === who} onClick={() => { setWho(i === who ? null : i); section.current.scrollIntoView({ block: 'start', behavior: 'smooth' }) }}>
             {p.name} ({moments.filter(m => m.player === i).length})
           </button>
         ))}

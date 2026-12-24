@@ -106,6 +106,32 @@ play the wrong player's moves after an edited turn, or wipe the real dice; a gam
 again at every visit; the comparison showed every hand in an online game; each press of Home left a dead Back press; the turn list
 showed turns that never happened; and a full browser stopped saving. The seventh only touches games saved on last night's preview, so it was left.
 
+## The tournament player again
+
+A new AI tester in the same role was given the old complaints and asked to judge again. Would they now use it to review losses?
+**"Yes, narrowly."** It tests a turn they already suspect: at turn 43 it showed they could have had a road and a settlement, one point more, instead of
+trading and buying a card. **It did not find that turn for them, and it cannot say whether they would have won.**
+
+They would trust it for that one turn only. The dice are the real ones, but the other players repeat their old moves whatever you change, so
+three rounds later the picture is less and less real. They would still use Colonist to play, and TwoSheep or Hexoria for anything that judges a move.
+
+| They said | Now (not tried again by them) |
+|---|---|
+| "Nothing finds the losing turn." 63 turns, and the list said only whose turn it was | **Which turn cost the game?** Pick a player: it lists the turns that ended with a city or settlement still possible, cards lost to a 7, and Longest Road or Largest Army lost. One press opens that turn. It gives facts, not a verdict |
+| Pressing a line of the log did nothing | It opens the replay at that move |
+| The headline of a comparison named one trade, not the settlement that mattered | It has the whole turn, with its number |
+| "Player 1's real turn" vanished without a word | It says why the next real move does not fit |
+| Undo after a real turn took four presses | One |
+| 6 VP in one place, 7 in another | 6+1: the 1 is a hidden victory point card |
+| Settlement was grey with all four cards in hand | "No free corner on your roads" |
+| Back left the comparison for the home page | It closes the comparison |
+| Two what ifs had the same name, and games could not be renamed | The second gets a number, and ✏️ renames any game |
+| Deleting a real game broke its what ifs without a word | It warns first |
+| 4 of 9 ports read wrong from a picture, with no warning | All doubtful ports are ringed, as doubtful numbers are |
+
+**Not changed:** settlements too close together get a warning, but the editor still lets you go on. Rebuilding a whole position by hand took 40 clicks and
+12 typed numbers, and they would not do that after a loss. Reading the pieces off a screenshot is what they want most.
+
 ## Not checked
 
 - **Screenshot reading has not been tried on a fresh Colonist screenshot.** It was tried on 96 game screens we drew ourselves: two styles,

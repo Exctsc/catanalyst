@@ -8,7 +8,7 @@ const canPay = (player, cost) => Object.entries(cost).every(([r, n]) => player.r
 // In order: [{ index, turn, player, kinds: [{ kind, n?, held? }] }]. `index` is the last
 // point where that player could still have done something else: just before their
 // turn ended, also for what happened to them after it. Kinds: 'city' or 'settlement'
-// (could have been built), 'discard' (held so many cards, and a 7 took n), 'road' or 'army' (lost
+// (could have been built), 'discard' (held so many cards, and `times` 7s took n), 'road' or 'army' (lost
 // Longest Road or Largest Army).
 export function keyMoments(states, actions) {
   const found = new Map(), lastEnd = {}; // player → where they last ended a turn
@@ -16,7 +16,9 @@ export function keyMoments(states, actions) {
   const note = (index, player, kind, more) => {
     const key = `${index} ${player}`;
     if (!found.has(key)) found.set(key, { index, turn: states[index].turn, player, kinds: [] });
-    found.get(key).kinds.push({ kind, ...more });
+    // Two 7s before the next turn: one loss of cards, the sum of both.
+    const { kinds } = found.get(key), same = kind === 'discard' && kinds.find(k => k.kind === kind);
+    if (same) { same.n += more.n; same.times += 1; } else kinds.push({ kind, ...more });
   };
   actions.forEach((a, i) => {
     const before = states[i], after = states[i + 1];
@@ -31,7 +33,7 @@ export function keyMoments(states, actions) {
     }
     if (a.type === 'discard') {
       const index = lastEnd[a.player] ?? lastRoll;
-      note(index, a.player, 'discard', { n: total(a.cards), held: total(states[index].players[a.player].resources) });
+      note(index, a.player, 'discard', { n: total(a.cards), times: 1, held: total(states[index].players[a.player].resources) });
     }
     for (const [kind, holder] of [['road', 'longestRoad'], ['army', 'largestArmy']]) {
       if (before[holder] !== null && after[holder] !== before[holder]) note(lastEnd[before[holder]] ?? lastRoll, before[holder], kind);

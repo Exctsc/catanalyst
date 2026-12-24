@@ -16,7 +16,7 @@ import HexBoard from './HexBoard'
 import BoardViewport from './BoardViewport'
 import { WhatIfButtons, WhatIfPanel, CompareBoards } from './WhatIf'
 import Moments from './Moments'
-import { ResourceCard, CardPicker, Bundle, TradePanel } from './Cards'
+import { ResourceCard, CardPicker, Bundle, CostCards, TradePanel } from './Cards'
 import {
   Settlement, City, TradeIcon, DevCardIcon, RoadIcon, DiceIcon, HourglassIcon, Die, Robber,
 } from './BoardArt'
@@ -395,22 +395,35 @@ function ScriptedDice({ queue, onSet }) {
 }
 
 // One button in the action bar: a picture, a count badge, a label, and the
-// cost shown as cards on hover.
-function ActionTile({ label, badge, active, disabled, onClick, cost, note, primary, children }) {
+// cost. `onAsk(true)` when someone wants to know that: a mouse over it, or a press
+// while it can't be used, so on those tiles it stays pressable.
+function ActionTile({ label, badge, active, disabled, onClick, onAsk, primary, children }) {
   return (
     <button
-      className={`g-tile${active ? ' g-tile-active' : ''}${primary ? ' g-tile-primary' : ''}`}
-      disabled={disabled}
-      onClick={onClick}
+      className={`g-tile${active ? ' g-tile-active' : ''}${primary ? ' g-tile-primary' : ''}${disabled ? ' g-tile-off' : ''}`}
+      disabled={disabled && !onAsk}
+      aria-disabled={disabled}
+      onClick={disabled ? () => onAsk(true) : () => { onAsk?.(false); onClick() }}
+      onPointerEnter={onAsk && (e => { if (e.pointerType === 'mouse') onAsk(true) })}
+      onPointerLeave={onAsk && (e => { if (e.pointerType === 'mouse') onAsk(false) })}
       aria-label={label}
       aria-pressed={active === undefined ? undefined : active}
     >
       <svg viewBox="-20 -20 40 40" width={42} height={42} aria-hidden="true">{children}</svg>
       {badge != null && <span className="g-tile-badge">{badge}</span>}
       <span className="g-tile-label">{label}</span>
-      {cost && <span className="g-tile-tip">{note ?? <>Costs <Bundle cards={cost} /></>}</span>}
     </button>
   )
+}
+
+// The cards that came into a hand with the last move, while it is the same player's.
+function useGains(who, hand, moves) {
+  const [seen, setSeen] = useState({ who, hand, moves, gains: {} })
+  if (seen.who !== who || seen.moves !== moves) {
+    const same = seen.who === who && moves > seen.moves && hand && seen.hand
+    setSeen({ who, hand, moves, gains: same ? Object.fromEntries(RESOURCES.map(r => [r, hand[r] - seen.hand[r]])) : {} })
+  }
+  return seen.gains
 }
 
 // A score with its hidden victory point cards apart: 6+1. `open`: whether to show those.
@@ -455,13 +468,14 @@ function DevHand({ player, canPlay, onPlay }) {
       {types.map(t => {
         const meta = DEV_META[t]
         const playableNow = meta.playable && canPlay && counts[t] - (newlyByType[t] || 0) > 0
+        const tooNew = counts[t] === newlyByType[t]
         return (
           <div key={t} className="g-devcard" title={meta.label}>
             <span className="g-devcard-icon">{meta.icon}</span>
             <span className="g-devcard-count">{counts[t]}</span>
             <span className="g-devcard-label">{meta.label}</span>
             {meta.playable
-              ? <button className="g-devcard-play" disabled={!playableNow} onClick={() => onPlay(t)}>Play</button>
+              ? <button className="g-devcard-play" disabled={!playableNow} onClick={() => onPlay(t)}>{tooNew ? '⏳ Next turn' : 'Play'}</button>
               : <span className="g-devcard-vp">+VP</span>}
           </div>
         )
@@ -599,24 +613,29 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const parentGame = online ? null : parent?.game, parentAt = parent?.at
   const cmp = useMemo(() => (parentGame ? compareLines(parentGame, parentAt, game) : null), [parentGame, parentAt, game])
   const [comparing, setComparing] = useState(startAt !== null && startAt === game.actions.length) // a shared line opens on both boards
+  const [shared, setShared] = useState(comparing) // until that first look is closed
   const [showing, setShowing] = useState(false) // the big board with every hand
-  // The browser's Back closes a full-screen view first: it has its own step in the
-  // history, on top of the game's (App.jsx), which is taken back when it closes.
-  const overlay = comparing || showing
-  const hadOverlay = useRef(overlay)
+  // The browser's Back closes a full-screen view first, then the replay, then the game.
+  // Each has its own step in the history on top of the game's (App.jsx): `over` counts
+  // them. A step is taken back when what it stands for is closed another way.
+  const depth = (replaying ? 1 : 0) + (comparing || showing ? 1 : 0)
+  const leaving = useRef(null)
   useEffect(() => {
-    const now = window.history.state, closed = hadOverlay.current && !overlay
-    hadOverlay.current = overlay
-    if (overlay && !now?.over) {
+    const now = window.history.state, over = now?.over ?? 0
+    if (depth > over) {
       if (!now?.inside) window.history.pushState({ inside: true }, '')
-      window.history.pushState({ ...window.history.state, over: true }, '')
+      for (let step = over + 1; step <= depth; step++) window.history.pushState({ inside: true, over: step }, '')
     }
-    if (!overlay && now?.over) {
-      if (closed) window.history.back()
-      else window.history.replaceState({ inside: true }, '') // reloaded with one open
+    if (depth < over && leaving.current !== depth) {
+      leaving.current = depth
+      window.history.go(depth - over)
     }
-  }, [overlay])
-  const onBrowserBack = useEffectEvent(() => { if (overlay && !window.history.state?.over) { setComparing(false); setShowing(false) } })
+  }, [depth])
+  const onBrowserBack = useEffectEvent(() => {
+    leaving.current = null
+    if ((window.history.state?.over ?? 0) >= depth) return
+    if (comparing || showing) { setComparing(false); setShowing(false); setShared(false) } else setReplayAt(null)
+  })
   useEffect(() => {
     window.addEventListener('popstate', onBrowserBack)
     return () => window.removeEventListener('popstate', onBrowserBack)
@@ -675,7 +694,11 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   }
   const me = gameState.currentPlayerIndex
 
+  // End turn takes the place of Roll dice, so the second half of a double press on it is
+  // not an End turn.
+  const rolledAt = useRef(0)
   function handleRoll() {
+    rolledAt.current = performance.now()
     act({ type: 'roll' })
   }
 
@@ -787,6 +810,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const warnings = useMemo(() => (sandbox ? positionWarnings(game.state) : []), [sandbox, game.state])
 
   function handleEndTurn() {
+    if (performance.now() - rolledAt.current < 500) return
     setMessage(null)
     setTradeOpen(false)
     setBuildMode(null)
@@ -800,26 +824,21 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   }
 
   // Header status chip: reflects robber/discard/road-building state or the setup prompt.
+  // In a replay or the editor the way out stands in its place.
   let status = null
   let statusAlert = false
-  if (replaying) {
-    status = 'Replay'
-    statusAlert = true
-  } else if (sandbox) {
-    status = 'Editing the position'
-    statusAlert = true
-  } else if (robber?.stage === 'discard') {
+  if (robber?.stage === 'discard') {
     const p = gameState.players[robber.pending[0]]
-    status = `${p.name} must discard ${robber.required[robber.pending[0]]} cards`
+    status = `${p.name}: discard ${robber.required[robber.pending[0]]}`
     statusAlert = true
   } else if (robber?.stage === 'move') {
-    status = `${currentPlayer.name}: move the robber`
+    status = 'Move the robber'
     statusAlert = true
   } else if (robber?.stage === 'steal') {
-    status = `${currentPlayer.name}: choose who to rob`
+    status = 'Choose who to rob'
     statusAlert = true
   } else if (roadBuilding) {
-    status = `${currentPlayer.name}: place ${roadBuilding.remaining} free road${roadBuilding.remaining > 1 ? 's' : ''}`
+    status = `Place ${roadBuilding.remaining} free road${roadBuilding.remaining > 1 ? 's' : ''}`
     statusAlert = true
   } else if (isSetup) {
     status = `Place a ${gameState.setup.expecting}`
@@ -844,8 +863,11 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const interactive = !replaying
   const boardInteractive = interactive && (sandbox || myTurn)
   // Whose cards this screen shows: the player to move if it's ours, else our first seat.
-  const viewerIndex = myTurn ? gameState.currentPlayerIndex : gameState.players.findIndex((_, i) => owns(i))
+  // While someone has to discard it is theirs.
+  const discarding = robber?.stage === 'discard' && !sandbox && owns(robber.pending[0]) ? robber.pending[0] : null
+  const viewerIndex = discarding !== null ? discarding : myTurn ? gameState.currentPlayerIndex : gameState.players.findIndex((_, i) => owns(i))
   const viewer = viewerIndex >= 0 ? gameState.players[viewerIndex] : null
+  const gains = useGains(viewerIndex, viewer?.resources, replaying ? replayAt : game.actions.length)
   const ownerLabel = online ? i => {
     const id = online.seats[i]
     if (id === null) return online.role === 'host' ? 'you' : 'host'
@@ -867,9 +889,18 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     settlement: PIECE_LIMITS.settlements - currentPlayer.settlements.length,
     city: PIECE_LIMITS.cities - currentPlayer.cities.length,
   }
-  // Why a build is greyed out although the cards are there.
-  const nowhere = (kind, why) => (canTradeOrBuild && spots && !spots[kind].length && Object.entries(BUILD_COSTS[kind]).every(([r, n]) => currentPlayer.resources[r] >= n)
-    ? piecesLeft[kind] > 0 ? why : 'None left to build' : undefined)
+  // What a tile costs and why it is greyed out, asked by pointing at it or pressing it.
+  const [asked, setAsked] = useState(null) // null | 'road' | 'settlement' | 'city' | 'devCard'
+  const ask = kind => on => setAsked(was => (on ? kind : was === kind ? null : was))
+  function aboutTile(kind) {
+    if (isSetup) return 'You build once everyone has placed two settlements'
+    const cost = BUILD_COSTS[kind], hand = currentPlayer.resources
+    const short = Object.entries(cost).some(([r, n]) => hand[r] < n)
+    if (kind === 'devCard' ? gameState.devCardDeck.length === 0 : piecesLeft[kind] <= 0) return 'None left'
+    if (!short && preRoll && kind !== 'devCard') return 'Roll the dice first'
+    if (!short && kind !== 'devCard' && !spots?.[kind].length) return { road: 'No free edge to build on', settlement: 'No free corner on your roads', city: 'No settlement to upgrade' }[kind]
+    return <>{{ road: 'Road', settlement: 'Settlement', city: 'City', devCard: 'Dev card' }[kind]} needs <CostCards cost={cost} hand={hand} /></>
+  }
   const toggleBuild = kind => { setBuildMode(m => (m === kind ? null : kind)); setTradeOpen(false); setDevPanel(null) }
 
   // One line telling the player what to do next.
@@ -957,7 +988,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         <span className="g-turn" style={{ color: currentPlayer.colour }}>{currentPlayer.name}'s turn</span>
         <span className="g-phase">{gameState.hidden ? (gameState.hidden.kind === 'pips' ? 'Setup, numbers hidden' : 'Setup, hexes hidden') : isSetup ? 'Setup' : `Turn ${gameState.turn}`} · 🎲 {DICE_LABELS[gameState.diceMode].split(' (')[0]}</span>
         <div className="g-header-right">
-          {status && <span className={`g-status${statusAlert ? ' g-status-alert' : ''}`} title={status}>{status}</span>}
+          {replaying && <button className="g-btn g-btn-primary g-way-out" onClick={() => setReplayAt(null)}>✕ Close replay</button>}
+          {sandbox && !replaying && <button className="g-btn g-btn-primary g-way-out" onClick={finishSandbox}>✓ Done editing</button>}
+          {status && !replaying && !sandbox && <span className={`g-status${statusAlert ? ' g-status-alert' : ''}`} title={status}>{status}</span>}
           <span className="g-header-actions">
             {gameButtons}
             <AudioControls />
@@ -1092,7 +1125,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           onClose={() => setShowing(false)}
         />
       )}
-      {comparing && cmp && <CompareBoards key={cmp.rolled} cmp={cmp} onClose={() => setComparing(false)} />}
+      {comparing && cmp && <CompareBoards key={cmp.rolled} cmp={cmp} shared={shared} onClose={() => { setComparing(false); setShared(false) }} />}
 
       <footer className="g-tray">
         <button className="g-tray-toggle" onClick={() => setTrayOpen(o => !o)} aria-expanded={trayOpen}>
@@ -1216,7 +1249,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         )}
 
         <div className="g-hand">
-          {viewer && RESOURCES.map(r => <ResourceCard key={r} resource={r} count={viewer.resources[r]} />)}
+          {viewer && RESOURCES.map(r => <ResourceCard key={gains[r] > 0 ? `${r} ${viewer.resources[r]}` : r} resource={r} count={viewer.resources[r]} gain={gains[r]} />)}
         </div>
 
         {!isSetup && !sandbox && !replaying && viewer && <DevHand player={viewer} canPlay={canPlayDev && myTurn} onPlay={handlePlayDev} />}
@@ -1246,7 +1279,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
                 <div className="g-prompt">
                   {realTurn && <button className="g-btn g-real-turn" onClick={handleRealTurn} title="Play this turn the way it went in the real game">⏩ {currentPlayer.name}'s real turn</button>}
                   {noRealTurn && !message && <span className="g-no-real-turn">The next real move does not fit here: {noRealTurn}</span>}
-                  {prompt}
+                  {asked && showActions ? <span className="g-asked">{aboutTile(asked)}</span> : prompt}
                 </div>
               )}
               {showActions && <div className="g-tiles">
@@ -1254,18 +1287,18 @@ export default function GameScreen({ game, setGame, online = null, parent = null
                   onClick={() => { setTradeOpen(o => !o); setBuildMode(null); setDevPanel(null) }}>
                   <TradeIcon />
                 </ActionTile>
-                <ActionTile label="Dev card" badge={gameState.devCardDeck.length} cost={BUILD_COSTS.devCard} disabled={!canAffordDev} onClick={handleBuyDev}>
+                <ActionTile label="Dev card" badge={gameState.devCardDeck.length} onAsk={ask('devCard')} disabled={!canAffordDev} onClick={handleBuyDev}>
                   <DevCardIcon />
                 </ActionTile>
-                <ActionTile label="Road" badge={piecesLeft.road} cost={BUILD_COSTS.road} note={nowhere('road', 'No free edge to build on')} active={mode === 'road'}
+                <ActionTile label="Road" badge={piecesLeft.road} onAsk={ask('road')} active={mode === 'road'}
                   disabled={isSetup || !spots?.road.length} onClick={() => toggleBuild('road')}>
                   <RoadIcon colour={currentPlayer.colour} />
                 </ActionTile>
-                <ActionTile label="Settlement" badge={piecesLeft.settlement} cost={BUILD_COSTS.settlement} note={nowhere('settlement', 'No free corner on your roads')} active={mode === 'settlement'}
+                <ActionTile label="Settlement" badge={piecesLeft.settlement} onAsk={ask('settlement')} active={mode === 'settlement'}
                   disabled={isSetup || !spots?.settlement.length} onClick={() => toggleBuild('settlement')}>
                   <g transform="scale(1.9)"><Settlement x={0} y={0} colour={currentPlayer.colour} /></g>
                 </ActionTile>
-                <ActionTile label="City" badge={piecesLeft.city} cost={BUILD_COSTS.city} note={nowhere('city', 'No settlement to upgrade')} active={mode === 'city'}
+                <ActionTile label="City" badge={piecesLeft.city} onAsk={ask('city')} active={mode === 'city'}
                   disabled={isSetup || !spots?.city.length} onClick={() => toggleBuild('city')}>
                   <g transform="scale(1.4)"><City x={0} y={0} colour={currentPlayer.colour} /></g>
                 </ActionTile>

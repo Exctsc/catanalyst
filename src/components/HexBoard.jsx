@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { boardTarget } from '../game/targets';
 import {
   EDGES, VERTICES, HEX_CENTERS, HEX_TO_VERTICES, BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y,
 } from '../game/gameRules.js';
@@ -133,13 +134,12 @@ function edgeEndpoints(edgeIndex, shrink) {
   };
 }
 
-function RoadSlot({ edgeIndex, onEdgeClick, glow = false }) {
+function RoadSlot({ edgeIndex, glow = false }) {
   const [hovered, setHovered] = useState(false);
   const { x1, y1, x2, y2 } = edgeEndpoints(edgeIndex, 0.62);
   return (
     <g
       data-edge={edgeIndex}
-      onClick={() => onEdgeClick(edgeIndex)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{ cursor: 'pointer' }}
@@ -163,14 +163,14 @@ function RoadSlot({ edgeIndex, onEdgeClick, glow = false }) {
   );
 }
 
-function Road({ edgeIndex, colour, onEdgeClick }) {
+function Road({ edgeIndex, colour, clickable }) {
   const { x1, y1, x2, y2 } = edgeEndpoints(edgeIndex, 0.72);
   return (
-    <g data-edge={edgeIndex} onClick={onEdgeClick ? () => onEdgeClick(edgeIndex) : undefined} style={onEdgeClick ? { cursor: 'pointer' } : undefined}>
+    <g data-edge={edgeIndex} style={clickable ? { cursor: 'pointer' } : undefined}>
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#222" strokeWidth={9} strokeLinecap="round" />
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={colour} strokeWidth={5.5} strokeLinecap="round" />
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fff" strokeOpacity={0.3} strokeWidth={1.6} strokeLinecap="round" />
-      {onEdgeClick && <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={HIT_STROKE} strokeLinecap="round" />}
+      {clickable && <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={HIT_STROKE} strokeLinecap="round" />}
     </g>
   );
 }
@@ -188,6 +188,17 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
   const cityMap = new Map(cities.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
   // Legal spots to glow. Given an edge list, only those edges get road slots.
   const glowEdges = highlightEdges ? new Set(highlightEdges) : null;
+  // What a press on the board can mean: only edges while a road is placed, only corners
+  // while a building is, either in the position editor, neither while hexes are picked.
+  const placingRoad = glowEdges !== null && glowEdges.size > 0;
+  const corners = Boolean(onIntersectionClick) && !onHexClick && !placingRoad;
+  const edges = Boolean(onEdgeClick) && !onHexClick && (glowEdges === null || placingRoad);
+  function handlePress(e) {
+    const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse());
+    const spot = boardTarget({ x, y }, { corners, edges, legal: placingRoad ? highlightEdges : highlightVertices });
+    if (spot?.vertex !== undefined) onIntersectionClick(spot.vertex);
+    if (spot?.edge !== undefined) onEdgeClick(spot.edge);
+  }
   // Numbers still face down, and which layer to flip in when they are dealt.
   const covered = new Set(hidden?.kind === 'pips' ? hidden.hexes : []);
   const flip = (layer, i) => (dealt === layer ? { className: 'g-dealt', style: { animationDelay: `${i * 45}ms` } } : {});
@@ -203,6 +214,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       width={VB_W}
       height={VB_H}
       viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`}
+      onClick={corners || edges ? handlePress : undefined}
       style={{ display: 'block', overflow: 'visible', userSelect: 'none', WebkitUserSelect: 'none' }}
     >
       {hexOpacity === 1 && <SeaAndBeach hexes={hexes} hexPoints={hexPoints} />}
@@ -237,7 +249,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
                 </g>
             )}
             {art && covered.has(i) && <HiddenToken cx={x} cy={y + TOKEN_Y} />}
-            {art && number !== null && <g {...flip('pips', i)}><Token cx={x} cy={y + TOKEN_Y} number={number} /></g>}
+            {art && number !== null && <g {...flip('pips', i)} opacity={robberHex === i ? 0.45 : undefined}><Token cx={x} cy={y + TOKEN_Y} number={number} /></g>}
             {robberHex === i && <Robber x={x} y={number !== null || covered.has(i) ? y + ART_Y + 2 : y} />}
           </g>
         );
@@ -248,9 +260,9 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {EDGES.map((_, edgeIndex) => {
         const colour = roadMap.get(edgeIndex);
         // Without a list of legal edges (the position editor) placed roads can be clicked too.
-        if (colour) return <Road key={edgeIndex} edgeIndex={edgeIndex} colour={colour} onEdgeClick={glowEdges ? undefined : onEdgeClick} />;
-        if (!onEdgeClick || (glowEdges && !glowEdges.has(edgeIndex))) return null;
-        return <RoadSlot key={edgeIndex} edgeIndex={edgeIndex} onEdgeClick={onEdgeClick} glow={!!glowEdges} />;
+        if (colour) return <Road key={edgeIndex} edgeIndex={edgeIndex} colour={colour} clickable={edges && !glowEdges} />;
+        if (!edges || (glowEdges && !glowEdges.has(edgeIndex))) return null;
+        return <RoadSlot key={edgeIndex} edgeIndex={edgeIndex} glow={!!glowEdges} />;
       })}
       {VERTICES.map(({ x, y }, i) => {
         const cityColour = cityMap.get(i);
@@ -295,16 +307,14 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           </text>
         </g>
       ))}
-      {/* Hit targets only — no fill, drawn last so they sit above every visual
-          (including the road slots, which keep their clear middle section). */}
-      {onIntersectionClick && VERTICES.map(({ x, y }, i) => (
+      {/* No fill: they show where a press counts. What it means is up to handlePress. */}
+      {corners && VERTICES.map(({ x, y }, i) => (
         <circle
           key={`hit-${i}`}
           data-vertex={i}
           cx={x} cy={y}
           r={HIT_RADIUS}
           fill="transparent"
-          onClick={() => onIntersectionClick(i)}
           style={{ cursor: 'pointer' }}
         />
       ))}
