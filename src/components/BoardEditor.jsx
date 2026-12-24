@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, EDGES, COAST_RING, portSlot } from '../game/gameRules'
 import { detectTerrains, readNumbers, readPorts, alignFromHexes, toImagePixel, hexesOutside, readingProblem } from '../game/boardImage'
+import { readPieces, piecesFor, drawnPieces } from '../game/pieceImage'
 import { generateBoard, validateBoard } from '../game/boardGen'
 import { createRng, randomSeed } from '../game/rng'
 import { encodeBoard, boardLink } from '../game/boardCode'
@@ -44,7 +45,7 @@ function TracePanel({ trace, onLoad, onRealign, onUse, onRemove }) {
       </div>
     )
   }
-  const { step, problem, check, checkPorts, portsRead } = trace
+  const { step, problem, check, checkPorts, portsRead, pieces } = trace
   if (step === 'doubt') {
     return (
       <div className="g-side-section">
@@ -66,6 +67,12 @@ function TracePanel({ trace, onLoad, onRealign, onUse, onRemove }) {
         <span className="g-ok">Read {read.length > 1 ? `${read.slice(0, -1).join(', ')} and ${read.at(-1)}` : read[0]}. Check against your screenshot.</span>
         {check.length > 0 && <span className="g-errors">{check.length === 1 ? 'One number is' : `${check.length} numbers are`} hard to read. Look at the ringed {check.length === 1 ? 'hex' : 'hexes'} and paint in what your picture says.</span>}
         {checkPorts.length > 0 && <span className="g-errors">{checkPorts.length === 1 ? 'One port is' : `${checkPorts.length} ports are`} hard to read. Look at the ringed {checkPorts.length === 1 ? 'one' : 'ones'} too.</span>}
+        {pieces && (
+          <span className="g-ok">
+            Also found {pieces.roads.length} roads and {pieces.buildings.length} buildings of {new Set(pieces.roads.map(r => r.player)).size} players. <b>Set up a position on it</b> starts with them on the board.
+            {pieces.doubt.length > 0 && ' The ringed ones are worth a look.'} Robber and cards are yours to add.
+          </span>
+        )}
         {!portsRead && <span className="g-errors">The ports could not be read. The ones on the board are not from your picture: paint them in below.</span>}
         <div className="g-row">
           <button className="g-btn" onClick={onRealign}>Line up again</button>
@@ -151,6 +158,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
   }
   const shuffleBoard = balanced => edit(() => generateBoard(createRng(randomSeed()), { balanced })[0])
 
+  const pieces = trace?.step === 'done' ? trace.pieces : null
   const lining = trace !== null && (trace.step === 'top' || trace.step === 'bottom')
   const startTrace = img => setTrace({ ...img, placement: fitPlacement(img.naturalWidth, img.naturalHeight), step: 'top' })
 
@@ -183,7 +191,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
     const placement = alignFromHexes(trace.q0, q, trace.naturalWidth)
     const { reading, ...found } = detect(placement)
     const problem = readingProblem(found)
-    const next = { ...trace, placement, reading, check: found.check, checkPorts: found.checkPorts, portsRead: reading.ports !== null, problem, step: problem ? 'doubt' : 'done' }
+    const next = { ...trace, placement, reading, check: found.check, checkPorts: found.checkPorts, portsRead: reading.ports !== null, pieces: problem ? null : found.pieces, problem, step: problem ? 'doubt' : 'done' }
     if (!problem) applyReading(reading)
     setTrace(next)
   }
@@ -211,6 +219,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
     return {
       reading: { tiles, numbers, ports: ports?.ports ?? null }, tiles, numbers,
       checkPorts: ports?.unsure ?? [],
+      pieces: piecesFor(readPieces(getPixel, placement, trace.naturalWidth)),
       outside: hexesOutside(getPixel, placement, trace.naturalWidth),
       check: tiles.flatMap((t, i) => (t !== 'desert' && (numbers[i] === null || read.unsure.includes(i)) ? [i] : [])),
     }
@@ -232,7 +241,8 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
                 board={board}
                 underlay={trace && { href: trace.href, ...withHeight(trace.placement, trace) }}
                 hexOpacity={trace ? 0.3 : 1}
-                marks={trace?.step === 'done' ? [...trace.check.map(number => ({ number })), ...trace.checkPorts.map(port => ({ port }))] : []}
+                marks={trace?.step === 'done' ? [...trace.check.map(number => ({ number })), ...trace.checkPorts.map(port => ({ port })), ...(pieces?.doubt ?? [])] : []}
+                {...(pieces ? drawnPieces(pieces) : {})}
                 robberHex={board.tiles.indexOf('desert')}
                 onHexClick={lining ? undefined : handleHex}
                 onPortClick={lining ? undefined : handlePort}
@@ -293,7 +303,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
             <button className="g-btn g-btn-primary" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, twist, ...options })}>
               Start game on this board
             </button>
-            <button className="g-btn" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, ...options, editing: true })}>
+            <button className="g-btn" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, ...options, editing: true, picture: trace?.step === 'done' ? { roads: [], buildings: [], doubt: [], ...pieces, href: trace.href, ...withHeight(trace.placement, trace) } : null })}>
               Set up a position on it
             </button>
           </div>

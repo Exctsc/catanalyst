@@ -10,7 +10,7 @@ export const DEV_DECK = [
   ...Array(2).fill('monopoly'),
 ];
 
-const COLOURS = ['#E74C3C', '#3498DB', '#2ECC71', '#F39C12'];
+export const COLOURS = ['#E74C3C', '#3498DB', '#2ECC71', '#F39C12'];
 
 // Bumped when a rule fix would change how an already saved game replays:
 //   1  a short bank paid players in seat order

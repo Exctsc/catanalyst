@@ -145,13 +145,16 @@ function ToolPicture({ tool, colour }) {
     <svg viewBox="-20 -20 40 40" width={44} height={44} aria-hidden="true">
       {tool === 'build' && <><g transform="translate(-6,5) scale(1.5)"><Settlement x={0} y={0} colour={colour} /></g><g transform="translate(12,0) scale(0.8)"><RoadIcon colour={colour} /></g></>}
       {tool === 'robber' && <g transform="scale(1.5)"><Robber x={0} y={0} /></g>}
+      {tool === 'picture' && <g strokeLinejoin="round"><rect x={-17} y={-12} width={34} height={25} rx={3} fill="#8fc7e8" stroke="#fff" strokeWidth={2.5} /><path d="M-15,11 L-5,-3 L2,5 L7,0 L15,11 Z" fill="#3c8a4a" /><circle cx={8} cy={-6} r={3} fill="#f4d03f" /></g>}
       {tool === 'remove' && <g strokeLinecap="round" stroke="#e05a4a" strokeWidth={6}><path d="M-10,-10 L10,10 M10,-10 L-10,10" /></g>}
     </svg>
   )
 }
 
 // Whose pieces, and which tool: in the edit panel, and under the board on phones.
-function EditTools({ players, sandbox, setSandbox }) {
+// `tracing`: whether the picture the position is copied from lies under the board, or
+// null without one.
+function EditTools({ players, sandbox, setSandbox, tracing, onTrace }) {
   return (
     <>
       <div className="g-row">
@@ -173,6 +176,12 @@ function EditTools({ players, sandbox, setSandbox }) {
             <b>{label}</b>
           </button>
         ))}
+        {tracing !== null && (
+          <button className={`g-pick${tracing ? ' g-pick-on' : ''}`} aria-pressed={tracing} onClick={onTrace}>
+            <ToolPicture tool="picture" />
+            <b>Picture</b>
+          </button>
+        )}
       </div>
     </>
   )
@@ -186,7 +195,7 @@ function Warnings({ list }) {
 // Sandbox editor: pieces are placed by clicking the board with the chosen
 // player and tool; hands, dev cards, knights and the turn are set here.
 // Every change is a recorded sandbox action.
-function SandboxPanel({ state, warnings, sandbox, setSandbox, draft, setDraft, onEdit, onDone }) {
+function SandboxPanel({ tracing, onTrace, state, warnings, sandbox, setSandbox, draft, setDraft, onEdit, onDone }) {
   const p = state.players[sandbox.player]
   // `draft` is only what is being typed; recorded as soon as focus leaves the group.
   const hand = draft.hand ?? p.resources
@@ -202,8 +211,9 @@ function SandboxPanel({ state, warnings, sandbox, setSandbox, draft, setDraft, o
     <>
       <div className="g-side-section">
         <strong>Edit position</strong>
-        <EditTools players={state.players} sandbox={sandbox} setSandbox={setSandbox} />
+        <EditTools players={state.players} sandbox={sandbox} setSandbox={setSandbox} tracing={tracing} onTrace={onTrace} />
         <Warnings list={warnings} />
+        {tracing && <span className="g-ok">Your picture lies under the board. Click whatever does not match it.</span>}
         <span className="g-dim">{SANDBOX_TOOLS[sandbox.tool].hint}</span>
       </div>
 
@@ -561,7 +571,7 @@ function GameLog({ log, shown, players, onPick }) {
 
 // The play screen. `game` is the engine record { options, actions, state };
 // every change is handed back through setGame.
-export default function GameScreen({ game, setGame, online = null, parent = null, onHostOnline, onHome, onWhatIf, onRetry, onOpenParent, onExport, onShare, startAt = null, startEditing = false }) {
+export default function GameScreen({ game, setGame, online = null, parent = null, onHostOnline, onHome, onWhatIf, onRetry, onOpenParent, onExport, onShare, startAt = null, startEditing = false, picture = null }) {
   // Which seats this screen plays: all of them offline; online, the host plays
   // untaken seats and a guest the seats they took.
   const owns = i => !online || online.seats[i] === (online.role === 'host' ? null : online.myId)
@@ -575,6 +585,10 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const editor = { player: game.state.currentPlayerIndex, tool: 'build', draft: {} }
   const [sandbox, setSandbox] = useState(startEditing && !guest ? editor : null)
   if (!sandbox && leftEditing(game.actions) && !guest && !replaying) setSandbox(editor)
+  // A position being copied from a picture has it under the board; `doubt`: the spots
+  // the reading was not sure of, until they are clicked.
+  const [tracing, setTracing] = useState(picture !== null)
+  const [doubt, setDoubt] = useState(picture?.doubt ?? [])
   const [copyLink, setCopyLink] = useState(null) // a share link the browser would not copy
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -711,6 +725,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   // A click on the board while editing the position.
   function editAt(spot) {
     const edit = clickEdit(gameState, sandbox, spot)
+    setDoubt(list => list.filter(d => d.vertex !== spot.vertex || d.edge !== spot.edge))
     if (edit) sandboxEdit(edit)
   }
 
@@ -1025,7 +1040,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               dealt={justDealt ? game.options.twist : null}
               pipLabels={showPips && gameState.hidden?.kind !== 'pips' ? openIntersectionPips(gameState) : null}
               {...boardPieces(gameState)}
-              marks={warnings.flatMap(w => w.marks)}
+              marks={sandbox ? [...warnings.flatMap(w => w.marks), ...doubt] : []}
+              underlay={sandbox && tracing ? picture : null}
+              hexOpacity={sandbox && tracing ? 0.3 : 1}
               robberHex={gameState.robberHex}
               highlightVertices={spots ? (spotKind && spotKind !== 'road' ? glow : []) : undefined}
               highlightEdges={spots ? (spotKind === 'road' ? glow : []) : undefined}
@@ -1078,6 +1095,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           {sandbox && (
             <SandboxPanel
               key={sandbox.player}
+              tracing={picture && tracing}
+              onTrace={() => setTracing(on => !on)}
               state={gameState}
               warnings={warnings}
               sandbox={sandbox}
@@ -1238,7 +1257,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         {replaying && <div className="g-phone-only g-replay-tray">{replayPanel}</div>}
         {sandbox && (
           <div className="g-phone-only g-replay-tray g-edit-tray">
-            <EditTools players={gameState.players} sandbox={sandbox} setSandbox={setSandbox} />
+            <EditTools players={gameState.players} sandbox={sandbox} setSandbox={setSandbox} tracing={picture && tracing} onTrace={() => setTracing(on => !on)} />
             <Warnings list={warnings} />
             <div className="g-row g-replay-end">
               <button className="g-btn" onClick={() => setMenuOpen(true)}>Cards and turn</button>

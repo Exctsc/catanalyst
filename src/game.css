@@ -1159,7 +1159,7 @@ a.g-btn {
 .g-show-text { flex: 1 1 auto; font-size: clamp(16px, 1.5vw, 26px); font-weight: 700; color: var(--g-text); }
 
 /* ---------- Picture tools: position editor and board editor ---------- */
-.g-tools .g-pick { padding: 6px; }
+.g-tools .g-pick { min-width: 0; padding: 6px 2px; }
 .g-tools .g-pick b { font-size: 15px; }
 .g-paints { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .g-paints-numbers { grid-template-columns: repeat(5, 1fr); }

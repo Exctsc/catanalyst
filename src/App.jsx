@@ -1,6 +1,7 @@
 import { useState, useEffect, useEffectEvent, useRef } from 'react'
 import { flushSync } from 'react-dom'
-import { newGame } from './game/engine'
+import { newGame, applyAction } from './game/engine'
+import { pieceEdits } from './game/pieceImage'
 import { whatIf, freshBranch } from './game/whatif'
 import { createRng, randomSeed } from './game/rng'
 import { generateBoard } from './game/boardGen'
@@ -165,12 +166,15 @@ export default function App() {
     return code && shareLink(code, window.location.origin + window.location.pathname)
   }
 
-  // `editing` opens the new game in the position editor.
-  const [editFirst, setEditFirst] = useState(null) // id of a game to open that way
-  function startGame({ board, diceMode, diceQueue, twist, editing = false }) {
+  // `editing` opens the new game in the position editor, with the pieces that were found
+  // in a `picture` of it on the board and the picture itself under it.
+  const [editFirst, setEditFirst] = useState(null) // { id, picture } of a game to open that way
+  function startGame({ board, diceMode, diceQueue, twist, editing = false, picture = null }) {
     const title = { pips: 'Flip the pips', hexes: 'Flip the hexes' }[twist] ?? 'Game'
-    const id = addGame(`${title} · ${stamp()}`, newGame({ seed: randomSeed(), board, diceMode, diceQueue, ...(twist ? { twist } : {}) }))
-    setEditFirst(editing ? id : null)
+    const bare = newGame({ seed: randomSeed(), board, diceMode, diceQueue, ...(twist ? { twist } : {}) })
+    const game = picture ? pieceEdits(picture).reduce((g, edit) => applyAction(g, { type: 'sandbox', edit }), bare) : bare
+    const id = addGame(`${title} · ${stamp()}`, game)
+    setEditFirst(editing ? { id, picture } : null)
   }
 
   function saveGame(id, game) {
@@ -339,7 +343,7 @@ export default function App() {
       <GameScreen
         key={openAt?.id === current.id ? `${current.id} at ${openAt.at}` : current.id}
         startAt={openAt?.id === current.id ? openAt.at : null}
-        startEditing={editFirst === current.id}
+        startEditing={editFirst?.id === current.id} picture={editFirst?.id === current.id ? editFirst.picture : null}
         game={current.game} setGame={setGame} online={online} onShare={shareCurrent}
         parent={current.parent ? { game: origin?.game, at: current.parent.at } : null}
         onWhatIf={(at, fresh) => branch(current, at, fresh)}
