@@ -14,11 +14,11 @@ const EMPTY = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 }
 const CARD_BG = { brick: LAND.hills.base, wood: LAND.forest.base, ore: LAND.mountains.dark, wheat: LAND.fields.dark, sheep: LAND.pasture.base }
 const total = b => RESOURCES.reduce((n, r) => n + (b[r] || 0), 0)
 
-// One card. `gain`: how many just came in. With onAdd it is a button (click adds one); onRemove adds a − chip.
-export function ResourceCard({ resource, count = null, badge = null, gain = 0, onAdd, onRemove, disabled = false, label, hand }) {
+// One card. `picked`: chosen so far, as "−2" or "+1", over the picture. `gain`: how many just came in. With onAdd it is a button (click adds one); onRemove adds a − chip.
+export function ResourceCard({ resource, count = null, picked = null, badge = null, gain = 0, onAdd, onRemove, disabled = false, label, hand }) {
   const body = (
     <>
-      <span className="g-rcard-art" style={{ background: CARD_BG[resource] }}><ResourceIcon resource={resource} size={34} /></span>
+      <span className="g-rcard-art" style={{ background: CARD_BG[resource] }}><ResourceIcon resource={resource} size={34} />{picked && <b key={picked} className="g-rcard-picked">{picked}</b>}</span>
       {count !== null && <span className="g-rcard-count">{count}</span>}
       <span className="g-rcard-name">{resource}</span>
       {badge && <span className="g-rcard-badge">{badge}</span>}
@@ -30,7 +30,7 @@ export function ResourceCard({ resource, count = null, badge = null, gain = 0, o
       {onAdd
         ? <button className="g-rcard g-rcard-btn" onClick={onAdd} disabled={disabled} aria-label={label ?? `Add ${resource}`}>{body}</button>
         : <span className="g-rcard" title={resource}>{body}</span>}
-      {onRemove && count > 0 && (
+      {onRemove && (
         <button className="g-rcard-minus" onClick={onRemove} aria-label={`Remove ${resource}`}>−</button>
       )}
     </span>
@@ -64,8 +64,8 @@ export function MiniHand({ row }) {
 }
 
 // The five resources; clicking a card adds one, its − takes one back.
-// `max` caps each resource; `cap` caps the total.
-export function CardPicker({ counts, onChange, max, cap = Infinity, badges }) {
+// `max` caps each resource; `cap` caps the total. `from`: the hand they come out of, shown as what is left.
+export function CardPicker({ counts, onChange, max, cap = Infinity, badges, from }) {
   const full = total(counts) >= cap
   return (
     <div className="g-rcards">
@@ -73,11 +73,12 @@ export function CardPicker({ counts, onChange, max, cap = Infinity, badges }) {
         <ResourceCard
           key={r}
           resource={r}
-          count={counts[r]}
+          count={from ? from[r] - counts[r] : null}
+          picked={counts[r] ? `${from ? '−' : '+'}${counts[r]}` : null}
           badge={badges?.[r]}
           disabled={full || (max && counts[r] >= max[r])}
           onAdd={() => onChange({ ...counts, [r]: counts[r] + 1 })}
-          onRemove={() => onChange({ ...counts, [r]: counts[r] - 1 })}
+          onRemove={counts[r] ? () => onChange({ ...counts, [r]: counts[r] - 1 }) : undefined}
         />
       ))}
     </div>
@@ -129,13 +130,14 @@ export function TradePanel({ state, onBank, onOffer, onClose }) {
     <div className="g-float-panel">
       <div className="g-panel-head">
         <strong>Trade</strong>
+        {picked && <button className="g-btn g-trade-clear" onClick={clear}>Clear</button>}
         <button className="g-panel-close" onClick={onClose} aria-label="Close trade">×</button>
       </div>
-      <div className="g-trade-row"><span className="g-trade-label">Give</span><CardPicker counts={give} max={hand} badges={rates} onChange={setGive} /></div>
+      <div className="g-trade-row"><span className="g-trade-label">Give</span><CardPicker counts={give} max={hand} from={hand} badges={rates} onChange={setGive} /></div>
       <div className="g-trade-row"><span className="g-trade-label">Get</span><CardPicker counts={get} onChange={setGet} /></div>
       <div className="g-trade-actions">
         <button
-          className="g-btn g-btn-primary"
+          className="g-btn g-btn-primary g-trade-bank"
           disabled={typeof plan === 'string'}
           onClick={() => { if (onBank(plan)) clear() }}
         >
@@ -143,10 +145,9 @@ export function TradePanel({ state, onBank, onOffer, onClose }) {
         </button>
         {opponents.map(p => (
           <button key={p.i} className="g-btn" disabled={!total(give) || !total(get)} onClick={() => onOffer(p.i, give, get)}>
-            <svg viewBox="-15 -13 32 27" width={28} height={24} aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg> {p.name}
+            <svg viewBox="-15 -13 32 27" width={28} height={24} aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg> <span>{p.name}</span>
           </button>
         ))}
-        <button className="g-btn" disabled={!picked} onClick={clear}>Clear</button>
       </div>
       {picked && typeof plan === 'string' && <div className="g-trade-hint">The bank: {plan}</div>}
     </div>

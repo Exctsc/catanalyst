@@ -10,7 +10,7 @@ const FACES = { 1: '', 6: 'rotateY(180deg)', 3: 'rotateY(90deg)', 4: 'rotateY(-9
 const SHOW = { 1: [0, 0], 6: [0, 180], 3: [0, -90], 4: [0, 90], 2: [-90, 0], 5: [90, 0] }
 // The three faces in sight on each die once it lies still, by what it shows: the others are only drawn for a throw.
 const SEEN = [{ 1: '142', 6: '632', 3: '132', 4: '642', 2: '642', 5: '145' }, { 1: '132', 6: '642', 3: '632', 4: '142', 2: '632', 5: '135' }]
-const TUMBLE = 900
+export const TUMBLE = 900 // how long a throw lasts
 
 function Cube({ value, fell, from, near }) {
   const box = useRef(null), cube = useRef(null), splash = useRef(null)

@@ -20,6 +20,8 @@ const ROWS = [
   [/ built a free road$/, () => ({ kind: 'road', free: true })],
   [/ upgraded a settlement to a city$/, () => ({ kind: 'city' })],
   [/ moved the robber to (\w+)(?: \((\d+)\))?$/, m => ({ kind: 'robber', land: m[1], number: m[2] ? +m[2] : null })],
+  // The seven or the knight above it says so already.
+  [/ is moving the robber$/, () => ({ kind: 'moving' })],
   [/ stole a card from (.+)$/, m => ({ kind: 'steal', from: m[1] })],
   [/ bought a development card$/, () => ({ kind: 'dev' })],
   [/ played a Knight$/, () => ({ kind: 'knight' })],

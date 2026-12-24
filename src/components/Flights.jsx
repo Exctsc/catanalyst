@@ -1,6 +1,6 @@
 // Cards that cross the table: from the tiles a roll pays to the players' places, and from one
 // player's hand to another's when one is stolen. They only show what has already happened: the
-// hands count right from the start, and nothing waits for a card to land.
+// hands count as soon as the dice lie still, and nothing waits for a card to land.
 import { useLayoutEffect, useRef } from 'react'
 import { ResourceIcon } from './BoardArt'
 import { HEX_CENTERS, VERTICES } from '../game/gameRules'

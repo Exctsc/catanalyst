@@ -40,6 +40,7 @@ function Row({ row, colour, players }) {
     case 'plenty': return <>Year of Plenty <Cards cards={row.cards} /></>
     case 'award': return <><Icon name={row.award} size={22} /><b>{row.award === 'road' ? 'Longest Road' : 'Largest Army'}</b></>
     case 'win': return <><Icon name="trophy" size={24} /><b>Wins</b></>
+    case 'moving': return null
     default: return row.text
   }
 }

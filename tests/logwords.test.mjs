@@ -26,6 +26,7 @@ check('a lost hand', is('Player 1 discarded 4 wheat, 1 brick', { kind: 'lose', c
 check('awards', is('Player 1 takes Longest Road (2 VP)', { kind: 'award', award: 'road' }) && is('Player 4 takes Largest Army (2 VP)', { kind: 'award', award: 'army' }));
 check('a win, without the old picture', is('🏆 Ann wins with 10 victory points!', { kind: 'win' }));
 check('a name can be anything', is('collected 2 wood rolled 4 + 4 = 8', { kind: 'roll', dice: { die1: 4, die2: 4 }, total: 8 }));
+check('a robber on its way says nothing new', is('Player 1 is moving the robber', { kind: 'moving' }));
 check('what it does not know stays a sentence', is('Something new happened', { kind: 'text', text: 'Something new happened' }));
 
 const odd = new Set();

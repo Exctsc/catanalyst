@@ -463,14 +463,15 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           <g className={jump ? 'g-jump' : undefined} style={jump ? { '--dx': `${jump.x - robber.x}px`, '--dy': `${jump.y - robber.y}px` } : undefined}><g className="g-piece"><Robber x={0} y={0} /></g></g>
         </g>
       )}
+      {/* The whole island open, as in the setup: only dots, so that its numbers can be read. */}
       {highlightVertices && highlightVertices.map(v => (
         <circle
           key={`spot-${v}`}
           className="g-spot"
           cx={VERTICES[v].x} cy={VERTICES[v].y}
-          r={settlementMap.has(v) ? 18 : 9}
-          fill={settlementMap.has(v) ? 'none' : 'rgba(255,255,255,0.55)'}
-          stroke="#fff" strokeWidth={2.5}
+          r={settlementMap.has(v) ? 18 : highlightVertices.length > 12 ? 5 : 9}
+          fill={settlementMap.has(v) ? 'none' : '#fff'} fillOpacity={highlightVertices.length > 12 ? 1 : 0.55}
+          stroke={highlightVertices.length > 12 && !settlementMap.has(v) ? '#12303f' : '#fff'} strokeWidth={highlightVertices.length > 12 && !settlementMap.has(v) ? 1.6 : 2.5}
           pointerEvents="none"
         />
       ))}
@@ -511,6 +512,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {corners && VERTICES.map(({ x, y }, i) => (
         <circle
           key={`hit-${i}`}
+          className={highlightVertices?.includes(i) ? 'g-hit' : undefined}
           data-vertex={i}
           cx={x} cy={y}
           r={HIT_RADIUS}
