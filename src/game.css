@@ -1181,15 +1181,6 @@ a.g-btn {
 .g-points span { display: inline-flex; align-items: center; }
 .g-points > b { min-width: 24px; font-size: 18px; }
 .g-no-real-turn { margin-right: 10px; color: var(--g-text-dim); }
-/* Wide screens: the hand, dev cards and buttons share one row, so buying a
-   card never pushes the board up. Extra dev cards scroll sideways. */
-@media (min-width: 1100px) {
-  .g-tray { flex-wrap: nowrap; }
-  .g-tray > .g-devhand { flex: 1 1 0; min-width: 196px; overflow-x: auto; }
-  .g-tray > .g-hand { flex-shrink: 0; }
-  .g-actions { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; }
-  .g-prompt { flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; }
-}
 .g-whatif-picks { display: flex; gap: 8px; }
 .g-pick {
   flex: 1 1 0;
@@ -1656,8 +1647,10 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-game .g-actions { grid-area: 4 / 3 / 6 / 4; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; margin: 0 14px 14px 0; }
   .g-game .g-actionbar { display: contents; }
   .g-game .g-actions .g-prompt { grid-column: 2; padding: 0 2px; line-height: 1.2; }
-  .g-game .g-actions .g-prompt:first-child { text-align: left; }
-  .g-game .g-actions .g-tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g-game .g-actions .g-prompt:has(> :is(.g-real-turn, .g-no-real-turn)) { display: contents; }
+  .g-game .g-actions .g-undo-dice { order: -1; }
+  .g-game .g-actions :is(.g-real-turn, .g-no-real-turn) { grid-column: 1 / -1; order: 1; margin: 0; font-size: 17px; }
+  .g-game .g-actions .g-tiles { grid-column: 1 / -1; order: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .g-game .g-actions .g-tile { width: auto; }
   /* A trade, an offer or a card's choice opens over the log, never over the island. */
   .g-game .g-tray-float { position: relative; grid-area: 2 / 3 / 4 / 4; align-self: end; inset: auto; z-index: 20; align-items: stretch; max-width: none; margin: 0 14px 14px 0; }
@@ -1683,7 +1676,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-game .g-toast.g-copy-link input { width: min(300px, 22vw); }
   .g-game .g-toast.g-copy-link .g-btn { align-self: center; }
   .g-maker .g-sidebar { width: clamp(340px, 26vw, 420px); }
-  .g-dice-spot { left: auto; right: calc(50cqw + 0.355 * min(100cqw, 100cqh * 1.06)); bottom: calc(50cqh - 0.4 * min(100cqh, 94cqw)); }
+  .g-dice-spot { left: auto; right: min(calc(50cqw + 0.355 * min(100cqw, 100cqh * 1.06)), calc(100cqw - 176px)); bottom: calc(50cqh - 0.4 * min(100cqh, 94cqw)); }
 }
 @media (max-width: 720px) {
   .g-board-controls .g-zoom-btn:not(.g-zoom-fit) { display: none; } /* fingers know */
@@ -1890,4 +1883,9 @@ button.g-card:hover { background: #1a4055; transform: translateY(-4px); }
   .g-tray-float .g-rcard-art { width: 100%; }
   .g-tray-float .g-panel-close { width: 40px; height: 40px; margin: -6px -6px 0 auto; font-size: 22px; }
   .g-tray-float .g-trade-clear + .g-panel-close { margin-left: 0; }
+}
+/* On a large screen the panels grow with the island. */
+@media (min-width: 1700px) and (min-height: 900px) {
+  .g-game { grid-template-columns: auto minmax(0, 1fr) 470px; }
+  .g-game :is(.g-sidebar, .g-hand, .g-devhand, .g-actions, .g-tray-float, .g-time, .g-won), .g-game > .g-header { zoom: 1.2; }
 }

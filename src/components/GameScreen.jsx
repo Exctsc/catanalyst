@@ -132,6 +132,8 @@ function ResourceChip({ resource, size = 16 }) {
   )
 }
 
+const ANY_MOVE = 'Build, trade, or end your turn'
+
 function DiscardPanel({ player, required, onConfirm }) {
   const [counts, setCounts] = useState(EMPTY_HAND)
   const total = RESOURCES.reduce((sum, r) => sum + counts[r], 0)
@@ -869,7 +871,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     else if (mode === 'road') prompt = 'Choose a glowing edge to build a road'
     else if (mode === 'settlement') prompt = 'Choose a glowing corner to build a settlement'
     else if (mode === 'city') prompt = 'Choose a glowing settlement to make it a city'
-    else prompt = 'Build, trade, or end your turn'
+    else prompt = ANY_MOVE
   } else if (robber?.stage === 'move' && interactive && !sandbox && myTurn) {
     prompt = `${currentPlayer.name}: choose a hex to move the robber there`
   } else if (guest && !gameState.players.some((_, i) => owns(i))) {
@@ -1049,7 +1051,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           )}
           {!sandbox && !wonBar && (
             <div className="g-board-top">
-              {cmp && !replaying && <button className="g-btn" onClick={() => setComparing(true)}><Icon name="swap" /> Compare</button>}
+              {cmp && !replaying && <button className="g-btn g-phone-only" onClick={() => setComparing(true)}><Icon name="swap" /> Compare</button>}
               {!online && <button className="g-btn" onClick={() => setShowing(true)} title="Big board with everyone's cards. Draw arrows on it and save a picture" aria-label="Big board, to draw on"><Icon name="expand" /><span className="g-desk-only"> Big board</span></button>}
             </div>
           )}
@@ -1293,7 +1295,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
                   {realTurn && <button className="g-btn g-real-turn" onClick={() => playOn(playReal(game, cmp.turn.actions))} title="Play this turn the way it went in the real game">{currentPlayer.name}'s real turn</button>}
                   {realTurn && <button className="g-btn g-real-turn" onClick={() => playOn(playRound(parentGame, parentAt, game, cmp.mover))} title={`Play every turn the way it went in the real game, up to ${gameState.players[cmp.mover].name}'s next one`}>To {gameState.players[cmp.mover].name}'s next turn</button>}
                   {told ? <span className="g-no-real-turn">{told}</span> : noRealTurn && <span className="g-no-real-turn">{noRealTurn}. Then the real moves go on.</span>}
-                  {asked && showActions ? <span className="g-asked">{aboutTile(asked)}</span> : prompt}
+                  {asked && showActions ? <span className="g-asked">{aboutTile(asked)}</span> : realTurn && prompt === ANY_MOVE ? null : prompt}
                 </div>
               )}
               {showActions && <div className="g-tiles">

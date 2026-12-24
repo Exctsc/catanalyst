@@ -70,7 +70,7 @@ export function WhatIfPanel({ cmp, gone, onCompare, onRetry, onParent }) {
   return (
     <div className="g-side-section g-whatif">
       <strong>What if · {cmp.sameDice ? 'same dice' : 'new dice'}</strong>
-      <Split split={cmp.split} />
+      <button className="g-btn g-btn-primary" onClick={onCompare}>See both boards</button>
       <table className="g-table g-whatif-table">
         <thead><tr><th /><th>Real</th><th>Now</th><th /></tr></thead>
         <tbody>
@@ -95,7 +95,7 @@ export function WhatIfPanel({ cmp, gone, onCompare, onRetry, onParent }) {
       {cmp.since && cmp.since.all > cmp.since.same && (
         <span>{cmp.since.all === 1 ? 'The turn since then did not go' : `${cmp.since.same || 'None'} of the ${cmp.since.all} turns since then went`} as in the real game, so this gap is not from that one move alone.</span>
       )}
-      <button className="g-btn g-btn-primary" onClick={onCompare}>See both boards</button>
+      <Split split={cmp.split} />
       {cmp.sameDice && (
         <>
           <span className="g-dim">
