@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import DiceSetup from './DiceSetup'
+import TwistPicker from './TwistPicker'
 import FilePicker from './FilePicker'
 import { diceOptions } from '../game/dice'
 import { cleanRoomCode } from '../net/peer'
@@ -16,6 +17,7 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
     onJoin(code, name.trim() || 'Guest')
   }
   const [balanced, setBalanced] = useState(true)
+  const [twist, setTwist] = useState(null)
   const [dice, setDice] = useState({ diceMode: 'balanced', script: '' })
   const options = diceOptions(dice)
   return (
@@ -32,6 +34,7 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
 
           <section className="g-side-section">
             <strong>New game</strong>
+            <TwistPicker value={twist} onChange={setTwist} />
             <label className="g-field">Board
               <select value={balanced ? 'balanced' : 'random'} onChange={e => setBalanced(e.target.value === 'balanced')}>
                 <option value="balanced">Balanced (no touching 6/8 or equal numbers)</option>
@@ -39,7 +42,7 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
               </select>
             </label>
             <DiceSetup value={dice} onChange={setDice} />
-            <button className="g-btn g-btn-primary" disabled={typeof options === 'string'} onClick={() => onNewGame({ balanced, ...options })}>
+            <button className="g-btn g-btn-primary" disabled={typeof options === 'string'} onClick={() => onNewGame({ balanced, twist, ...options })}>
               Start new game
             </button>
           </section>

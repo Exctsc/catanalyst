@@ -4,6 +4,7 @@
 // play-phase position.
 import { EDGES, VERTICES } from './gameRules.js';
 import { recomputeAwards, withPublicVP } from './gameActions.js';
+import { revealBoard } from './twist.js';
 
 const RES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
 const DEV_TYPES = ['knight', 'victoryPoint', 'roadBuilding', 'yearOfPlenty', 'monopoly'];
@@ -89,12 +90,13 @@ function setTurn(state, { player, rolled }) {
 }
 
 // Back to normal rules: play phase, nothing pending, the bank holds whatever
-// the hands do not, and awards / VP / winner reflect the edited position.
+// the hands do not, and awards / VP / winner reflect the edited position. A
+// board still hidden by a twist is dealt now; the hands stay as they were typed.
 function resume(state) {
   const bank = Object.fromEntries(RES.map(r =>
     [r, Math.max(0, BANK_SIZE - state.players.reduce((sum, p) => sum + p.resources[r], 0))]));
   const s = recomputeAwards({
-    ...state, phase: 'play', setup: null, robber: null, roadBuilding: null, tradeOffer: null, bank,
+    ...revealBoard(state), phase: 'play', setup: null, robber: null, roadBuilding: null, tradeOffer: null, bank,
   });
   const p = s.players[s.currentPlayerIndex];
   return {

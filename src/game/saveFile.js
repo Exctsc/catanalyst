@@ -4,6 +4,7 @@
 import { replay, ACTION_TYPES } from './engine.js';
 import { validateBoard } from './boardGen.js';
 import { RULES } from './gameState.js';
+import { TWISTS } from './twist.js';
 import { DICE_MODES, parseDiceScript, formatDiceQueue } from './dice.js';
 
 export const FILE_FORMAT = 'catanalyst-game';
@@ -11,10 +12,10 @@ export const FILE_VERSION = 1;
 export const STORAGE_KEY = 'catanalyst.games';
 
 export function exportGame(game, name = 'Catanalyst game') {
-  const { seed, board, diceMode = 'random', diceQueue = [], rules = RULES } = game.options;
+  const { seed, board, diceMode = 'random', diceQueue = [], rules = RULES, twist } = game.options;
   return JSON.stringify({
     format: FILE_FORMAT, version: FILE_VERSION, name,
-    options: { seed, board, diceMode, diceQueue, rules }, actions: game.actions,
+    options: { seed, board, diceMode, diceQueue, rules, twist }, actions: game.actions,
   }, null, 2);
 }
 
@@ -31,7 +32,9 @@ function readOptions(o) {
   // A game from before the rules were numbered replays under the first ones.
   const rules = o.rules ?? 1;
   if (!Number.isInteger(rules) || rules < 1 || rules > RULES) return `Unknown rules version ${o.rules}`;
+  if (o.twist != null && !TWISTS.includes(o.twist)) return `Unknown twist "${o.twist}"`;
   return {
+    ...(o.twist ? { twist: o.twist } : {}),
     rules,
     seed: o.seed,
     board: { tiles: o.board.tiles, numbers: o.board.numbers, ports: o.board.ports },

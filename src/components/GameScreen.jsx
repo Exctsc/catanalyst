@@ -550,6 +550,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
   const currentPlayer = gameState.players[gameState.currentPlayerIndex]
   const isSetup = gameState.phase === 'setup'
+  // Flip modes: the moment the board turns face up, before anyone rolls.
+  const justDealt = game.options.twist && !isSetup && gameState.turn === 1 && gameState.currentPlayerIndex === 0 && gameState.dice === null
   const robber = gameState.robber
   const roadBuilding = gameState.roadBuilding
   const offer = gameState.tradeOffer
@@ -750,6 +752,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   let prompt = null
   if (showActions) {
     if (isSetup) prompt = `Place a ${gameState.setup.expecting}: choose a glowing ${gameState.setup.expecting === 'road' ? 'edge' : 'corner'}`
+    else if (preRoll && justDealt) prompt = `${game.options.twist === 'pips' ? 'The numbers' : 'The hexes'} have landed. Roll the dice to start`
     else if (preRoll) prompt = 'Roll the dice to start your turn'
     else if (mode === 'road') prompt = 'Choose a glowing edge to build a road'
     else if (mode === 'settlement') prompt = 'Choose a glowing corner to build a settlement'
@@ -782,7 +785,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home" aria-label="Home">⬡<span className="g-brand-text"> Catanalyst</span></button>
         <span className="g-turn" style={{ color: currentPlayer.colour }}>{currentPlayer.name}'s turn</span>
-        <span className="g-phase">{isSetup ? 'Setup' : `Turn ${gameState.turn}`} · 🎲 {DICE_LABELS[gameState.diceMode].split(' (')[0]}</span>
+        <span className="g-phase">{gameState.hidden ? (gameState.hidden.kind === 'pips' ? 'Setup, numbers hidden' : 'Setup, hexes hidden') : isSetup ? 'Setup' : `Turn ${gameState.turn}`} · 🎲 {DICE_LABELS[gameState.diceMode].split(' (')[0]}</span>
         <div className="g-header-right">
           {status && <span className={`g-status${statusAlert ? ' g-status-alert' : ''}`} title={status}>{status}</span>}
           <span className="g-header-actions">
@@ -799,7 +802,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           <BoardViewport contentWidth={BOARD_WIDTH} contentHeight={BOARD_HEIGHT}>
             <HexBoard
               board={gameState.board}
-              pipLabels={showPips ? openIntersectionPips(gameState) : null}
+              hidden={gameState.hidden}
+              dealt={justDealt ? game.options.twist : null}
+              pipLabels={showPips && gameState.hidden?.kind !== 'pips' ? openIntersectionPips(gameState) : null}
               {...boardPieces(gameState)}
               robberHex={gameState.robberHex}
               highlightVertices={spots ? (spotKind && spotKind !== 'road' ? glow : []) : undefined}
@@ -1009,21 +1014,23 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         {!isSetup && !sandbox && !replaying && viewer && <DevHand player={viewer} canPlay={canPlayDev && myTurn} onPlay={handlePlayDev} />}
 
         <div className="g-actions">
-          {canUndo && <button className="g-btn g-undo" onClick={handleUndo}>↶ Undo</button>}
-          {gameState.dice && (
-            <span className="g-dice" title={gameState.dice.total === null ? 'rolled' : `Rolled ${gameState.dice.total}`}>
-              {gameState.dice.total === null ? '🎲 rolled' : (
-                <>
-                  <svg viewBox="-24 -12 48 24" width={56} height={28} aria-hidden="true">
-                    <Die value={gameState.dice.die1} x={-11} r={10} />
-                    <Die value={gameState.dice.die2} x={11} r={10} />
-                  </svg>
-                  <span>{gameState.dice.total}</span>
-                </>
-              )}
-              {gameState.dice.isRobber && <span className="g-dice-robber">Robber!</span>}
-            </span>
-          )}
+          <div className="g-undo-dice">
+            {canUndo && <button className="g-btn g-undo" onClick={handleUndo}>↶ Undo</button>}
+            {gameState.dice && (
+              <span className="g-dice" title={gameState.dice.total === null ? 'rolled' : `Rolled ${gameState.dice.total}`}>
+                {gameState.dice.total === null ? '🎲 rolled' : (
+                  <>
+                    <svg viewBox="-24 -12 48 24" width={56} height={28} aria-hidden="true">
+                      <Die value={gameState.dice.die1} x={-11} r={10} />
+                      <Die value={gameState.dice.die2} x={11} r={10} />
+                    </svg>
+                    <span>{gameState.dice.total}</span>
+                  </>
+                )}
+                {gameState.dice.isRobber && <span className="g-dice-robber">Robber!</span>}
+              </span>
+            )}
+          </div>
 
           {(showActions || prompt) && (
             <div className="g-actionbar">

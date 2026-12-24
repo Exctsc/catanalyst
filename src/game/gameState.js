@@ -1,5 +1,6 @@
 import { DEFAULT_BOARD } from './gameRules.js';
 import { createRng, shuffle } from './rng.js';
+import { hideBoard } from './twist.js';
 
 const DEV_DECK = [
   ...Array(14).fill('knight'),
@@ -18,7 +19,8 @@ export const RULES = 2;
 
 // A new game is a pure function of its options, so a saved game only needs
 // these options plus its action list to be rebuilt exactly.
-export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [], rules = RULES } = {}) {
+export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [], rules = RULES, twist = null } = {}) {
+  const { board: shown, hidden } = hideBoard(board, twist);
   const [devCardDeck, rng] = shuffle(createRng(seed), DEV_DECK);
   return {
     players: COLOURS.map((colour, id) => ({
@@ -48,7 +50,9 @@ export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random
     diceLine: [],
     // Board layout for this game: tiles (terrain per hex), numbers (token per
     // hex, null on the desert) and ports ({ type, vertices, x, y } per slot).
-    board,
+    board: shown,
+    // Non-null while a twist keeps the numbers or the terrain face down; see twist.js.
+    hidden,
     // On the desert; a free-mode board without one starts with the robber off-board.
     robberHex: board.tiles.includes('desert') ? board.tiles.indexOf('desert') : null,
     // Non-null while a rolled 7 is being resolved:

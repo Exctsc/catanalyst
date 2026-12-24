@@ -2,6 +2,7 @@
 // state; history-derived values read the replayed states plus the action that
 // produced each one (states[i + 1] = dispatch(states[i], actions[i])).
 import { VERTEX_TO_HEXES, VERTEX_ADJACENCY, TILE_TO_RESOURCE } from './gameRules.js';
+import { HIDDEN_TILE } from './twist.js';
 
 export const RESOURCES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
 const zero = () => Object.fromEntries(RESOURCES.map(r => [r, 0]));
@@ -22,9 +23,10 @@ function buildings(player) {
   ];
 }
 
-// Total pips touching a vertex (structural: the robber is ignored).
+// Total pips touching a vertex (structural: the robber is ignored). A face-down
+// hex counts: whatever it turns out to be, its number will roll as often.
 export function vertexPips(board, vertex) {
-  return VERTEX_TO_HEXES[vertex].reduce((sum, h) => sum + (TILE_TO_RESOURCE[board.tiles[h]] ? pips(board.numbers[h]) : 0), 0);
+  return VERTEX_TO_HEXES[vertex].reduce((sum, h) => sum + (TILE_TO_RESOURCE[board.tiles[h]] || board.tiles[h] === HIDDEN_TILE ? pips(board.numbers[h]) : 0), 0);
 }
 
 // Pip value at every intersection a settlement could legally go by the

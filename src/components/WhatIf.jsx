@@ -118,7 +118,7 @@ function Side({ title, state, rows, against, mark }) {
   return (
     <section className="g-both-side" aria-label={title}>
       <h2>{title}{state.winner !== null && <span> · 🏆 {state.players[state.winner].name}</span>}</h2>
-      <div className="g-both-board"><HexBoard board={state.board} robberHex={state.robberHex} mark={mark} {...boardPieces(state)} /></div>
+      <div className="g-both-board"><HexBoard board={state.board} hidden={state.hidden} robberHex={state.robberHex} mark={mark} {...boardPieces(state)} /></div>
       <div className="g-both-score">
         {rows.map((r, i) => (
           <div key={i} style={{ borderColor: state.players[i].colour }}>

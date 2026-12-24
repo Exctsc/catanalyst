@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   EDGES, VERTICES, HEX_CENTERS, HEX_TO_VERTICES, BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y,
 } from '../game/gameRules.js';
+import { HIDDEN_TILE } from '../game/twist.js';
 import { TerrainArt, SeaAndBeach, Settlement, City, Robber, PortArt, Pier } from './BoardArt.jsx';
 
 const RESOURCE_COLORS = {
@@ -11,6 +12,7 @@ const RESOURCE_COLORS = {
   fields:    '#F4D03F',
   pasture:   '#90EE90',
   desert:    '#DEB887',
+  hidden:    '#4a5468',
 };
 
 // HEX_TO_VERTICES lists each hex's corners in angle order, so they trace the
@@ -24,6 +26,36 @@ function hexPoints(hexIndex, scale = 1) {
 // Illustration sits above the number token; the desert's fills the hex.
 const ART_Y = -24;
 const TOKEN_Y = 9;
+
+// A token still face down (Flip the pips): the same disc with a question mark.
+function HiddenToken({ cx, cy }) {
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r={18} fill="#F5E6C8" stroke="#8B7355" strokeWidth={1.5} />
+      <text x={cx} y={cy + 1} textAnchor="middle" dominantBaseline="central" fontSize={22} fontWeight="bold" fill="#8B7355">?</text>
+    </g>
+  );
+}
+
+// Land still face down (Flip the hexes).
+function HiddenLand({ x, y }) {
+  return <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={24} fontWeight="bold" fill="#fff" fillOpacity={0.75} pointerEvents="none">?</text>;
+}
+
+// One hex on its own at any size, for the small pictures on buttons.
+export function Hex({ x, y, size, terrain, number, numberHidden = false }) {
+  const points = Array.from({ length: 6 }, (_, k) => {
+    const a = Math.PI / 6 + (k * Math.PI) / 3;
+    return `${50 * Math.cos(a)},${50 * Math.sin(a)}`;
+  }).join(' ');
+  return (
+    <g transform={`translate(${x},${y}) scale(${size / 50})`}>
+      <polygon points={points} fill={RESOURCE_COLORS[terrain]} stroke="#15181f" strokeWidth={3} />
+      {terrain === HIDDEN_TILE ? <HiddenLand x={0} y={ART_Y - 1} /> : <TerrainArt terrain={terrain} x={0} y={ART_Y} scale={1.2} />}
+      {numberHidden ? <HiddenToken cx={0} cy={TOKEN_Y} /> : <Token cx={0} cy={TOKEN_Y} number={number} />}
+    </g>
+  );
+}
 
 function Token({ cx, cy, number }) {
   const pips = 6 - Math.abs(7 - number);
@@ -147,12 +179,15 @@ const VB_H = BOARD_HEIGHT;
 const VB_MIN_X = BOARD_MIN_X;
 const VB_MIN_Y = BOARD_MIN_Y;
 
-export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, mark = null, selectedHex = null, selectedPort = null }) {
+export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, mark = null, selectedHex = null, selectedPort = null }) {
   const settlementMap = new Map(placements.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
   const roadMap = new Map(roads.map(({ edgeIndex, colour }) => [edgeIndex, colour]));
   const cityMap = new Map(cities.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
   // Legal spots to glow. Given an edge list, only those edges get road slots.
   const glowEdges = highlightEdges ? new Set(highlightEdges) : null;
+  // Numbers still face down, and which layer to flip in when they are dealt.
+  const covered = new Set(hidden?.kind === 'pips' ? hidden.hexes : []);
+  const flip = (layer, i) => (dealt === layer ? { className: 'g-dealt', style: { animationDelay: `${i * 45}ms` } } : {});
   const hexes = HEX_CENTERS.map(({ cx, cy }, i) => ({
     x: cx, y: cy, resource: board.tiles[i], number: board.numbers[i],
   }));
@@ -191,12 +226,16 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
             />
             {art && <polygon points={hexPoints(i, 0.86)} fill="none" stroke="#fff" strokeOpacity={0.22} strokeWidth={2} pointerEvents="none" />}
             {art && robberHex !== i && (
-              number !== null
-                ? <TerrainArt terrain={resource} x={x} y={y + ART_Y} scale={1.2} />
-                : <TerrainArt terrain={resource} x={x} y={y} scale={1.8} />
+              resource === HIDDEN_TILE ? <HiddenLand x={x} y={y + ART_Y - 1} />
+                : <g {...flip('hexes', i)}>
+                  {number !== null || covered.has(i)
+                    ? <TerrainArt terrain={resource} x={x} y={y + ART_Y} scale={1.2} />
+                    : <TerrainArt terrain={resource} x={x} y={y} scale={1.8} />}
+                </g>
             )}
-            {art && number !== null && <Token cx={x} cy={y + TOKEN_Y} number={number} />}
-            {robberHex === i && <Robber x={x} y={number !== null ? y + ART_Y + 2 : y} />}
+            {art && covered.has(i) && <HiddenToken cx={x} cy={y + TOKEN_Y} />}
+            {art && number !== null && <g {...flip('pips', i)}><Token cx={x} cy={y + TOKEN_Y} number={number} /></g>}
+            {robberHex === i && <Robber x={x} y={number !== null || covered.has(i) ? y + ART_Y + 2 : y} />}
           </g>
         );
       })}

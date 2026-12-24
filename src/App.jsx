@@ -83,8 +83,9 @@ export default function App() {
     setScreen('game')
   }
 
-  function startGame({ board, diceMode, diceQueue }) {
-    addGame(`Game · ${stamp()}`, newGame({ seed: randomSeed(), board, diceMode, diceQueue }))
+  function startGame({ board, diceMode, diceQueue, twist }) {
+    const title = { pips: 'Flip the pips', hexes: 'Flip the hexes' }[twist] ?? 'Game'
+    addGame(`${title} · ${stamp()}`, newGame({ seed: randomSeed(), board, diceMode, diceQueue, ...(twist ? { twist } : {}) }))
   }
 
   function saveGame(id, game) {
@@ -216,7 +217,7 @@ export default function App() {
   }
 
   if (screen === 'editor') {
-    return <BoardEditor initialBoard={linked.board ?? current?.game.state.board ?? randomBoard(true)} initialImageFile={screenshot} onStart={startGame} onHome={() => { setScreenshot(null); setScreen('home') }} />
+    return <BoardEditor initialBoard={linked.board ?? (current?.game.state.hidden ? current.game.options.board : current?.game.state.board) ?? randomBoard(true)} initialImageFile={screenshot} onStart={startGame} onHome={() => { setScreenshot(null); setScreen('home') }} />
   }
   if (screen === 'game' && current) {
     const online = hosting && hosting.gameId === current.id ? {
@@ -249,7 +250,7 @@ export default function App() {
         setGames(list => list.filter(g => g.id !== id))
         if (id === currentId) setCurrentId(null)
       }}
-      onNewGame={({ balanced, ...dice }) => startGame({ board: randomBoard(balanced), ...dice })}
+      onNewGame={({ balanced, ...options }) => startGame({ board: randomBoard(balanced), ...options })}
       onEditor={() => { setScreenshot(null); setScreen('editor') }}
       onScreenshot={file => { setScreenshot(file); setScreen('editor') }}
     />

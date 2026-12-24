@@ -5,6 +5,7 @@ import { generateBoard, validateBoard, TERRAINS, NUMBER_TOKENS, PORT_TYPES } fro
 import { createRng, randomSeed } from '../game/rng'
 import { encodeBoard, boardLink } from '../game/boardCode'
 import DiceSetup from './DiceSetup'
+import TwistPicker from './TwistPicker'
 import { diceOptions } from '../game/dice'
 import HexBoard from './HexBoard'
 import BoardViewport from './BoardViewport'
@@ -84,6 +85,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
   // A shared non-standard board opens in free mode rather than looking broken.
   const [free, setFree] = useState(() => validateBoard(initialBoard).length > 0)
   const [copied, setCopied] = useState(false)
+  const [twist, setTwist] = useState(null)
   const [dice, setDice] = useState({ diceMode: 'balanced', script: '' })
   const options = diceOptions(dice)
   const errors = validateBoard(board, { free })
@@ -270,8 +272,9 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
               <button className="g-btn" onClick={() => shuffleBoard(false)}>Random</button>
               <button className="g-btn" onClick={() => shuffleBoard(true)}>Balanced</button>
             </div>
+            <TwistPicker value={twist} onChange={setTwist} />
             <DiceSetup value={dice} onChange={setDice} />
-            <button className="g-btn g-btn-primary" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, ...options })}>
+            <button className="g-btn g-btn-primary" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, twist, ...options })}>
               Start game on this board
             </button>
           </div>

@@ -1,5 +1,6 @@
 import { nextInt } from './rng.js';
 import { drawDice } from './dice.js';
+import { revealBoard, payStartingCards } from './twist.js';
 import { VERTEX_TO_HEXES, VERTEX_ADJACENCY, EDGES, HEX_TO_VERTICES, TILE_TO_RESOURCE } from './gameRules.js';
 
 const RESOURCE_TYPES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
@@ -377,6 +378,7 @@ export function placeRoad(gameState, playerIndex, edgeIndex) {
     const roadsPlaced = gameState.setup.roadsPlaced.map((n, idx) => idx === playerIndex ? n + 1 : n);
     const turnIndex = gameState.setup.turnIndex + 1;
     if (turnIndex === 8) {
+      if (s.hidden) s = s.hidden.kind === 'hexes' ? payStartingCards(revealBoard(s)) : revealBoard(s);
       s = log({ ...s, phase: 'play', currentPlayerIndex: 0, setup: null },
         null, `Setup complete — ${gameState.players[0].name} begins the game`);
     } else {
