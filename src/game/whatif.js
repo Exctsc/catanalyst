@@ -55,26 +55,30 @@ function cardChanges(real, line) {
     .filter(({ d }) => d !== 0);
 }
 
-// The moves from `at` on, cut into turns; the last one is the turn still going on.
-// A setup turn ends with its road, so nobody has to press anything there.
+// The first moves of a "what if" line only set its luck; nobody made them.
+const isLuck = a => a.type === 'setDiceLine' || a.type === 'freshLuck';
+
+// The moves from `at` on, cut into turns as { player, moves }; the last one is the
+// turn still going on. A setup turn ends with its road, nobody presses anything there.
 function turnsAfter(states, actions, at) {
-  const turns = [[]];
+  const turns = [{ player: states[at].currentPlayerIndex, moves: [] }];
   actions.forEach((a, i) => {
-    if (i < at || a.type === 'setDiceLine') return;
-    turns.at(-1).push(a);
-    if (a.type === 'endTurn' || (a.type === 'placeRoad' && states[i].phase === 'setup')) turns.push([]);
+    if (i < at || isLuck(a)) return;
+    turns.at(-1).moves.push(a);
+    if (a.type === 'endTurn' || (a.type === 'placeRoad' && states[i].phase === 'setup')) turns.push({ player: states[i + 1].currentPlayerIndex, moves: [] });
   });
   return turns;
 }
 
 // The rest of this turn the way it went in the real game, as { player, actions },
 // for a line that has not done anything else in it. Turns match by how many have
-// passed since the cut. Null if there is none, or its next move is not possible here.
+// passed since the cut. Null if there is none, it was somebody else's (the editor can
+// pass the turn), or its next move is not possible here.
 function restOfRealTurn(real, realActions, mine, lineActions, at) {
   const state = mine.at(-1), passed = turnsAfter(mine, lineActions, at);
-  const now = passed.at(-1), then = turnsAfter(real, realActions, at)[passed.length - 1] ?? [];
-  if (!now.every((a, i) => JSON.stringify(a) === JSON.stringify(then[i]))) return null;
-  const rest = then.slice(now.length), edit = rest.findIndex(a => a.type === 'sandbox');
+  const now = passed.at(-1).moves, then = turnsAfter(real, realActions, at)[passed.length - 1];
+  if (then?.player !== state.currentPlayerIndex || !now.every((a, i) => JSON.stringify(a) === JSON.stringify(then.moves[i]))) return null;
+  const rest = then.moves.slice(now.length), edit = rest.findIndex(a => a.type === 'sandbox');
   const actions = edit < 0 ? rest : rest.slice(0, edit);
   return actions.length && typeof dispatch(state, actions[0]) !== 'string' ? { player: state.currentPlayerIndex, actions } : null;
 }
@@ -96,7 +100,7 @@ export function moveText(states, actions, i) {
   if (!actions[i] || !states[i + 1]) return null;
   if (actions[i].type === 'endTurn') return `${states[i].players[states[i].currentPlayerIndex].name} ended the turn`;
   if (actions[i].type === 'sandbox') return 'Position edited by hand';
-  if (actions[i].type === 'setDiceLine' || actions[i].type === 'freshLuck') return 'A "what if" starts here';
+  if (isLuck(actions[i])) return 'A "what if" starts here';
   const text = states[i + 1].log[states[i].log.length]?.text ?? null;
   return text && Number.isInteger(actions[i].vertex) ? text + spotName(states[i].board, actions[i].vertex) : text;
 }
@@ -134,12 +138,13 @@ export function compareLines(parent, at, line) {
   const rollsOf = (states, actions) => actions.map((_, i) => i).filter(i => i >= at && isRoll(states, actions, i));
   const realRolls = rollsOf(real, parent.actions), lineRolls = rollsOf(mine, line.actions);
   const rolled = lineRolls.length;
-  const moves = line.actions.map((a, i) => [a, i]).filter(([a, i]) => i >= at && a.type !== 'setDiceLine' && a.type !== 'freshLuck');
-  const firstNew = moves.findIndex(([a], n) => JSON.stringify(a) !== JSON.stringify(parent.actions[at + n]));
+  const movesOf = actions => actions.map((a, i) => [a, i]).filter(([a, i]) => i >= at && !isLuck(a));
+  const moves = movesOf(line.actions), realMoves = movesOf(parent.actions);
+  const firstNew = moves.findIndex(([a], n) => JSON.stringify(a) !== JSON.stringify(realMoves[n]?.[0]));
   // Step k: both games after k rolls, each at the end of that roll's turn.
   const steps = Array.from({ length: rolled + 1 }, (_, k) => {
     const last = k === rolled;
-    const r = last && firstNew < 0 ? real[at + moves.length] : real[realRolls[k] ?? parent.actions.length];
+    const r = last && firstNew < 0 ? real[moves.length ? realMoves[moves.length - 1][1] + 1 : at] : real[realRolls[k] ?? parent.actions.length];
     const l = last ? line.state : mine[lineRolls[k]];
     return {
       dice: k === 0 ? null : mine[lineRolls[k - 1] + 1].dice,
@@ -150,8 +155,8 @@ export function compareLines(parent, at, line) {
     };
   });
 
-  const split = firstNew >= 0 && at + firstNew < parent.actions.length ? {
-    real: moveText(real, parent.actions, at + firstNew), realAction: parent.actions[at + firstNew],
+  const split = firstNew >= 0 && firstNew < realMoves.length ? {
+    real: moveText(real, parent.actions, realMoves[firstNew][1]), realAction: realMoves[firstNew][0],
     line: moveText(mine, line.actions, moves[firstNew][1]), lineAction: moves[firstNew][0],
   } : null;
 

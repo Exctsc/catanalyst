@@ -5,7 +5,7 @@ import { whatIf, freshBranch } from './game/whatif'
 import { createRng, randomSeed } from './game/rng'
 import { generateBoard } from './game/boardGen'
 import { decodeBoard } from './game/boardCode'
-import { exportGame, importGame, mergeLibrary, openLibrary, takeStored, STORAGE_KEY } from './game/saveFile'
+import { exportGame, importGame, openLibrary, saveLibrary, takeStored, STORAGE_KEY } from './game/saveFile'
 import { encodeShare, decodeShare, shareLink, readShareHash } from './game/shareLink'
 import { createRoom, hostAct, hostReceive, hostLeave, hostReclaim, guestReceive, emptyView } from './game/online'
 import { hostRoom, joinRoom, cleanRoomCode } from './net/peer'
@@ -75,7 +75,7 @@ export default function App() {
   useEffect(() => {
     synced.current ??= new Map(library.games.map(g => [g.id, g.game]))
     try {
-      window.localStorage.setItem(STORAGE_KEY, mergeLibrary(window.localStorage.getItem(STORAGE_KEY), games, currentId, synced.current))
+      saveLibrary(window.localStorage, games, currentId, synced.current)
       for (const g of games) synced.current.set(g.id, g.game)
     } catch {
       // storage unavailable: keep playing without persistence
@@ -219,11 +219,17 @@ export default function App() {
     setGuest(null)
   }
 
-  // The browser's Back goes from a game or the editor to Home, not off the site.
+  // The browser's Back goes from a game or the editor to Home, not off the site,
+  // and the Home button takes the same step back, so it leaves no extra one behind.
+  const shownScreen = useRef(screen)
   useEffect(() => {
-    const inside = Boolean(window.history.state?.inside)
-    if (screen === 'home' && inside) window.history.replaceState(null, '')
+    const inside = Boolean(window.history.state?.inside), moved = shownScreen.current !== screen
+    shownScreen.current = screen
     if (screen !== 'home' && !inside) window.history.pushState({ inside: true }, '')
+    if (screen === 'home' && inside) {
+      if (moved) window.history.back()
+      else window.history.replaceState(null, '') // reloaded in a game, which opens Home
+    }
   }, [screen])
   const onBrowserBack = useEffectEvent(() => {
     if (screen !== 'home' && readShareHash(window.location.hash) === null) goHome()

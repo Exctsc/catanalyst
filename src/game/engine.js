@@ -74,11 +74,12 @@ export function newGame(options) {
 }
 
 // Where each player's turn starts in a replay: [{ turn, player, index }]. Setup
-// is one entry, turn 0 with no player.
-export function playerTurns(states) {
+// is one entry, turn 0 with no player. `stops`: the states to look at, so that
+// one inside a visit to the position editor is not taken for a turn.
+export function playerTurns(states, stops = states.map((_, i) => i)) {
   const turns = [{ turn: 0, player: null, index: 0 }];
-  states.forEach((s, index) => {
-    const last = turns.at(-1);
+  stops.forEach(index => {
+    const s = states[index], last = turns.at(-1);
     if (s.phase === 'play' && (s.turn !== last.turn || s.currentPlayerIndex !== last.player)) turns.push({ turn: s.turn, player: s.currentPlayerIndex, index });
   });
   return turns;

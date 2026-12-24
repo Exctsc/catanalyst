@@ -562,7 +562,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const stopOf = index => stops.findLastIndex(s => s <= index)
   const replayStop = replaying ? stopOf(replayAt) : null
   const seek = stop => setReplayAt(stops[Math.max(0, Math.min(stops.length - 1, stop))])
-  const replayStarts = useMemo(() => (replayStates ? playerTurns(replayStates).map(t => ({ ...t, index: stops.findIndex(s => s >= t.index) })) : []), [replayStates, stops])
+  const replayStarts = useMemo(() => (replayStates ? playerTurns(replayStates, stops).map(t => ({ ...t, index: stops.indexOf(t.index) })) : []), [replayStates, stops])
   // While replaying, everything below renders the historical position read-only.
   const gameState = replaying ? replayStates[replayAt] : game.state
   const [showPips, setShowPips] = useState(false)
@@ -575,8 +575,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     const at = replaying ? replayAt : game.actions.length
     return { states: states.slice(0, at + 1), actions: game.actions.slice(0, at) }
   }, [tab, replayStates, replaying, replayAt, game.options, game.actions])
-  // On a "what if" line: how it stands against the game it was cut from.
-  const parentGame = parent?.game, parentAt = parent?.at
+  // On a "what if" line: how it stands against the game it was cut from. Not in
+  // an online game: it shows every player's cards.
+  const parentGame = online ? null : parent?.game, parentAt = parent?.at
   const cmp = useMemo(() => (parentGame ? compareLines(parentGame, parentAt, game) : null), [parentGame, parentAt, game])
   const [comparing, setComparing] = useState(startAt !== null && startAt === game.actions.length) // a shared line opens on both boards
   const [showing, setShowing] = useState(false) // the big board with every hand
@@ -718,7 +719,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     setBuildMode(null)
     setDevPanel(null)
   }
-  const realTurn = cmp?.turn && !online && !sandbox && !replaying
+  const realTurn = cmp?.turn && !sandbox && !replaying
   const warnings = useMemo(() => (sandbox ? positionWarnings(game.state) : []), [sandbox, game.state])
 
   function handleEndTurn() {
@@ -966,7 +967,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             longestRoad={gameState.longestRoad}
             ownerLabel={ownerLabel}
           />
-          {parent && !sandbox && !replaying && (
+          {parent && !online && !sandbox && !replaying && (
             <WhatIfPanel cmp={cmp} gone={!parentGame} onCompare={() => { setMenuOpen(false); setComparing(true) }} onRetry={onRetry} onParent={onOpenParent} />
           )}
           {online && <OnlinePanel online={online} players={gameState.players} />}

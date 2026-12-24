@@ -107,6 +107,27 @@ export function mergeLibrary(storedText, games, currentId, synced) {
   return JSON.stringify({ version: FILE_VERSION, currentId, old, games: [...added, ...mine] });
 }
 
+// Stores the library's text. If there is no room, the old slot makes way: its games
+// are in the text. Throws, with everything as it was, if that is not enough.
+function store(storage, text) {
+  try {
+    storage.setItem(STORAGE_KEY, text);
+  } catch (full) {
+    const oldText = storage.getItem(OLD_KEY);
+    if (oldText === null) throw full;
+    storage.removeItem(OLD_KEY);
+    try {
+      storage.setItem(STORAGE_KEY, text);
+    } catch {
+      storage.setItem(OLD_KEY, oldText);
+      throw full;
+    }
+  }
+}
+
+export const saveLibrary = (storage, games, currentId, synced) =>
+  store(storage, mergeLibrary(storage.getItem(STORAGE_KEY), games, currentId, synced));
+
 // The library after another tab stored `storedText`: its new games, moves and
 // deletions, except where this tab has moves of its own to save or is hosting
 // the game (`hostedId`). Marks what it takes as synced. The same list if nothing changed.
@@ -136,13 +157,14 @@ function withOldGames(text, oldText) {
   const from = rawLibrary(oldText), lib = rawLibrary(text) ?? { ...from, games: [] };
   const fresh = (from?.games ?? []).filter(e => Array.isArray(e.actions) && lib.old?.[e.id] !== e.actions.length);
   if (!fresh.length) return text;
-  const startsWith = (long, short) => JSON.stringify(long.slice(0, short.length)) === JSON.stringify(short);
+  const startsWith = (long, short) => Array.isArray(short) && Array.isArray(long) && JSON.stringify(long.slice(0, short.length)) === JSON.stringify(short);
   const games = [...lib.games], added = [];
   for (const e of fresh) {
-    const i = games.findIndex(g => g.id === e.id);
-    if (i < 0) added.push(e);
-    else if (startsWith(e.actions, games[i].actions)) games[i] = { ...games[i], actions: e.actions };
-    else if (!startsWith(games[i].actions, e.actions)) added.push({ ...e, id: `${e.id}-old-${e.actions.length}`, name: `${e.name} (other tab)` });
+    // The game, and the copy made if it was once played on differently in both.
+    const copy = `${e.id}-old`, i = games.findIndex(g => (g.id === e.id || g.id === copy) && startsWith(e.actions, g.actions));
+    if (i >= 0) games[i] = { ...games[i], actions: e.actions };
+    else if (!games.some(g => g.id === e.id)) added.push(e);
+    else if (!games.some(g => (g.id === e.id || g.id === copy) && startsWith(g.actions, e.actions))) added.push({ ...e, id: games.some(g => g.id === copy) ? `${copy}-${e.actions.length}` : copy, name: `${e.name} (other tab)` });
   }
   const old = { ...lib.old, ...Object.fromEntries(fresh.map(e => [e.id, e.actions.length])) };
   return JSON.stringify({ ...lib, old, games: [...added, ...games] });
@@ -155,14 +177,9 @@ export function openLibrary(storage) {
   const text = withOldGames(stored, oldText);
   if (text !== stored) {
     try {
-      storage.setItem(STORAGE_KEY, text);
+      store(storage, text);
     } catch {
-      storage.removeItem(OLD_KEY);
-      try {
-        storage.setItem(STORAGE_KEY, text);
-      } catch {
-        storage.setItem(OLD_KEY, oldText);
-      }
+      // no room: play on with what was read
     }
   }
   return parseLibrary(text);

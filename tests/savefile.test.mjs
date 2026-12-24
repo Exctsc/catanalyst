@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { exportGame, importGame, serializeLibrary, parseLibrary, rebuildGame, mergeLibrary, takeStored, openLibrary, STORAGE_KEY, OLD_KEY } from '../src/game/saveFile.js';
+import { exportGame, importGame, serializeLibrary, parseLibrary, rebuildGame, mergeLibrary, takeStored, openLibrary, saveLibrary, STORAGE_KEY, OLD_KEY } from '../src/game/saveFile.js';
 import { applyAction } from '../src/game/engine.js';
 import { generateBoard } from '../src/game/boardGen.js';
 import { createRng } from '../src/game/rng.js';
@@ -127,6 +127,9 @@ saveNew([...lib.games.slice(0, 2), { ...lib.games[2], game: forked }], lib.games
 box.items[OLD_KEY] = oldText([entry('g', playGame({ seed: 9, board }, 25)), entry('late', other)]);
 lib = openLibrary(box);
 check('a game played on in both tabs is kept both ways', lib.games.length === 4 && lib.games.some(e => e.id === 'g' && e.game.actions.length === 21) && lib.games.some(e => e.id !== 'g' && e.name.startsWith('g ') && e.game.actions.length === 25));
+box.items[OLD_KEY] = oldText([entry('g', playGame({ seed: 9, board }, 28)), entry('late', other)]);
+lib = openLibrary(box);
+check('and the old tab\'s copy grows, instead of a new copy at each visit', lib.games.length === 4 && lib.games.filter(e => e.name.startsWith('g ')).map(e => e.game.actions.length).join() === '28');
 box = storage({ [OLD_KEY]: oldText([entry('g', start)]) }); box.setItem(STORAGE_KEY, serializeLibrary([entry('g', later)], 'g'));
 check('an old tab that is behind changes nothing', names(openLibrary(box)) === 'g:21');
 box = storage({ [OLD_KEY]: before }, before.length * 1.5);
@@ -134,6 +137,14 @@ lib = openLibrary(box);
 check('no room for both copies: the games move over', names(lib) === 'g:12,h:30' && names(parseLibrary(box.items[STORAGE_KEY])) === 'g:12,h:30' && !(OLD_KEY in box.items));
 box = storage({ [OLD_KEY]: before }, before.length); // not even that
 check('no room at all: nothing is lost', names(openLibrary(box)) === 'g:12,h:30' && box.items[OLD_KEY] === before);
+box = storage({}, before.length * 2.4);
+box.items[OLD_KEY] = before; lib = openLibrary(box); // both fit, until there is more to save
+saveLibrary(box, [entry('new', playGame({ seed: 9, board }, 60)), ...lib.games], 'new', syncedWith(lib.games));
+check('room runs out while playing: the old slot makes way', names(openLibrary(box)) === 'new:60,g:12,h:30' && !(OLD_KEY in box.items));
+box = storage({ [OLD_KEY]: before, [STORAGE_KEY]: 'x' }, before.length + 1);
+let refused = false;
+try { saveLibrary(box, lib.games, null, new Map()); } catch { refused = true; }
+check('no room even then: says so and leaves the old slot', refused && box.items[OLD_KEY] === before);
 check('a first-time visitor gets an empty library', names(openLibrary(storage())) === '');
 check('a damaged old slot is ignored', names(openLibrary(storage({ [OLD_KEY]: '{nope' }))) === '');
 

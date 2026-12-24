@@ -1,12 +1,12 @@
 // "What if?": branch from any move of a finished game, keep its exact dice,
 // and compare the two lines at the same roll.
 import { isDeepStrictEqual } from 'node:util';
-import { replay, newGame, applyAction, dispatch } from '../src/game/engine.js';
+import { replay, newGame, applyAction, dispatch, branchGame } from '../src/game/engine.js';
 import { whatIf, freshBranch, rollsAfter, compareLines, piecesOnlyIn, moveText, playReal } from '../src/game/whatif.js';
 import { serializeLibrary, parseLibrary, exportGame, importGame } from '../src/game/saveFile.js';
 import { actorOf } from '../src/game/online.js';
 import { DEFAULT_BOARD, VERTEX_TO_HEXES } from '../src/game/gameRules.js';
-import { playGame } from './bot.mjs';
+import { playGame, chooseAction } from './bot.mjs';
 
 let pass = 0, fail = 0;
 function check(name, cond) {
@@ -293,6 +293,30 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
   const typed = applyAction(other, { type: 'sandbox', edit: { op: 'setRobber', hex: 2 } });
   check('real turns: not once this turn went another way', compareLines(real, at, typed).turn === null);
   check('real turns: not with new dice', compareLines(real, at, freshBranch(real, at, 3)).turn === null);
+
+  // A line cut from a "New dice" line, before the point where its luck changed.
+  let lucky = freshBranch(real, at, 3);
+  for (let k = 0; k < 3; k++) for (const n = lucky.state.turn; lucky.state.turn === n && lucky.state.winner === null;) lucky = applyAction(lucky, chooseAction(lucky.state, { traded: true }));
+  let again = whatIf(lucky, at - 4);
+  const rolls = again.state.diceLine.length;
+  for (let c = compareLines(lucky, at - 4, again), k = 0; c.turn && k < 4; k++, c = compareLines(lucky, at - 4, again)) again = playReal(again, c.turn.actions).game;
+  check('real turns: another line\'s new luck is not a move to repeat', again.actions.length > at + 4 && !again.actions.slice(at).some(a => a.type === 'freshLuck') && again.state.diceLine.length > 0 && again.state.diceLine.length < rolls);
+  const repeated = compareLines(lucky, at - 4, { ...again, actions: again.actions.slice(0, at + 3), state: replay(again.options, again.actions.slice(0, at + 3)).states.at(-1) });
+  check('and repeating the moves around it is no split', repeated.split === null);
+
+  // The real game's editor passed the turn over somebody.
+  const start = states => states.findIndex((s, i) => i > 60 && s.phase === 'play' && s.dice === null && !s.robber);
+  const from = start(replay(real.options, real.actions).states);
+  const turnOf = game => { let g = game; do g = applyAction(g, chooseAction(g.state, { traded: true })); while (g.actions.at(-1).type !== 'endTurn'); return g; };
+  let skipped = turnOf(branchGame(real, from));
+  const missed = skipped.state.currentPlayerIndex;
+  skipped = run(skipped, [{ type: 'sandbox', edit: { op: 'setTurn', player: (missed + 1) % 4, rolled: false } }, { type: 'sandbox', edit: { op: 'resume' } }]);
+  skipped = turnOf(turnOf(skipped));
+  let mine = whatIf(skipped, from);
+  mine = playReal(mine, compareLines(skipped, from, mine).turn.actions).game;
+  check('real turns: the player the real game skipped has none', mine.state.currentPlayerIndex === missed && compareLines(skipped, from, mine).turn === null);
+  mine = turnOf(mine);
+  check('real turns: nobody is given another player\'s turn', compareLines(skipped, from, mine).turn === null);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
