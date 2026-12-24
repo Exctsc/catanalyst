@@ -21,10 +21,14 @@
   ports, light), `.g-island` (robber, roads, houses, places to press), `Sea` (surf) and `Lanterns`. A move only draws `.g-island` again.
   Boards that stand still and exported pictures (`savePicture.js`) draw it all in one svg.
 - **On a wide screen the sea runs under everything** and the panels float on it; a phone keeps its bars. `.g-game` is a grid there (last part of
-  `game.css`): the hand and the dev cards on the left, the island over the whole height, players and buttons on the right. `.g-body` and `.g-tray` are
-  `display: contents`. With `.g-foot` (a replay, a win) a strip lies along the bottom. Whatever opens for a choice lies over the log, never over the island.
-- **`Verdict.jsx` is the page behind "What cost the game?"**: `game/headline.js` picks the one line that is said large, `game/viewOf.js` works out how
-  the camera flies to the spot (both tested), the rest are cards. The page opens from the win and from the Analysis tab.
+  `game.css`): the island over the whole height, and one column beside it with the players and the log over the tray, which holds the cards and what
+  they buy. `.g-body` is `display: contents`. With `.g-foot` (a replay, a win) the tray lies along the bottom. Whatever opens for a choice lies over
+  the log, never over the island. In a window under 830 px high the build buttons lie down.
+- **Nothing covers a number.** The robber stands behind his tile's number, his gold runs along the tile's edge, what only the other game has shows
+  through in a dashed line (`piecesOnlyIn` says which piece and whose), and the sums of a win hang over a road (`byRoof`).
+- **`Verdict.jsx` is the page behind "What cost the game?"**: one live island (`Stage`) that plays the line move by move (`playOut` in
+  `game/lineWords.js`) and counts the win, one sentence (`lineSaid`), one button, and the facts as rows with small bars. Pressing a fact shows its
+  place on the island. `game/headline.js` picks the headline (tested). The page opens from the win and from the Analysis tab.
 - **Nothing gives a roll away before the dice lie still**: `useLanded` in `GameScreen.jsx` keeps hands, scores and the log on the state before it.
 - `Twin.jsx` is one island that tears into two along a seam: the comparison (`Compare.jsx`) and the home screen (`Hero.jsx`) use it. The dice
   stand on the seam because both games get the same ones. `compareLines` says per roll what each game was paid (`pays`) and by how much
@@ -32,7 +36,8 @@
 - **The board can be played by keyboard**: Tab to it, arrows go from place to place, Enter presses. `game/cursor.js` picks the place and says it
   aloud (tested); `HexBoard` gathers the places from whatever can be pressed at that moment.
 - Keep `:has()` off `:root` and off anything that wraps the board: it made every step of a replay restyle the whole page.
-- `Dice.jsx` CSS cubes; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx` the replay's strip (data in `game/timeline.js`);
+- `Dice.jsx` CSS cubes, thrown in from the right and in sight from the first frame; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx`
+  the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`);
   `Compare.jsx` both games, one tile a player and the road that forks (`forkSigns`). The strip's signs are drawn once: only the handle knows where the replay stands.
 - What a scrub step does not change must stay the same object: `Land`, `Port`, `Road`, the houses and the log are memoised, and
   the log and the sounds wait while the handle is held.
