@@ -148,6 +148,34 @@ function ToolPicture({ tool, colour }) {
   )
 }
 
+// Whose pieces, and which tool: in the edit panel, and under the board on phones.
+function EditTools({ players, sandbox, setSandbox }) {
+  return (
+    <>
+      <div className="g-row">
+        {players.map((pl, i) => (
+          <button
+            key={pl.id}
+            className={`g-btn${i === sandbox.player ? ' g-btn-primary' : ''}`}
+            style={{ borderColor: pl.colour }}
+            onClick={() => setSandbox({ ...sandbox, player: i })}
+          >
+            {pl.name}
+          </button>
+        ))}
+      </div>
+      <div className="g-whatif-picks g-tools">
+        {Object.entries(SANDBOX_TOOLS).map(([tool, { label }]) => (
+          <button key={tool} className={`g-pick${tool === sandbox.tool ? ' g-pick-on' : ''}`} aria-pressed={tool === sandbox.tool} onClick={() => setSandbox({ ...sandbox, tool })}>
+            <ToolPicture tool={tool} colour={players[sandbox.player].colour} />
+            <b>{label}</b>
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
 // Sandbox editor: pieces are placed by clicking the board with the chosen
 // player and tool; hands, dev cards, knights and the turn are set here.
 // Every change is a recorded sandbox action.
@@ -169,26 +197,7 @@ function SandboxPanel({ state, sandbox, setSandbox, onEdit, onDone }) {
     <>
       <div className="g-side-section">
         <strong>Edit position</strong>
-        <div className="g-row">
-          {state.players.map((pl, i) => (
-            <button
-              key={pl.id}
-              className={`g-btn${i === sandbox.player ? ' g-btn-primary' : ''}`}
-              style={{ borderColor: pl.colour }}
-              onClick={() => setSandbox({ ...sandbox, player: i })}
-            >
-              {pl.name}
-            </button>
-          ))}
-        </div>
-        <div className="g-whatif-picks g-tools">
-          {Object.entries(SANDBOX_TOOLS).map(([tool, { label }]) => (
-            <button key={tool} className={`g-pick${tool === sandbox.tool ? ' g-pick-on' : ''}`} aria-pressed={tool === sandbox.tool} onClick={() => setSandbox({ ...sandbox, tool })}>
-              <ToolPicture tool={tool} colour={p.colour} />
-              <b>{label}</b>
-            </button>
-          ))}
-        </div>
+        <EditTools players={state.players} sandbox={sandbox} setSandbox={setSandbox} />
         <span className="g-dim">{SANDBOX_TOOLS[sandbox.tool].hint}</span>
       </div>
 
@@ -852,7 +861,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   )
 
   return (
-    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying ? ' g-replaying' : ''}`}>
+    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying || sandbox ? ' g-replaying' : ''}`}>
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home" aria-label="Home">⬡<span className="g-brand-text"> Catanalyst</span></button>
         <span className="g-turn" style={{ color: currentPlayer.colour }}>{currentPlayer.name}'s turn</span>
@@ -1095,6 +1104,16 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
         {/* Phones: replay controls sit under the board, not over it in the menu. */}
         {replaying && <div className="g-phone-only g-replay-tray">{replayPanel}</div>}
+        {sandbox && (
+          <div className="g-phone-only g-replay-tray g-edit-tray">
+            <EditTools players={gameState.players} sandbox={sandbox} setSandbox={setSandbox} />
+            <div className="g-row g-replay-end">
+              <button className="g-btn" onClick={() => setMenuOpen(true)}>Cards and turn</button>
+              {canUndo && <button className="g-btn" onClick={handleUndo}>↶ Undo</button>}
+              <button className="g-btn g-btn-primary" onClick={() => finishSandbox([])}>Done</button>
+            </div>
+          </div>
+        )}
 
         <div className="g-hand">
           {viewer && RESOURCES.map(r => <ResourceCard key={r} resource={r} count={viewer.resources[r]} />)}

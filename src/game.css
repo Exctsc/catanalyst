@@ -1115,8 +1115,8 @@ a.g-btn {
   .g-home-card .g-side-section { padding: 14px; font-size: 15.5px; }
   .g-home-card .g-side-section strong { font-size: 18px; }
   .g-home-card .g-btn { font-size: 15.5px; padding: 10px 14px; }
-  .g-home-top { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
-  .g-home-board { flex: none; width: 210px; align-self: center; }
+  .g-edit-tray { display: flex; flex-direction: column; gap: 8px; }
+  .g-edit-tray > .g-row:first-child .g-btn { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
   .g-home-card h1 { font-size: 32px; }
   .g-field select, .g-field input[type='text'] { min-width: 0; width: 100%; }
   .g-home-card .g-field select, .g-home-card .g-field input[type='text'] { font-size: 16px; }
@@ -1256,14 +1256,20 @@ a.g-btn {
   .g-both-score > div { font-size: 13px; padding: 4px 2px; }
   .g-both-vp { font-size: 20px; }
   .g-both-roll { min-width: 0; font-size: 14px; }
+  .g-home-top { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
+  .g-home-top > div:first-child { flex: none; }
+  .g-home-board { flex: none; width: 180px; align-self: center; }
   .g-board-top { top: 8px; right: 8px; }
   .g-board-top .g-btn { padding: 7px 12px; font-size: 14px; }
   .g-show-main { flex-direction: column; padding: 8px; gap: 8px; overflow-y: auto; }
   .g-show-main .g-both-board { flex: 0 0 46svh; }
-  .g-show-players { flex: none; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .g-show-players { flex: none; width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .g-show-players .g-rcards { gap: 2px; }
+  .g-show-players .g-rcard-art { width: 100%; min-width: 0; }
+  .g-show-players .g-rcard-art svg { width: 100%; }
   .g-show-players section { padding: 6px 8px; }
   .g-show-players h2 { font-size: 15px; }
-  .g-show-players .g-rcard { width: 28px; }
+  .g-show-players .g-rcard { min-width: 0; padding: 0; }
   .g-show-players .g-rcard-count { font-size: 15px; }
   .g-show-text { font-size: 14px; }
 }
