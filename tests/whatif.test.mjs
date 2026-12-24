@@ -269,6 +269,7 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
   check('real turns: always the turn of the player to move', players);
 
   // Change one thing, then let everyone else play as they did.
+  let counted = true, byHand = 0; // turns since the change, and how many went as they really did
   let fits = 0, stopped = 0, honest = true, sameRolls = true, asked = true;
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const real = playGame({ seed, diceMode: 'balanced' });
@@ -276,12 +277,16 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
     const at = real.actions.findIndex((a, i) => i > 60 && ['upgradeToCity', 'placeSettlement', 'buyDevCard'].includes(a.type));
     let line = applyAction(whatIf(real, at), { type: 'endTurn' }); // did not build it
     if (typeof line === 'string') continue;
+    let whole = 0, all = 0;
     for (let k = 0; k < 40 && line.state.winner === null; k++) {
-      const { turn } = compareLines(real, at, line);
-      if (!turn) { [line] = quietTurn(line.state.dice ? run(line, [{ type: 'endTurn' }]) : line); if (typeof line === 'string') break; continue; }
+      const c = compareLines(real, at, line), { turn } = c;
+      if (c.split && line.actions.at(-1).type === 'endTurn') { counted &&= c.since.same === whole && c.since.all === all; if (whole < all) byHand++; }
+      if (!turn) { [line] = quietTurn(line.state.dice ? run(line, [{ type: 'endTurn' }]) : line); if (typeof line === 'string') break; all++; continue; }
       const { game, done, problem } = playReal(line, turn.actions);
       honest &&= isDeepStrictEqual(done, turn.actions.slice(0, done.length)) && done.length > 0 && isDeepStrictEqual(game.state, replay(game.options, game.actions).states.at(-1));
       asked &&= (problem === null) === (done.length === turn.actions.length);
+      all++;
+      if (!problem) whole++;
       if (problem) { stopped++; asked &&= compareLines(real, at, game).turn === null; } else fits++;
       line = game;
       if (problem) { while (line.state.robber) line = quietRobber(line); line = applyAction(line, { type: 'endTurn' }); if (typeof line === 'string') break; }
@@ -291,6 +296,7 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
     sameRolls &&= got.slice(0, cut.length).every((d, i) => isDeepStrictEqual(d, cut[i]));
   }
   check(`real turns: after a change most still fit (${fits} did, ${stopped} stopped part way)`, fits > 60 && stopped > 0);
+  check(`real turns: how many since the change were real is counted (${byHand} mixed)`, counted && byHand > 0);
   check('real turns: what is played is exactly the real moves, in order', honest);
   check('real turns: a stop says why, and is not offered again', asked);
   check('real turns: on the real rolls', sameRolls);

@@ -70,6 +70,15 @@ function turnsAfter(states, actions, at) {
   return turns;
 }
 
+// The whole turns after the one with the first new move, and how many of them went
+// move for move as in the real game: the rest is somebody's own play, not the change.
+function sinceSplit(real, realActions, mine, lineActions, at) {
+  const then = turnsAfter(real, realActions, at), now = turnsAfter(mine, lineActions, at).slice(0, -1);
+  const same = now.map((t, i) => JSON.stringify(t) === JSON.stringify(then[i])), split = same.indexOf(false);
+  const after = split < 0 ? [] : same.slice(split + 1);
+  return { same: after.filter(Boolean).length, all: after.length };
+}
+
 // The rest of this turn the way it went in the real game, as { player, actions },
 // for a line that has not done anything else in it. Turns match by how many have
 // passed since the cut. Null if there is none, it was somebody else's (the editor can
@@ -183,6 +192,7 @@ export function compareLines(parent, at, line) {
     sameDice,
     turn: next?.actions ? next : null,
     turnProblem: next?.problem ?? null,
+    since: sinceSplit(real, parent.actions, mine, line.actions, at),
     rolled,
     dice: realRolls.map(i => real[i + 1].dice),
     split,
