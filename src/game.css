@@ -570,8 +570,8 @@ span.g-log-turn { margin-left: auto; color: var(--g-text-dim); font-size: 16px; 
 .g-hero-dice .g-die { --half: 29px; width: 58px; height: 58px; }
 .g-hero-dice .g-die::before { left: 4px; top: 44px; width: 70px; height: 24px; }
 .g-hero-dice .g-dice-total { display: none; }
-.g-hero-press { display: block; width: max-content; margin: 14px auto 0; padding: 4px 18px 7px; border-radius: 18px; background: #fff7e2; color: #17242c; font-size: 20px; font-weight: 800; line-height: 1.15; transition: transform 0.12s; }
-.g-hero-dice:hover .g-hero-press { transform: translateY(2px); background: #ffd873; }
+.g-hero-press { display: block; width: max-content; margin: 14px auto 0; padding: 4px 18px 7px; border-radius: 18px; background: #fff7e2; color: #17242c; font-size: 20px; font-weight: 800; line-height: 1.15; }
+.g-hero-dice:hover .g-hero-press { background: #ffd873; }
 .g-hero-dice:hover .g-tilt { transform: rotateX(-30deg) rotateY(30deg); }
 .g-tilt { transition: transform 0.25s; }
 .g-home-card { width: 100%; max-width: 1400px; margin: 0 auto; padding: 44px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 48px; font-size: 19px; }
@@ -1179,7 +1179,17 @@ a.g-btn {
 
 /* ---------- What if: branch on the same dice, and compare ---------- */
 .g-dev-inputs { flex-direction: column; align-items: stretch; }
-.g-dev-inputs label { justify-content: space-between; }
+.g-dev-inputs label { justify-content: space-between; text-transform: none; }
+.g-dev-inputs label > span { display: inline-flex; align-items: center; gap: 8px; }
+.g-seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.g-seats .g-pick { min-width: 0; padding: 6px 2px 8px; }
+.g-seats .g-pick b { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.g-modal-row:has(.g-count-res) { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 0; border: 0; background: none; }
+.g-count-res .g-mini-art { width: 100%; height: 42px; border-radius: 8px; }
+.g-count-res .g-mini-art svg { width: 40px; height: 32px; }
+.g-modal-row .g-count-res { flex-direction: column; gap: 6px; min-width: 0; }
+.g-side-section .g-modal-row input[type='number'] { width: 56px; min-height: 38px; font: inherit; font-size: 18px; font-weight: 800; text-align: center; }
+.g-side-section .g-modal-row .g-count-res input { width: 100%; box-sizing: border-box; }
 .g-rename { width: 100%; padding: 8px; font-size: 16px; }
 .g-game-name .g-warning { display: block; margin-top: 6px; }
 .g-seat { display: flex; align-items: center; padding: 6px; font-size: 18px; }

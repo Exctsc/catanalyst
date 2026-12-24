@@ -25,7 +25,7 @@ import { closestLoser } from '../game/headline'
 import Timeline from './Timeline'
 import Dice, { TUMBLE } from './Dice'
 import Icon from './Icons'
-import { ResourceCard, CardPicker, Bundle, CostCards, MiniHand, TradePanel } from './Cards'
+import { ResourceCard, CardPicker, Bundle, CostCards, MiniHand, TradePanel, CardFace } from './Cards'
 import {
   Settlement, City, TradeIcon, DevCardIcon, RoadIcon, DiceIcon, HourglassIcon, Robber,
 } from './BoardArt'
@@ -35,11 +35,6 @@ import {
 import { soundsForTransition } from '../audio/gameSounds'
 
 const RESOURCES = ['brick', 'wood', 'ore', 'wheat', 'sheep']
-
-// Matches the --res-* CSS vars; used for the resource chips and hand cards.
-const RESOURCE_COLOR = {
-  brick: '#c1440e', wood: '#228b22', ore: '#8c8c8c', wheat: '#e8b923', sheep: '#7dc855',
-}
 
 // Dev card display metadata. `playable: false` cards (Victory Point) are never
 // actively played — they count silently toward the owner's own win total.
@@ -123,15 +118,6 @@ function AudioControls() {
   )
 }
 
-function ResourceChip({ resource, size = 16 }) {
-  return (
-    <span
-      title={resource}
-      style={{ display: 'inline-block', width: size, height: size, borderRadius: 4, background: RESOURCE_COLOR[resource] }}
-    />
-  )
-}
-
 const ANY_MOVE = 'Build, trade, or end your turn'
 
 function DiscardPanel({ player, required, onConfirm }) {
@@ -157,8 +143,8 @@ const EMPTY_HAND = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 }
 // Small number inputs, one per key (resources by default), capped at `max[k]` when given.
 function CountInputs({ counts, max, onChange, keys = RESOURCES }) {
   return keys.map(r => (
-    <label key={r} title={DEV_META[r]?.label ?? r}>
-      {DEV_META[r] ? <span>{DEV_META[r].icon} {DEV_META[r].label}</span> : <ResourceChip resource={r} size={14} />}
+    <label key={r} title={DEV_META[r]?.label ?? r} className={DEV_META[r] ? undefined : 'g-count-res'}>
+      {DEV_META[r] ? <span><Icon name={DEV_META[r].icon} /> {DEV_META[r].label}</span> : <CardFace card={r} />}
       <input
         type="number"
         min={0}
@@ -197,15 +183,16 @@ function ToolPicture({ tool, colour }) {
 function EditTools({ players, sandbox, setSandbox, tracing, onTrace }) {
   return (
     <>
-      <div className="g-row">
+      <div className="g-seats">
         {players.map((pl, i) => (
           <button
             key={pl.id}
-            className={`g-btn${i === sandbox.player ? ' g-btn-primary' : ''}`}
-            style={{ borderColor: pl.colour }}
+            className={`g-pick${i === sandbox.player ? ' g-pick-on' : ''}`}
+            aria-pressed={i === sandbox.player}
             onClick={() => setSandbox({ ...sandbox, player: i, draft: {} })}
           >
-            {pl.name}
+            <ToolPicture tool="build" colour={pl.colour} />
+            <b>{pl.name}</b>
           </button>
         ))}
       </div>
@@ -272,14 +259,14 @@ function SandboxPanel({ tracing, onTrace, state, warnings, sandbox, setSandbox, 
         <label className="g-field">Name
           <input type="text" value={draft.name ?? p.name} maxLength={NAME_MAX} onChange={e => setDraft({ ...draft, name: e.target.value })} />
         </label>
-        <strong style={{ color: p.colour }}>{p.name}: cards</strong>
+        <strong>{p.name}: cards</strong>
         <div className="g-modal-row">
           <CountInputs counts={hand} onChange={h => setDraft({ ...draft, hand: h })} />
         </div>
-        <strong style={{ color: p.colour }}>{p.name}: dev cards</strong>
+        <strong>{p.name}: dev cards</strong>
         <div className="g-modal-row g-dev-inputs">
           <CountInputs counts={dev} onChange={d => setDraft({ ...draft, dev: d })} keys={DEV_ORDER} />
-          <label><span>⚔️ Knights already played</span>
+          <label><span><Icon name="sword" /> Knights already played</span>
             <input type="number" min={0} value={knights} aria-label="Knights played"
               onChange={e => setDraft({ ...draft, knights: Math.max(0, Math.floor(+e.target.value || 0)) })} />
           </label>
