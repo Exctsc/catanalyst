@@ -7,7 +7,8 @@ import { MiniHand } from './Cards'
 import { Change, DicePair } from './WhatIf'
 import Icon from './Icons'
 
-// One board with its score and hands. What the other game does not have stands in gold.
+// One board with its score and hands. What the other game does not have stands in gold, and
+// what only the other one has is an empty place.
 function Side({ kind, title, text, state, rows, against, other, otherRows, live }) {
   return (
     <section className={`g-both-side g-both-${kind}`} aria-label={title}>
@@ -15,7 +16,7 @@ function Side({ kind, title, text, state, rows, against, other, otherRows, live 
         <h2>{title}{state.winner !== null && <span style={{ color: state.players[state.winner].colour }}> <Icon name="trophy" /> {state.players[state.winner].name}</span>}</h2>
         {text && <p>{text}</p>}
       </header>
-      <div className="g-both-board"><HexBoard board={state.board} hidden={state.hidden} robberHex={state.robberHex} halos={piecesOnlyIn(state, other)} live={live} {...boardPieces(state)} /></div>
+      <div className="g-both-board"><HexBoard board={state.board} hidden={state.hidden} robberHex={state.robberHex} halos={piecesOnlyIn(state, other)} ghosts={piecesOnlyIn(other, state)} live={live} {...boardPieces(state)} /></div>
       <div className="g-both-score">
         {rows.map((r, i) => (
           <div key={i} style={{ '--who': state.players[i].colour }} title={state.players[i].name}>
@@ -44,6 +45,9 @@ function Fork({ cmp, who, at, onAt }) {
   const back = steps.map((s, k) => [sx(k), y(s.rows[who].real.vp)]).reverse()
   const between = `${line}V${back[0][1]}${back.slice(1).map(([bx, by]) => `H${bx}V${by}`).join('')}Z`
   const gap = now.line.vp - now.real.vp
+  // The two names at the end stand apart even where the points are close.
+  const last = steps.at(-1).rows[who], middle = (y(last.line.vp) + y(last.real.vp)) / 2, apart = Math.max(13, Math.abs(y(last.line.vp) - y(last.real.vp)) / 2) * (last.line.vp < last.real.vp ? -1 : 1)
+  const ends = { line: middle - apart, real: middle + apart }
   return (
     <div className="g-fork" style={{ '--who': colour, '--cut': cut / 1000, '--at': (rolled ? sx(at) : 1000) / 1000 }}>
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
@@ -56,13 +60,12 @@ function Fork({ cmp, who, at, onAt }) {
       <span className="g-fork-cut"><b><Icon name="fork" /> {cmp.split?.turn ? `Turn ${cmp.split.turn}` : 'Here'}</b></span>
       <span className="g-fork-past">The same game</span>
       {rolled > 0 && <span className="g-strip-head"><i /></span>}
-      <span className="g-fork-end g-fork-line" style={{ top: `${y(steps.at(-1).rows[who].line.vp) + (gapAt(steps, who) === 0 ? -9 : 0)}%` }}>What if {steps.at(-1).rows[who].line.vp}</span>
-      <span className="g-fork-end g-fork-real" style={{ top: `${y(steps.at(-1).rows[who].real.vp) + (gapAt(steps, who) === 0 ? 12 : 0)}%` }}>Real {steps.at(-1).rows[who].real.vp}</span>
+      <span className="g-fork-end g-fork-line" style={{ top: `${ends.line}%` }}>What if {last.line.vp}</span>
+      <span className="g-fork-end g-fork-real" style={{ top: `${ends.real}%` }}>Real {last.real.vp}</span>
       {rolled > 0 && <input type="range" min={0} max={rolled} value={at} onChange={e => onAt(+e.target.value)} aria-label="Roll" aria-valuetext={`Roll ${at} of ${rolled}: ${name} has ${now.line.vp} points, ${now.real.vp} in the real game`} />}
     </div>
   )
 }
-const gapAt = (steps, who) => steps.at(-1).rows[who].line.vp - steps.at(-1).rows[who].real.vp
 
 // Stepped roll by roll. `shared`: just opened from a link.
 export default function CompareBoards({ cmp, shared = false, note = null, onClose }) {

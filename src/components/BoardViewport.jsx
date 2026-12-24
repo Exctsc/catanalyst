@@ -88,6 +88,7 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
     const frame = frameRef.current;
     if (!frame) return;
 
+    let rest = null;
     function onWheel(event) {
       event.preventDefault(); // no page scroll, no browser pinch-zoom
       const rect = frame.getBoundingClientRect();
@@ -97,10 +98,14 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
       setView(v => zoomAt(v, v.zoom * factor, point, sizeRef.current, contentRef.current));
       fittedRef.current = false;
       dismissHint();
+      // Kept as one picture while it moves, drawn sharp again once it rests.
+      frame.classList.add('g-board-moving');
+      clearTimeout(rest);
+      rest = setTimeout(() => frame.classList.remove('g-board-moving'), 160);
     }
 
     frame.addEventListener('wheel', onWheel, { passive: false });
-    return () => frame.removeEventListener('wheel', onWheel);
+    return () => { clearTimeout(rest); frame.removeEventListener('wheel', onWheel); };
   }, [dismissHint]);
 
   // Swallow the click that ends a drag, before it reaches the board, so panning

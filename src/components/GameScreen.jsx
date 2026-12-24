@@ -7,7 +7,7 @@ import { NOTE_MAX } from '../game/shareLink'
 import { DEV_META, DEV_ORDER } from './devMeta'
 import ShowBoard from './ShowBoard'
 import { PIECE_LIMITS, vpCardCount } from '../game/gameActions'
-import { keyMoments, momentMark } from '../game/moments'
+import { keyMoments, worthALook } from '../game/moments'
 import { parseDiceScript, formatDiceQueue, DICE_LABELS } from '../game/dice'
 import {
   openIntersectionPips, playerPips, expectedPerRoll, rollHistogram, incomeBreakdown, GAIN_KEYS, LOSS_KEYS,
@@ -204,7 +204,7 @@ function EditTools({ players, sandbox, setSandbox, tracing, onTrace }) {
 
 // What the rules would not allow in the position being edited; ringed on the board.
 function Warnings({ list }) {
-  return list.map(w => <span key={w.text} className="g-warning">⚠️ {w.text}</span>)
+  return list.map(w => <span key={w.text} className="g-warning">{w.text}</span>)
 }
 
 // Sandbox editor: pieces are placed by clicking the board with the chosen
@@ -281,16 +281,9 @@ function SandboxPanel({ tracing, onTrace, state, warnings, sandbox, setSandbox, 
 }
 
 // Beside a replay: what just happened, what comes next, and starting another line from here.
-function ReplayPanel({ at, starts, moments, players, last, next, dice, onSeek, onWhatIf, onShare, onExit }) {
-  const currentTurn = starts.findLast(t => t.index <= at)
-  const mark = t => { const m = moments.find(x => x.turn === t.turn && x.player === t.player); return m ? ` · ${momentMark(m)}` : '' }
+function ReplayPanel({ last, next, dice, onWhatIf, onShare, onExit }) {
   return (
     <div className="g-side-section">
-      <div className="g-row g-replay-head">
-        <select value={currentTurn?.index ?? 0} onChange={e => onSeek(+e.target.value)} aria-label="Jump to a turn">
-          {starts.map((t, i) => <option key={i} value={t.index}>{t.turn === 0 ? 'Setup' : `Turn ${t.turn}: ${players[t.player].name}${mark(t)}`}</option>)}
-        </select>
-      </div>
       <div className="g-moves">
         {last && <span><b>Just now</b>{last}</span>}
         {next && <span><b>Next</b>{next}</span>}
@@ -647,7 +640,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     const at = replaying ? replayAt : game.actions.length // cut at the replay position, if any
     return { states: allStates.slice(0, at + 1), actions: game.actions.slice(0, at) }
   }, [tab, allStates, replaying, replayAt, game.actions])
-  const moments = useMemo(() => (allStates && !online ? keyMoments(allStates, game.actions) : []), [allStates, online, game.actions])
+  const moments = useMemo(() => (allStates && !online ? worthALook(keyMoments(allStates, game.actions), allStates) : []), [allStates, online, game.actions])
   // On a "what if" line: how it stands against the game it was cut from. Not in
   // an online game: it shows every player's cards.
   const parentGame = online ? null : parent?.game, parentAt = parent?.at
@@ -1001,11 +994,6 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
   const replayPanel = replaying && (
     <ReplayPanel
-      at={replayStop}
-      starts={replayStarts}
-      moments={moments}
-      players={gameState.players}
-      onSeek={seek}
       last={moveText(replayStates, game.actions, replayAt - 1)}
       next={moveText(replayStates, game.actions, replayAt)}
       dice={gameState.dice?.die1 ? gameState.dice : null}
@@ -1061,8 +1049,13 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       </div>
 
       <div className="g-body">
-        <main className="g-center">
-          {rings && <div className="g-toast g-toast-ok" role="status">{rings.text} {rings.play && <button className="g-btn" onClick={() => { const error = onWhatIf(replayAt, false, rings.play); if (error) setMessage(error) }}><Icon name="on" size={15} /> Play it out</button>}</div>}
+        <main className={`g-center${rings ? ' g-telling' : ''}`}>
+          {rings && (
+            <div className="g-told" role="status">
+              <span>{rings.text}</span>
+              {rings.play && <button className="g-btn g-btn-primary" onClick={() => { const error = onWhatIf(replayAt, false, rings.play); if (error) setMessage(error) }}><Icon name="on" size={15} /> Play it out</button>}
+            </div>
+          )}
           {copied && <div className="g-toast g-toast-ok" role="status">{copied} <button className="g-btn" onClick={() => { setCopied(null); setNoting(true) }}><Icon name="note" size={16} /> Add a note</button></div>}
           {noting && (
             <form className="g-toast g-copy-link" onSubmit={e => { e.preventDefault(); copyLinkWith(e.target.elements.note.value) }}>

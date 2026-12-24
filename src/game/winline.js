@@ -276,7 +276,8 @@ export function twoTurns(state, made, check, work) {
 //   { odds: 1, line }                   a sure win: the moves, in order. `counted`: { resource, n } if it
 //                                       takes a Monopoly on cards only a player who counted would know of
 //   { odds: 0 to 1, line, gamble, was } a chance: the moves, and what has to come. `gamble` is
-//                                       { kind: 'card', n } dev cards bought, or { kind: 'steal', victim, cards }.
+//                                       { kind: 'card', n } dev cards bought, or { kind: 'steal', victim, cards },
+//                                       with how many of the cards it could be are `good`: { good, of }.
 //                                       `was`: whether it would have come, with the real luck of this game
 //   { odds: null }                      not sure: too many lines to look at them all
 // `real`: with the luck this game really had, so a chance counts only if it would have come.
@@ -326,7 +327,7 @@ export function bestWin(state, options = {}) {
       const odds = atLeast(need, most, good, unseen.length);
       if (odds <= (chance?.odds ?? 0) + 1e-9) return;
       const [paid] = payments(n.hand, n.bank, COST.card.map(x => x * most), n.rates, n.wild);
-      if (paid) chance = { odds, line: [...find.lineTo({ ...n, picks: [...n.picks, ...paid.picks] }), ...paid.trades.map(([give, get]) => ({ type: 'bankTrade', player: me, give: RES[give], receive: RES[get] })), ...Array(most).fill({ type: 'buyDevCard', player: me })], gamble: { kind: 'card', n: most, need } };
+      if (paid) chance = { odds, line: [...find.lineTo({ ...n, picks: [...n.picks, ...paid.picks] }), ...paid.trades.map(([give, get]) => ({ type: 'bankTrade', player: me, give: RES[give], receive: RES[get] })), ...Array(most).fill({ type: 'buyDevCard', player: me })], gamble: { kind: 'card', n: most, need, good, of: unseen.length } };
     });
     if (real && w === TOO_MANY) unsure = true;
   }
@@ -396,7 +397,7 @@ function afterRobber(state, find, options) {
     const odds = total(good.map(r => hand[r])) / total(hand), card = odds === 1 ? stolenFrom(state, spot, me) : good.reduce((a, b) => (hand[b] > hand[a] ? b : a));
     const w = { ...won[card], odds, line: [...place(spot), ...(won[card]?.line ?? [])] };
     if (odds === 1) { if (wins(state, w.line, me)) return w; unsure = true; }
-    else if (odds > (chance?.odds ?? 0)) chance = { ...w, gamble: { kind: 'steal', victim: spot.victim, cards: good.map(r => RES[r]), card: RES[card] } };
+    else if (odds > (chance?.odds ?? 0)) chance = { ...w, gamble: { kind: 'steal', victim: spot.victim, cards: good.map(r => RES[r]), card: RES[card], good: total(good.map(r => hand[r])), of: total(hand) } };
   }
   if (unsure) return { odds: null };
   return chances && chance ? { ...chance, was: wins(state, chance.line, me) } : null;
@@ -463,27 +464,49 @@ const lead = (state, { victim }) => (victim === null ? -1 : state.players[victim
 
 const NEWS = ['roll', 'discard', 'steal', 'moveRobber', 'buyDevCard', 'acceptTrade', 'sandbox'];
 
-// All of one player's turns: { sure, maybe, unsure, turns, again }. `sure`: the first turn they could
-// have won, as bestWin says it plus { index, turn }; `again`: the later turns they could have too;
-// `maybe`: if there was none, their best chance; `unsure`: turns with too many lines to be sure about.
+// The best win from where the game stood after `i` moves, null also where that is no moment to decide.
+function winAt(states, actions, player, i) {
+  const s = states[i];
+  // Everyone else throws away first, as they really did: it changes nothing for this player.
+  const others = s.robber?.stage === 'discard' && s.robber.pending.includes(player) ? s.robber.pending.filter(p => p !== player).map(p => actions.find((a, k) => k >= i && a.type === 'discard' && a.player === p)) : [];
+  if (others.includes(undefined)) return null;
+  const win = bestWin(others.reduce((x, a) => dispatch(x, a), s));
+  return win?.line && others.length ? { ...win, line: [...others, ...win.line] } : win;
+}
+
+// All of one player's turns: { sure, maybe, unsure, turns, wins }. `wins`: every turn they could
+// have won, as bestWin says it plus { index, turn }; `sure`: the first of those; `maybe`: if there
+// was none, their best chance; `unsure`: turns with too many lines to be sure about.
+// States without news (own builds, trades and played cards) are not looked at: whatever wins
+// from there won before it too.
 export function missedWins(states, actions, player, from = 0) {
-  const out = { sure: null, maybe: null, unsure: [], turns: 0, again: [] };
+  const out = { sure: null, maybe: null, unsure: [], turns: 0, wins: [] };
   let turn = -1, seen = false;
   states.forEach((s, i) => {
     if (i < from || i >= actions.length || s.phase !== 'play' || s.currentPlayerIndex !== player || s.winner !== null) return;
     const starts = i === from || states[i - 1].phase !== 'play' || states[i - 1].currentPlayerIndex !== player || actions[i - 1].type === 'endTurn';
     if (starts) { out.turns++; seen = false; turn = s.turn; }
     if (seen || !(starts || NEWS.includes(actions[i - 1].type)) ) return;
-    // Everyone else throws away first, as they really did: it changes nothing for this player.
-    const others = s.robber?.stage === 'discard' && s.robber.pending.includes(player) ? s.robber.pending.filter(p => p !== player).map(p => actions.find((a, k) => k >= i && a.type === 'discard' && a.player === p)) : [];
-    if (others.includes(undefined)) return;
-    const win = bestWin(others.reduce((x, a) => dispatch(x, a), s));
+    const win = winAt(states, actions, player, i);
     if (!win) return;
-    if (others.length && win.line) win.line = [...others, ...win.line];
     if (win.odds === null) { if (!out.unsure.includes(turn)) out.unsure.push(turn); return; }
     if (win.odds < 1) { if (win.odds > (out.maybe?.odds ?? 0)) out.maybe = { ...win, index: i, turn }; return; }
     seen = true;
-    if (out.sure) out.again.push(turn); else out.sure = { ...win, index: i, turn };
+    out.wins.push({ ...win, index: i, turn });
   });
+  out.sure = out.wins[0] ?? null;
   return out;
+}
+
+// The same win where it was still there last: { ...win, index, instead }. Whatever they had done by
+// then had not cost it, so the line holds only what was still to do. `instead`: what really
+// came from there to the end of the turn.
+export function lastCall(states, actions, player, win) {
+  let end = win.index;
+  while (end < actions.length - 1 && actions[end].type !== 'endTurn') end++;
+  for (let i = end; i >= win.index; i--) {
+    const s = states[i], now = i === win.index ? win : s.currentPlayerIndex === player && s.winner === null ? winAt(states, actions, player, i) : null;
+    if (now?.odds >= win.odds) return { ...now, turn: win.turn, index: i, instead: actions.slice(i, end) };
+  }
+  return null;
 }

@@ -89,12 +89,13 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   check('the winner has nobody to compare with', none);
 
   // One point short: with just the cards it names, the last turn would have won it.
-  let short = 0, enough = true, needed = true, only9 = true, missed = 0, really = true, honestly = true, few = true;
+  let short = 0, enough = true, needed = true, only9 = true, missed = 0, really = true, plain = true, honestly = true, few = true;
   for (let seed = 1; seed <= 90; seed++) {
     const g = playGame({ seed, diceMode: 'balanced' }), { states } = replay(g.options, g.actions);
     for (let player = 0; player < 4; player++) for (const s of kindOf(reasons(states, g.actions, player), 'missed')) {
       missed++;
       really &&= s.line.length > 0 && s.line.reduce((x, a) => dispatch(x, a), states[s.index]).winner === player && states[s.index].turn === s.turn;
+      plain &&= s.again.every(w => w.line.length >= s.line.length && w.turn !== s.turn);
     }
     for (let player = 0; player < 4; player++) for (const s of kindOf(reasons(states, g.actions, player), 'short')) {
       // No trade at the bank would have done it, or it was not short.
@@ -112,6 +113,7 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   check(`one point short: those cards would have won it on the last turn (${short})`, short > 1 && enough);
   check('and no trade at the bank would have brought them', honestly);
   check(`a win that was there is named (${missed})`, missed > 1 && really);
+  check('and the turn with the fewest moves to it comes first', plain);
   check('and no card it names was there already', needed);
   check('and only when it was close: one or two cards', few);
   check('only for someone on nine points when that turn ended', only9);
@@ -211,7 +213,8 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
       const could = states.find((s, i) => i < g.actions.length && s.phase === 'play' && s.currentPlayerIndex === player && points(s, player) >= 6 && winsWith(s, player, false))?.turn;
       const [missed] = kindOf(reasons(states, g.actions, player), 'missed');
       if (could) theirs++;
-      if (missed?.turn !== could) wrong.push([seed, player, '-', 'missed win at', missed?.turn, 'but', could]);
+      const first = missed && Math.min(missed.turn, ...missed.again.map(w => w.turn));
+      if (first !== could) wrong.push([seed, player, '-', 'missed win at', first, 'but', could]);
     }
   }
   check(`the first win they let go is found (${theirs})`, theirs > 4 && !wrong.some(w => w[3] === 'missed win at'));

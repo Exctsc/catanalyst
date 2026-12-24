@@ -1,7 +1,7 @@
 // Every win a player had in their hands in one turn, however many builds it takes.
 // Checked against a slow search that knows nothing but the rules: it presses every button.
 import { newGame, applyAction, dispatch, replay } from '../src/game/engine.js';
-import { bestWin, missedWins } from '../src/game/winline.js';
+import { bestWin, missedWins, lastCall } from '../src/game/winline.js';
 import { vpCardCount } from '../src/game/gameActions.js';
 import { EDGES, VERTICES, VERTEX_ADJACENCY } from '../src/game/gameRules.js';
 import { playGame, chooseAction } from './bot.mjs';
@@ -59,7 +59,7 @@ const spot = road(0, far[5], next); // a road that ends on a free corner
   check('before the roll there is no city to build yet', bestWin(position(false, ...seven, ...knights, give(0, { ore: 3, wheat: 2 }))) === null);
   // One ore short: the robbed player holds an ore and three sheep.
   const luck = position(true, ...seven, ...knights, give(0, { ore: 2, wheat: 2 }), place(1, far[8]), give(1, { ore: 1, sheep: 3 })), l = bestWin(luck);
-  check('a card that must be the right one is no sure win: one in four', l?.odds === 0.25 && l.gamble.kind === 'steal' && l.gamble.victim === 1 && l.gamble.cards.join() === 'ore');
+  check('a card that must be the right one is no sure win: one in four', l?.odds === 0.25 && l.gamble.kind === 'steal' && l.gamble.victim === 1 && l.gamble.cards.join() === 'ore' && l.gamble.good / l.gamble.of === 0.25);
   check('unless it is all they hold', bestWin(position(true, ...seven, ...knights, give(0, { ore: 2, wheat: 2 }), place(1, far[8]), give(1, { ore: 4 })))?.odds === 1);
 }
 {
@@ -143,7 +143,7 @@ check(`${found} sure wins, ${two} of them with two builds or more, up to ${most}
     for (let a; game.actions.length < 4000 && (a = chooseAction(game.state, memo));) game = applyAction(game, a.player === player && blind(a, game.state) ? { type: 'endTurn' } : a);
     return game;
   };
-  let sure = 0, first = true, none = true, turns = 0;
+  let sure = 0, first = true, none = true, turns = 0, calls = 0, moved = 0, late = true;
   for (let s = 1; s <= 24; s++) {
     const player = s % 4, g = forgets(s, player), { states } = replay(g.options, g.actions);
     if (g.state.winner === null || g.state.winner === player) continue;
@@ -151,11 +151,21 @@ check(`${found} sure wins, ${two} of them with two builds or more, up to ${most}
     turns += m.turns;
     const mine = states.map((x, i) => i).filter(i => i < g.actions.length && states[i].phase === 'play' && states[i].currentPlayerIndex === player);
     const slow = mine.find(i => !states[i].robber && !states[i].roadBuilding && oracle(states[i], 1500) === true);
+    for (const w of m.wins) {
+      const c = lastCall(states, g.actions, player, w), won = c && c.line.reduce((x, a) => dispatch(x, a), states[c.index]).winner === player;
+      calls++;
+      // Its moves win from there; from no later point of that turn does the slow search still see a win.
+      const later = mine.filter(i => states[i].turn === w.turn && i > c?.index);
+      late &&= won && c.index >= w.index && c.turn === w.turn && states[c.index].turn === w.turn && later.every(i => states[i].robber || states[i].roadBuilding || oracle(states[i], 1500) !== true)
+        && (c.index === w.index || c.line.length <= w.line.length) && c.instead.every(a => a.type !== 'endTurn');
+      if (c.index > w.index) moved++;
+    }
     if (m.sure) { sure++; first &&= wins(states[m.sure.index], m.sure.line) && states[m.sure.index].turn === m.sure.turn && states[m.sure.index].currentPlayerIndex === player && (slow === undefined || m.sure.index <= slow); }
     else none &&= slow === undefined;
   }
   check(`the first turn that could have been the last (${sure} games, ${turns} turns)`, first && sure > 3);
   check('and where it finds none, the slow search finds none', none);
+  check(`each win is shown where it was still there last (${calls}, ${moved} of them later in the turn)`, late && moved > 3);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

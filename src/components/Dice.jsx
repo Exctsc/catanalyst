@@ -28,13 +28,13 @@ function Cube({ value, fell, from }) {
   }, [fell]) // eslint-disable-line react-hooks/exhaustive-deps -- only a new roll throws them
   return (
     <span className="g-die" ref={box}>
-      <span className="g-cube" ref={cube} style={{ transform: rest }}>
+      <span className="g-tilt"><span className="g-cube" ref={cube} style={{ transform: rest }}>
         {Object.entries(FACES).map(([n, turn]) => (
           <span key={n} className="g-face" style={{ transform: `${turn} translateZ(var(--half))` }}>
             <svg viewBox="0 0 100 100">{PIPS[n].map(([cx, cy]) => <circle key={`${cx} ${cy}`} cx={cx} cy={cy} r={n === '1' ? 13 : 9.6} fill={n === '1' ? '#c22a17' : '#22303a'} />)}</svg>
           </span>
         ))}
-      </span>
+      </span></span>
     </span>
   )
 }

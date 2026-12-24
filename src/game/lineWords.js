@@ -26,6 +26,7 @@ export function lineSteps(state, line) {
     else if (a.type === 'playRoadBuilding') steps.push({ kind: 'roadBuilding', words: 'Road Building' });
     else if (a.type === 'playYearOfPlenty') { const cards = {}; for (const r of a.picks) cards[r] = (cards[r] ?? 0) + 1; steps.push({ kind: 'yearOfPlenty', cards, words: `Year of Plenty for ${list(cards)}` }); }
     else if (a.type === 'playMonopoly') { const n = players.reduce((sum, p, i) => sum + (i === a.player ? 0 : p.resources[a.resource]), 0); steps.push({ kind: 'monopoly', cards: { [a.resource]: n }, words: `Monopoly on ${a.resource}, ${n} of them` }); }
+    else if (a.type === 'acceptTrade') steps.push({ kind: 'deal', words: 'trade with another player' });
     else if (a.type === 'discard' && a.player === s.currentPlayerIndex) steps.push({ kind: 'discard', cards: a.cards, words: `throw away ${list(a.cards)}` });
     const next = dispatch(s, a);
     if (typeof next === 'string') break;

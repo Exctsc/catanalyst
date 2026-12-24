@@ -22,6 +22,32 @@ export function tradesFor(state, player, cost) {
   return trades;
 }
 
+// Whether they could have got down to seven cards that turn, by building or trading with the bank.
+export function canGetUnder(state, player) {
+  const seen = new Set();
+  const go = s => {
+    const p = s.players[player], hand = p.resources, key = Object.values(hand).join();
+    if (total(hand) <= 7 || s.winner !== null) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    const next = [
+      ...['city', 'settlement', 'road'].flatMap(kind => legalSpots(s, kind).slice(0, 1).map(at => ({ type: { city: 'upgradeToCity', settlement: 'placeSettlement', road: 'placeRoad' }[kind], player, [kind === 'road' ? 'edge' : 'vertex']: at }))),
+      { type: 'buyDevCard', player },
+      // Trading for anything makes the hand smaller; what they get only matters for a build after it.
+      ...Object.keys(hand).filter(r => hand[r] >= portRate(s, player, r)).flatMap(give => Object.keys(hand).filter(r => r !== give).map(receive => ({ type: 'bankTrade', player, give, receive }))),
+    ];
+    return next.some(a => { const after = dispatch(s, a); return typeof after !== 'string' && after !== s && go(after); });
+  };
+  return go(state);
+}
+
+// The moments worth a player's time: a lost hand only if they kept more than seven cards though they
+// could have got down to that. Eight cards that came after their turn were nobody's mistake.
+export const worthALook = (moments, states) => moments.flatMap(m => {
+  const kinds = m.kinds.filter(k => k.kind !== 'discard' || (k.held > 7 && canGetUnder(states[m.index], m.player)));
+  return kinds.length ? [{ ...m, kinds }] : [];
+});
+
 // In order: [{ index, turn, player, kinds: [{ kind, n?, held?, trades? }] }]. `index` is the last
 // point where that player could still have done something else: just before their
 // turn ended, also for what happened to them after it. Kinds: 'city' or 'settlement'
@@ -64,7 +90,3 @@ export function keyMoments(states, actions) {
   });
   return [...found.values()].sort((x, y) => x.index - y.index);
 }
-
-// A moment in a few signs, for the list of turns to jump to.
-const MARKS = { city: () => 'could build', settlement: () => 'could build', discard: n => `−${n} 🃏`, road: () => '−🛣️', army: () => '−⚔️' };
-export const momentMark = moment => [...new Set(moment.kinds.map(k => MARKS[k.kind](k.n)))].join(' ');

@@ -42,7 +42,7 @@ export function ResourceCard({ resource, count = null, badge = null, gain = 0, o
 export function MiniCard({ card, count, ring = false }) {
   const dev = DEV_META[card]
   return (
-    <span className={`g-mini${ring ? ' g-mini-ring' : ''}`} title={dev?.label ?? card}>
+    <span className={`g-mini${ring ? ' g-mini-ring' : ''}${count === 0 ? ' g-mini-none' : ''}`} title={dev?.label ?? card}>
       <span className="g-mini-art" style={{ background: CARD_BG[card] }}>{dev ? <Icon name={dev.icon} size={17} /> : <ResourceIcon resource={card} size={25} />}</span>
       <b>{count}</b>
     </span>

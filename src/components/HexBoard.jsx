@@ -178,8 +178,8 @@ const VB_MIN_X = BOARD_MIN_X;
 const VB_MIN_Y = BOARD_MIN_Y;
 
 // `live`: pieces are set down, and the robber jumps, as the moves come in. `roll`: { total, key }
-// for the roll that just fell, to show what it brought. `halos`: pieces to set in gold, as `marks`.
-export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, marks = [], selectedHex = null, selectedPort = null, live = false, roll = null, halos = [], children = null }) {
+// for the roll that just fell, to show what it brought. `halos`: pieces to set in gold, as `marks`; `ghosts`: places to mark as empty.
+export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, marks = [], selectedHex = null, selectedPort = null, live = false, roll = null, halos = [], ghosts = [], view = null, children = null }) {
   const clip = useId();
   const settlementMap = new Map(placements.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
   const roadMap = new Map(roads.map(({ edgeIndex, colour }) => [edgeIndex, colour]));
@@ -210,9 +210,10 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     <svg
       width={VB_W}
       height={VB_H}
-      viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`}
+      viewBox={view ?? `${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`}
+      preserveAspectRatio={view ? 'xMidYMid slice' : undefined}
       onClick={corners || edges ? handlePress : undefined}
-      style={{ display: 'block', overflow: 'visible', userSelect: 'none', WebkitUserSelect: 'none' }}
+      style={{ display: 'block', overflow: view ? 'hidden' : 'visible', userSelect: 'none', WebkitUserSelect: 'none' }}
     >
       <defs><TileClip id={clip} /></defs>
       {art && <SeaAndBeach d={ISLAND} />}
@@ -227,14 +228,25 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {/* The robber's tile lies in the dark. */}
       {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={OUTLINE[robberHex]} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
       {roll && <Yield key={roll.key} board={board} total={roll.total} robberHex={robberHex} buildings={new Map([...settlementMap, ...cityMap])} />}
-      {/* Gold under a piece: only this game has it. */}
-      <g className="g-halos" fill="#ffd873" stroke="#ffd873" strokeLinecap="round" pointerEvents="none">
-        {halos.map(({ vertex, edge, hex }) => {
-          if (edge !== undefined) return <line key={`e${edge}`} {...edgeEndpoints(edge, 0.82)} strokeWidth={20} />;
-          const { x, y } = vertex !== undefined ? VERTICES[vertex] : robberAt(hex);
-          return <circle key={`${vertex} ${hex}`} cx={x} cy={y} r={vertex !== undefined ? 21 : 25} stroke="none" />;
-        })}
-      </g>
+      {/* Gold under a piece: only this game has it. The land they share steps back for it. */}
+      {halos.length + ghosts.length > 0 && <path d={ISLAND} fill="#0b1c28" fillOpacity={0.42} pointerEvents="none" />}
+      {[[14, '#ffb52e', 0.5], [6, '#ffe08a', 1]].map(([out, colour, opacity]) => (
+        <g key={out} className="g-halos" fill={colour} stroke={colour} strokeLinecap="round" opacity={opacity} pointerEvents="none">
+          {halos.map(({ vertex, edge, hex }) => {
+            if (edge !== undefined) return <line key={`e${edge}`} {...edgeEndpoints(edge, 0.8)} strokeWidth={13 + 2 * out} />;
+            const { x, y } = vertex !== undefined ? VERTICES[vertex] : robberAt(hex);
+            return <circle key={`${vertex} ${hex}`} cx={x} cy={y} r={(vertex !== undefined ? 16 : 19) + out} stroke="none" />;
+          })}
+        </g>
+      ))}
+      {/* And an empty place where only the other game has something. */}
+      {ghosts.map(({ vertex, edge, hex }) => {
+        const dashed = { stroke: '#ffe08a', strokeWidth: 3.4, strokeDasharray: '6 5', fill: 'none', pointerEvents: 'none' };
+        const { x, y } = edge !== undefined ? { x: 0, y: 0 } : vertex !== undefined ? VERTICES[vertex] : robberAt(hex);
+        if (edge === undefined) return <circle key={`g${vertex} ${hex}`} cx={x} cy={y} r={vertex !== undefined ? 18 : 21} {...dashed} />;
+        const e = edgeEndpoints(edge, 0.8), length = Math.hypot(e.x2 - e.x1, e.y2 - e.y1), turn = Math.atan2(e.y2 - e.y1, e.x2 - e.x1) * 180 / Math.PI;
+        return <rect key={`g${edge}`} x={-9} y={-9} width={length + 18} height={18} rx={9} transform={`translate(${e.x1},${e.y1}) rotate(${turn})`} {...dashed} />;
+      })}
       {EDGES.map((_, edgeIndex) => {
         const colour = roadMap.get(edgeIndex);
         // Without a list of legal edges (the position editor) placed roads can be clicked too.

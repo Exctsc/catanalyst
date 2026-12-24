@@ -1,7 +1,7 @@
 // Moments worth another look: facts about a finished game that help a player
 // find the turn that cost it.
 import { replay, newGame, applyAction, legalSpots, dispatch } from '../src/game/engine.js';
-import { keyMoments } from '../src/game/moments.js';
+import { keyMoments, worthALook, canGetUnder } from '../src/game/moments.js';
 import { playGame } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -120,6 +120,15 @@ check(`whole games: losing Longest Road (${roads}) and Largest Army (${armies})`
   check('a rename does not move a loss to another turn', seven(plain).index === seven(named).index);
 }
 check('a game in its setup has none', keyMoments(replay(newGame({ seed: 1 }).options, []).states, []).length === 0);
+
+// Which lost hands were a mistake.
+{
+  const lost = (n, ...more) => { const g = run(setUp([12, 7], give(0, n)), [roll, end, roll, ...more]); return worthALook(momentsOf(g), replay(g.options, g.actions).states).flatMap(m => m.kinds.filter(k => k.kind === 'discard')); };
+  check('kept nine wood that a trade would have cut to six: worth a look', lost({ wood: 9 }, { type: 'discard', player: 0, cards: hand({ wood: 4 }) }).length === 1);
+  check('nine cards and nothing to do with them: nobody\'s mistake', lost({ wood: 3, sheep: 3, brick: 0, ore: 3 }, { type: 'discard', player: 0, cards: hand({ wood: 3, sheep: 1 }) }).length === 0);
+  const g = run(setUp([12, 7], give(0, { wood: 12 })), [roll]);
+  check('twelve wood come down to three', canGetUnder(g.state, 0) === true);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

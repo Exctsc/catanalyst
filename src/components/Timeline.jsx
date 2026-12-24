@@ -10,6 +10,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
   const [mark, setMark] = useState(null) // the turn under the mouse
   const x = stop => (total ? (stop / total) * 1000 : 0)
   const turns = useMemo(() => stretches(starts, total), [starts, total])
+  const rounds = useMemo(() => turns.flatMap((t, i) => (i === 0 || t.turn !== turns[i - 1].turn ? [{ from: t.from, to: turns.findLast(u => u.turn === t.turn).to, shade: t.turn % 2 ? '#5d7887' : '#3d5868' }] : [])), [turns])
   const lines = useMemo(() => {
     const most = Math.max(10, ...states.at(-1).players.map(p => p.victoryPoints)), y = vp => FOOT - (vp / most) * (FOOT - TOP)
     return race(stops.map(i => states[i])).map((line, i) => line.map(([stop, vp], k) => `${k ? 'H' : 'M'}${x(stop)}${k ? `V${y(vp) + (i - 1.5) * 1.1}` : `,${y(vp) + (i - 1.5) * 1.1}`}`).join(''))
@@ -57,7 +58,9 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
       </div>
       <div className="g-strip" style={{ '--at': total ? at / total : 0 }} onPointerMove={point} onPointerLeave={() => setMark(null)}>
         <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-          {turns.map(t => <rect key={t.from} x={x(t.from)} width={Math.max(1, x(t.to) - x(t.from) - 1)} y={BAND} height={100 - BAND} fill={t.player === null ? '#8ba3b0' : players[t.player].colour} />)}
+          {/* Too many turns to tell their colours apart: rounds in two shades, and the turn now in its colour. */}
+          {(turns.length > 150 ? rounds : turns).map(t => <rect key={t.from} x={x(t.from)} width={Math.max(1, x(t.to) - x(t.from) - 1)} y={BAND} height={100 - BAND} fill={t.shade ?? (t.player === null ? '#8ba3b0' : players[t.player].colour)} />)}
+          {turns.length > 150 && <rect x={x(now.from)} width={Math.max(5, x(now.to) - x(now.from))} y={BAND} height={100 - BAND} fill={now.player === null ? '#8ba3b0' : players[now.player].colour} />}
           {shown && <rect x={x(shown.from)} width={x(shown.to) - x(shown.from)} y={0} height={100} fill="#fff" opacity={0.1} />}
           {lines.map((d, i) => <path key={i} d={d} fill="none" stroke={players[i].colour} strokeWidth={2.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
         </svg>

@@ -1,15 +1,14 @@
 import { parseDiceScript, DICE_LABELS } from '../game/dice'
+import Pills from './Pills'
+
+const SHORT = Object.entries(DICE_LABELS).map(([mode, label]) => { const [name, more] = label.replace(')', '').split(' ('); return [mode, name, more] })
 
 // Dice mode picker for starting a game. `value` is { diceMode, script }.
 export default function DiceSetup({ value, onChange }) {
   const parsed = parseDiceScript(value.script)
   return (
     <>
-      <label className="g-field">Dice
-        <select value={value.diceMode} onChange={e => onChange({ ...value, diceMode: e.target.value })}>
-          {Object.entries(DICE_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
-      </label>
+      <Pills label="Dice" choices={SHORT} value={value.diceMode} onChange={diceMode => onChange({ ...value, diceMode })} />
       {value.diceMode === 'scripted' && (
         <>
           <label className="g-field">Rolls
