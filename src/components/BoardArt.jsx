@@ -2,21 +2,22 @@
 // small icons. All shapes are drawn around (0, 0) in board units and placed with a transform,
 // so they stay sharp at every zoom. The light always comes from the top left.
 import { memo } from 'react';
-import { landscape, tone, ICON, LAND } from './land.js';
+import { landscape, shadows, tone, ICON, LAND, RISE, SUN, laid, beside } from './land.js';
 
 const INK = '#1b2129';
 const HEX = '0,-50 43.3,-25 43.3,25 0,50 -43.3,25 -43.3,-25';
 
 const Shapes = ({ list }) => list.map(([d, fill, more], i) => <path key={i} d={d} fill={fill} {...more} />);
 
-// One tile, 50 from the middle to a corner. `clip`: the id of a <TileClip> in the same svg.
+// One flat tile, 50 from the middle to a corner. `clip`: the id of a <TileClip> in the same svg.
 export const Tile = memo(function Tile({ terrain, seed = 0, kind = 0, bare = false, clip, opacity = 1, plain = false }) {
+  const { ground, things } = landscape(terrain, seed, bare, kind);
   return (
     <>
       <polygon points={HEX} fill={LAND[terrain].base} fillOpacity={opacity} />
       {opacity === 1 && (
         <g pointerEvents="none">
-          {!plain && <g clipPath={`url(#${clip})`}><Shapes list={landscape(terrain, seed, bare, kind)} /></g>}
+          {!plain && <g clipPath={`url(#${clip})`}><Shapes list={ground} /><Shapes list={things} /></g>}
           {/* A raised edge: lit towards the light, dark away from it. */}
           <path d="M-41.8,23.6V-24.1L0,-48.2L41.8,-24.1" fill="none" stroke="#fff" strokeOpacity={0.42} strokeWidth={2.4} strokeLinejoin="round" />
           <path d="M41.8,-24.1V24.1L0,48.2L-41.8,24.1" fill="none" stroke="#0a1420" strokeOpacity={0.3} strokeWidth={3} strokeLinejoin="round" />
@@ -28,37 +29,57 @@ export const Tile = memo(function Tile({ terrain, seed = 0, kind = 0, bare = fal
 });
 export const TileClip = ({ id }) => <clipPath id={id}><polygon points={HEX} /></clipPath>;
 
+// The same land as it lies on the board: a slab standing up out of the sand, with roads in the
+// grooves round it. What grows on it may reach over its far edge. `hour`: where the sun is.
+export const SLAB = 0.905; // its size, against the whole hex
+export const SLAB_PATH = `M0,${-50 * SLAB}L${43.3 * SLAB},${-25 * SLAB}V${25 * SLAB}L0,${50 * SLAB}L${-43.3 * SLAB},${25 * SLAB}V${-25 * SLAB}Z`;
+const CLIFF = { forest: '#5d4a34', pasture: '#7d6240', fields: '#96702f', hills: '#7c3a1e', mountains: '#565f6e', desert: '#ab8a52', hidden: '#2c4052' };
+export const Slab = memo(function Slab({ terrain, seed = 0, kind = 0, bare = false, clip, hour = 1, rise = RISE[terrain] }) {
+  const { ground, things, casts } = landscape(terrain, seed, bare, kind), w = 43.3 * SLAB, side = CLIFF[terrain];
+  return (
+    <g pointerEvents="none" strokeLinejoin="round">
+      {/* Its two faces towards you, under a line of turf. */}
+      <path d={`M${-w},${25 * SLAB - rise}V${25 * SLAB}L0,${50 * SLAB}V${50 * SLAB - rise}Z`} fill={side} stroke={side} strokeWidth={0.8} />
+      <path d={`M${w},${25 * SLAB - rise}V${25 * SLAB}L0,${50 * SLAB}V${50 * SLAB - rise}Z`} fill={tone(side, -0.34)} stroke={tone(side, -0.34)} strokeWidth={0.8} />
+      <g transform={`translate(0,${-rise})`}>
+        <path d={SLAB_PATH} fill={LAND[terrain].base} />
+        <g transform={`scale(${SLAB})`}>
+          <g clipPath={`url(#${clip})`}>
+            <Shapes list={ground} />
+            {casts.length > 0 && <path d={shadows(casts, hour)} fill="#0b2233" opacity={SUN[hour][2]} />}
+          </g>
+          <Shapes list={things} />
+        </g>
+        <path d={`M${-w + 0.9},${25 * SLAB - 0.6}V${-25 * SLAB + 0.5}L0,${-50 * SLAB + 1}L${w - 0.9},${-25 * SLAB + 0.5}`} fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={1.9} />
+        <path d={`M${w - 0.7},${-25 * SLAB}V${25 * SLAB - 0.4}L0,${50 * SLAB - 0.8}L${-w + 0.7},${25 * SLAB - 0.4}`} fill="none" stroke={tone(LAND[terrain].dark, -0.22)} strokeOpacity={0.75} strokeWidth={1.7} />
+      </g>
+    </g>
+  );
+});
+
 // A terrain's own picture, centred at (x, y).
 export function TerrainArt({ terrain, x, y, scale = 1 }) {
   return ICON[terrain] ? <g transform={`translate(${x},${y}) scale(${scale})`} pointerEvents="none"><Shapes list={ICON[terrain]} /></g> : null;
 }
 
-// The sea as on a chart: a line for every depth, lighter towards the land, then foam, the beach
-// and the island's own height. `d`: the outline of every tile in one path.
-const DEPTHS = [[176, '#174864'], [128, '#1c5673'], [86, '#256b87'], [50, '#37869a']];
-// The net of course lines on old sea charts: every point of a sixteen-point ring joined to those across it.
-const COURSES = (() => {
-  const point = i => [Math.cos((i + 0.5) * Math.PI / 8) * 620, 195 + Math.sin((i + 0.5) * Math.PI / 8) * 620];
-  return Array.from({ length: 16 }, (_, i) => [4, 5, 6, 7, 8].filter(k => k < 8 || i < 8).map(k => {
-    const [ax, ay] = point(i), [bx, by] = point(i + k), on = 1.4;
-    return `M${ax - (bx - ax) * on},${ay - (by - ay) * on}L${bx + (bx - ax) * on},${by + (by - ay) * on}`;
-  }).join('')).join('').replace(/-?\d+\.\d+/g, n => (+n).toFixed(1));
-})();
-export const SeaAndBeach = memo(function SeaAndBeach({ d }) {
+// The sea, shallower towards the land in many small steps, then the wet sand, the beach and the
+// island's own height. `d`: the shore; `sand`: the ground between the tiles.
+const mix = (a, b, t) => `#${[1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
+const DEEP = '#133d57', SHOAL = '#3f9fae', STEPS = 9;
+const DEPTHS = Array.from({ length: STEPS }, (_, i) => [212 * (1 - i / STEPS) ** 1.25 + 34, mix(DEEP, SHOAL, ((i + 1) / STEPS) ** 1.35)]);
+export const SeaBed = memo(function SeaBed({ d }) {
+  return <g pointerEvents="none" strokeLinejoin="round">{DEPTHS.map(([width, colour]) => <path key={width} d={d} fill={colour} stroke={colour} strokeWidth={width} />)}</g>;
+});
+export const Beach = memo(function Beach({ d }) {
   return (
     <g pointerEvents="none" strokeLinejoin="round">
-      {DEPTHS.map(([width, colour]) => (
-        <g key={width}>
-          <path d={d} fill={colour} stroke="#bfe3e6" strokeWidth={width + 1.6} opacity={0.16} />
-          <path d={d} fill={colour} stroke={colour} strokeWidth={width} />
-        </g>
-      ))}
-      <path d={COURSES} fill="none" stroke="#d6eef0" strokeWidth={1} opacity={0.13} />
-      <path d={d} fill="none" stroke="#dff3ee" strokeOpacity={0.75} strokeWidth={27} />
-      <path d={d} fill="none" stroke="#5aa3ab" strokeWidth={24.5} />
-      <path d={d} fill="none" stroke="#c9b27e" strokeWidth={20} transform="translate(0,3.4)" />
-      <path d={d} fill="#efdcab" stroke="#efdcab" strokeWidth={18} />
-      <path d={d} fill="#71512f" stroke="#71512f" strokeWidth={3} transform="translate(0,5)" />
+      <path d={d} fill="none" stroke="#0a2a3c" strokeOpacity={0.34} strokeWidth={26} transform="translate(5,12)" />
+      <path d={d} fill="none" stroke="#e9fbf4" strokeOpacity={0.8} strokeWidth={29} transform="translate(0,3)" />
+      <path d={d} fill="none" stroke="#6db6b6" strokeWidth={25.5} transform="translate(0,3)" />
+      <path d={d} fill="#8d6b41" stroke="#8d6b41" strokeWidth={20} transform="translate(0,7)" />
+      <path d={d} fill="#b8935c" stroke="#b8935c" strokeWidth={20} transform="translate(0,3.6)" />
+      <path d={d} fill="#f0dfb2" stroke="#f0dfb2" strokeWidth={20} />
+      <path d={d} fill="#d3b67d" stroke="#d3b67d" strokeWidth={3} />
     </g>
   );
 });
@@ -70,7 +91,7 @@ export function RoadPiece({ x1, y1, x2, y2, colour }) {
   const line = { x1, y1, x2, y2, strokeLinecap: 'round', pathLength: 1 }; // drawn from its first end when it is laid
   return (
     <g pointerEvents="none">
-      <line {...line} stroke="#08131b" strokeOpacity={0.4} strokeWidth={9.5} transform="translate(1.6,3)" />
+      <line {...line} stroke="#08131b" strokeOpacity={0.4} strokeWidth={9.5} style={beside(4)} />
       <line {...line} stroke={INK} strokeWidth={10} />
       <line {...line} stroke={tone(colour, -0.32)} strokeWidth={7.4} />
       <line {...line} stroke={colour} strokeWidth={5.6} transform="translate(-0.4,-0.9)" />
@@ -104,7 +125,7 @@ const Lamp = ({ x, y, w, h }) => (
 export const Settlement = memo(function Settlement({ x, y, colour, lit = false }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
-      <path d="M-9,7.4L10,7.4L15,11L-3,11Z" fill="#08131b" opacity={0.38} />
+      <path d="M-11,8V-1.4L-5.6,-10H5.6L11,-1.4V8Z" fill="#08131b" opacity={0.36} style={laid(8)} />
       <path d="M-10,8V-1.4L-5,-9H5L10,-1.4V8Z" fill={INK} stroke={INK} strokeWidth={3.4} strokeLinejoin="round" />
       <House x={0} y={8} w={10} h={9.4} roof={7.6} colour={colour} />
       {lit ? <Lamp x={-7.2} y={1.2} w={4.4} h={5.6} /> : <rect x={-6.8} y={2} width={3.6} height={6} fill={INK} opacity={0.8} />}
@@ -116,7 +137,7 @@ export const Settlement = memo(function Settlement({ x, y, colour, lit = false }
 export const City = memo(function City({ x, y, colour, lit = false }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
-      <path d="M-14,9.4L15,9.4L21,13.4L-7,13.4Z" fill="#08131b" opacity={0.38} />
+      <path d="M-16,10V-17H-2.6V-6L-1,-8H9.4L16,0V10Z" fill="#08131b" opacity={0.36} style={laid(10)} />
       <path d="M-15,10V-15.4H-3.4V-5.4L-1,-7H9L15,0.4V10Z" fill={INK} stroke={INK} strokeWidth={3.6} strokeLinejoin="round" />
       <House x={5} y={10} w={10} h={9.4} roof={7.4} colour={colour} />
       <path d="M-15,10V-11.6H-9V10Z" fill={tone(colour, 0.12)} />
@@ -136,7 +157,7 @@ export const City = memo(function City({ x, y, colour, lit = false }) {
 export const Robber = memo(function Robber({ x, y }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
-      <ellipse cx={3.5} cy={14.5} rx={14} ry={3.6} fill="#08131b" opacity={0.45} />
+      <path d="M-12.4,14C-11.8,3 -8.2,-2.4 -5.4,-6.4C-6,-13 -3,-17.6 1.4,-18.6C5,-16.6 7,-12 6.2,-6.4C9.4,-2 12,4 12.4,14Z" fill="#08131b" opacity={0.4} style={laid(14)} />
       <path d="M-12.4,14C-11.8,3 -8.2,-2.4 -5.4,-6.4C-6,-13 -3,-17.6 1.4,-18.6C5,-16.6 7,-12 6.2,-6.4C9.4,-2 12,4 12.4,14Z" fill="#161b24" stroke="#f3ead6" strokeWidth={1.9} strokeLinejoin="round" />
       <path d="M-12.4,14C-11.8,3 -8.2,-2.4 -5.4,-6.4C-6,-13 -3,-17.6 1.4,-18.6C-2.4,-12 -2.6,-6 -4,-1C-5.4,4 -6,9 -6.2,14Z" fill="#3a4555" />
       <path d="M-3.6,-7.6C-3.4,-11.6 -1.2,-13.6 1.2,-13.6S5,-11 5,-7.6C3.4,-5.2 -1.8,-5.2 -3.6,-7.6Z" fill="#05080c" />

@@ -991,6 +991,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               pipLabels={showPips && gameState.hidden?.kind !== 'pips' ? openIntersectionPips(gameState) : null}
               {...boardPieces(gameState)}
               live={!sandbox && !dragging}
+              water
               roll={news?.roll?.total === 7 ? null : news?.roll}
               hour={counting ? 5 : winner ? 1 : hour(gameState)}
               count={counting ? { steps: countPoints(gameState, gameState.winner), colour: winner.colour } : null}

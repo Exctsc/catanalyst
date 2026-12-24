@@ -5,8 +5,9 @@ import {
 } from '../game/gameRules.js';
 import { HIDDEN_TILE } from '../game/twist.js';
 import { COUNT } from '../game/events.js';
-import { scenes } from './land.js';
-import { Tile, TileClip, TerrainArt, SeaAndBeach, Settlement, City, RoadPiece, Robber, PortArt, Pier } from './BoardArt.jsx';
+import { nearest, sayPlace } from '../game/cursor.js';
+import { scenes, beside, LAND, RISE, SUN } from './land.js';
+import { Tile, TileClip, Slab, SLAB, SLAB_PATH, TerrainArt, SeaBed, Beach, Settlement, City, RoadPiece, Robber, PortArt, Pier } from './BoardArt.jsx';
 
 // HEX_TO_VERTICES lists each hex's corners in angle order, so they trace the outline.
 const OUTLINE = HEX_TO_VERTICES.map(corners => `M${corners.map(v => `${VERTICES[v].x},${VERTICES[v].y}`).join('L')}Z`);
@@ -14,6 +15,9 @@ const ISLAND = OUTLINE.join('');
 // The shore alone: from each coastal edge to the corner it shares with the next.
 const COAST = `M${COAST_RING.map((e, i) => EDGES[e].find(v => EDGES[COAST_RING[(i + 1) % COAST_RING.length]].includes(v))).map(v => `${VERTICES[v].x},${VERTICES[v].y}`).join('L')}Z`;
 const HEX_PATH = 'M0,-50L43.3,-25V25L0,50L-43.3,25V-25Z';
+
+// Every tile's slab, at sand level.
+const SLABS = HEX_CENTERS.map(({ cx, cy }) => `M${cx},${cy - 50 * SLAB}l${43.3 * SLAB},${25 * SLAB}v${50 * SLAB}l${-43.3 * SLAB},${25 * SLAB}l${-43.3 * SLAB},${-25 * SLAB}v${-50 * SLAB}Z`).join('');
 
 const TOKEN_Y = 9; // the number sits just under the middle of its tile
 const ROBBER_Y = -17; // the robber behind it, or in the middle of a tile without one
@@ -25,10 +29,10 @@ export const Token = memo(function Token({ cx, cy, number }) {
   const dots = Array.from({ length: pips }, (_, i) => `M${cx - ((pips - 1) * 4.6) / 2 + i * 4.6 - 1.75},${cy + 10}a1.75,1.75 0 1 0 3.5,0a1.75,1.75 0 1 0 -3.5,0Z`).join('');
   return (
     <g pointerEvents="none">
-      <ellipse cx={cx + 1.8} cy={cy + 3.4} rx={18.6} ry={18} fill="#0a1720" opacity={0.38} />
-      <circle cx={cx} cy={cy} r={18.4} fill="#b8935c" />
-      <circle cx={cx} cy={cy - 0.9} r={17.6} fill="#fbf2dd" />
-      <circle cx={cx} cy={cy - 0.9} r={15.7} fill="none" stroke={hot ? '#c22a17' : '#d8c39a'} strokeOpacity={hot ? 0.55 : 1} strokeWidth={1} />
+      <circle cx={cx} cy={cy + 0.6} r={17.4} fill="#0a1720" opacity={0.36} style={beside(6)} />
+      <circle cx={cx} cy={cy + 1.7} r={17.2} fill="#8d6b41" />
+      <circle cx={cx} cy={cy - 0.7} r={17.2} fill="#fbf2dd" />
+      <circle cx={cx} cy={cy - 0.7} r={15.4} fill="none" stroke={hot ? '#c22a17' : '#d8c39a'} strokeOpacity={hot ? 0.55 : 1} strokeWidth={1} />
       <text x={cx} y={number === null ? cy : cy - 3.6} textAnchor="middle" dominantBaseline="central" fontFamily={NUMBER_FONT} fontSize={number === null ? 25 : 22} fontWeight={900} fill={number === null ? '#8b7355' : colour} style={{ fontVariantNumeric: 'lining-nums' }}>{number ?? '?'}</text>
       {pips > 0 && <path d={dots} fill={colour} />}
     </g>
@@ -137,51 +141,105 @@ function useFresh(pieces, robber, live) {
   return seen;
 }
 
-// The island as it lies there: it only changes when the board itself does.
-const Land = memo(function Land({ board, hidden, dealt, clip, opacity, selectedHex, onHexClick }) {
-  const covered = new Set(hidden?.kind === 'pips' ? hidden.hexes : []), scene = scenes(board.tiles);
-  return HEX_CENTERS.map(({ cx, cy }, i) => {
-    const terrain = board.tiles[i], bare = board.numbers[i] === null && !covered.has(i);
+// The island as it lies there: it only changes when the board itself does, and when the sun has moved on.
+const Tiles = memo(function Tiles({ board, hidden, dealt, clip, opacity, hour, selectedHex, onHexClick }) {
+  const covered = new Set(hidden?.kind === 'pips' ? hidden.hexes : []), scene = scenes(board.tiles), flat = opacity !== 1;
+  return (
+    <>
+      {!flat && <path d={SLABS} fill="#3b2a18" opacity={0.42} style={beside(9)} pointerEvents="none" />}
+      {HEX_CENTERS.map(({ cx, cy }, i) => {
+        const terrain = board.tiles[i], tile = { terrain, seed: i, kind: scene[i], bare: board.numbers[i] === null && !covered.has(i), clip };
+        return (
+          <g key={i} data-hex={i} transform={`translate(${cx},${cy})`} onClick={onHexClick ? () => onHexClick(i) : undefined} style={onHexClick ? { cursor: 'pointer' } : undefined}>
+            <g {...(dealt === 'hexes' ? deal(i) : {})}>{flat ? <Tile {...tile} opacity={opacity} /> : <Slab {...tile} hour={hour} />}</g>
+            {!flat && terrain === HIDDEN_TILE && <Unknown y={-24 - RISE[terrain]} />}
+            {onHexClick && !flat && <path d={HEX_PATH} fill="transparent" />}
+            {selectedHex === i && <path d={HEX_PATH} fill="none" stroke="#fff" strokeWidth={4.5} strokeLinejoin="round" />}
+          </g>
+        );
+      })}
+    </>
+  );
+});
+const deal = i => ({ className: 'g-dealt', style: { animationDelay: `${i * 45}ms` } });
+
+// Where a tile's number stands: on top of its slab.
+const tokenAt = (tiles, hex) => ({ x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy + TOKEN_Y * SLAB - RISE[tiles[hex]] });
+
+const middleOf = ({ vertex, edge, hex }, robberAt) => {
+  if (vertex !== undefined) return VERTICES[vertex];
+  if (hex !== undefined) return robberAt(hex);
+  const [a, b] = EDGES[edge].map(v => VERTICES[v]);
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+};
+// Where an 80 wide word goes beside `at`: over as little of `avoid` (pieces that differ, numbers) as can be.
+function roomFor(at, avoid) {
+  const over = ({ x, y }) => avoid.reduce((sum, o) => sum + Math.max(0, 58 - Math.abs(o.x - x)) * Math.max(0, 31 - Math.abs(o.y - y)), 0);
+  return [[0, -42], [0, 42], [62, 0], [-62, 0], [58, -30], [-58, -30], [58, 30], [-58, 30], [0, -58], [0, 58]].map(([dx, dy], i) => ({ x: at.x + dx, y: at.y + dy, i }))
+    .reduce((best, to) => (over(to) < over(best) ? to : best));
+}
+
+// The number tokens, over the light, so that they read the same at every hour.
+const Numbers = memo(function Numbers({ tiles, numbers, hidden, dealt }) {
+  const covered = new Set(hidden?.kind === 'pips' ? hidden.hexes : []);
+  return HEX_CENTERS.map((_, i) => {
+    if (numbers[i] === null && !covered.has(i)) return null;
+    const { x, y } = tokenAt(tiles, i);
     return (
-      <g key={i} data-hex={i} transform={`translate(${cx},${cy})`} onClick={onHexClick ? () => onHexClick(i) : undefined} style={onHexClick ? { cursor: 'pointer' } : undefined}>
-        <g {...(dealt === 'hexes' ? deal(i) : {})}><Tile terrain={terrain} seed={i} kind={scene[i]} bare={bare} clip={clip} opacity={opacity} /></g>
-        {opacity === 1 && terrain === HIDDEN_TILE && <Unknown />}
-        {selectedHex === i && <path d={HEX_PATH} fill="none" stroke="#fff" strokeWidth={4.5} strokeLinejoin="round" />}
+      <g key={i} transform={`translate(${x},${y})`}>
+        <g {...(dealt === 'pips' ? deal(i) : {})}><Token cx={0} cy={0} number={covered.has(i) ? null : numbers[i]} /></g>
       </g>
     );
   });
 });
-const deal = i => ({ className: 'g-dealt', style: { animationDelay: `${i * 45}ms` } });
 
-// The number tokens, over the light, so that they read the same at every hour.
-const Numbers = memo(function Numbers({ numbers, hidden, dealt }) {
-  const covered = new Set(hidden?.kind === 'pips' ? hidden.hexes : []);
-  return HEX_CENTERS.map(({ cx, cy }, i) => (numbers[i] !== null || covered.has(i)) && (
-    <g key={i} transform={`translate(${cx},${cy})`}>
-      <g {...(dealt === 'pips' ? deal(i) : {})}><Token cx={0} cy={TOKEN_Y} number={covered.has(i) ? null : numbers[i]} /></g>
-    </g>
-  ));
-});
-
-// The hour's light, [colour, how much of it], on the land and on the sea. See `hour` in game/events.js.
-const ON_LAND = [['#ffe2ae', 0.1], ['#fff6dc', 0], ['#ffc14d', 0.1], ['#ff8a36', 0.19], ['#3a2a78', 0.3], ['#081238', 0.52]];
-const ON_SEA = [['#4fd2d6', 0.13], ['#2a86a8', 0], ['#1766a6', 0.17], ['#6a3a86', 0.34], ['#2a1a66', 0.48], ['#081238', 0.56]];
-const Light = ({ d, light: [colour, much] }) => <path className="g-light" d={d} fill={colour} fillOpacity={much} pointerEvents="none" />;
+// The hour's light, [colour, how much of it], on the land and on the sea, and the glow of a low sun from the
+// top left over the land. See `hour` in game/events.js.
+const ON_LAND = [['#e9f4ff', 0.05], ['#fff6dc', 0], ['#ffc14d', 0.05], ['#ff9a4a', 0.07], ['#43307a', 0.2], ['#0a1540', 0.42]];
+const ON_SEA = [['#4fd2d6', 0.12], ['#2a86a8', 0], ['#1c5f94', 0.16], ['#2a4488', 0.32], ['#2c2a6e', 0.46], ['#081238', 0.5]];
+const LOW_SUN = [0.05, 0, 0.2, 0.38, 0.46, 0];
+const Light = ({ d, light: [colour, much], sun, glow }) => (
+  <g pointerEvents="none">
+    <path className="g-light" d={d} fill={colour} fillOpacity={much} />
+    {glow && <path className="g-light" d={d} fill={`url(#${glow})`} fillOpacity={sun} />}
+  </g>
+);
+const LowSun = ({ id }) => (
+  <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={-330} y1={-120} x2={230} y2={470}>
+    <stop offset={0} stopColor="#ffc45e" stopOpacity={0.95} /><stop offset={0.34} stopColor="#ff9a45" stopOpacity={0.55} /><stop offset={0.62} stopColor="#d9546a" stopOpacity={0.2} /><stop offset={1} stopColor="#2a1a66" stopOpacity={0.3} />
+  </linearGradient>
+);
 
 // The tiles a roll pays from rise out of the island for a moment.
-const Lift = memo(function Lift({ board, total, robberHex, clip }) {
+const Lift = memo(function Lift({ board, total, robberHex, clip, hour }) {
   const scene = scenes(board.tiles);
   return board.numbers.flatMap((n, i) => (n !== total || i === robberHex ? [] : [(
     <g key={i} transform={`translate(${HEX_CENTERS[i].cx},${HEX_CENTERS[i].cy})`} pointerEvents="none">
-      <path className="g-lift-hole" d={HEX_PATH} fill="#07141d" />
+      <path className="g-lift-hole" d={SLAB_PATH} fill="#1d120a" />
       <g className="g-lift">
-        <path d={HEX_PATH} fill="#5d3f22" transform="translate(0,7)" />
-        <Tile terrain={board.tiles[i]} seed={i} kind={scene[i]} clip={clip} />
-        <path d={HEX_PATH} fill="none" stroke="#ffe08a" strokeWidth={4} strokeLinejoin="round" />
-        <Token cx={0} cy={TOKEN_Y} number={n} />
+        <Slab terrain={board.tiles[i]} seed={i} kind={scene[i]} clip={clip} hour={hour} rise={RISE[board.tiles[i]] + 9} />
+        <g transform={`translate(0,${-RISE[board.tiles[i]] - 9})`}>
+          <path d={SLAB_PATH} fill="none" stroke="#ffe08a" strokeWidth={4} strokeLinejoin="round" />
+          <Token cx={0} cy={TOKEN_Y * SLAB} number={n} />
+        </g>
       </g>
     </g>
   )]));
+});
+
+// What a roll brings, as cards over the houses it goes to; in gold what the other game was not paid.
+const CARD_LAND = { brick: 'hills', wood: 'forest', ore: 'mountains', wheat: 'fields', sheep: 'pasture' };
+const Pays = memo(function Pays({ list }) {
+  return list.map(({ hex, vertex, resource, n, only }) => (
+    <g key={`${hex} ${vertex}`} transform={`translate(${VERTICES[vertex].x},${VERTICES[vertex].y - 40})`} pointerEvents="none">
+      <g className={`g-pay${only ? ' g-pay-only' : ''}`}>
+        {only && <circle r={33} fill="#ffb52e" opacity={0.5} />}
+        <rect x={-19} y={-17} width={38} height={34} rx={7} fill={LAND[CARD_LAND[resource]].base} stroke={only ? '#ffe08a' : '#fff7e2'} strokeWidth={only ? 4.5 : 2.5} />
+        <TerrainArt terrain={CARD_LAND[resource]} x={0} y={1} scale={0.82} />
+        {n > 1 && <><circle cx={19} cy={-15} r={10} fill="#fff7e2" stroke="#1b2129" strokeWidth={1.5} /><text x={19} y={-14.6} textAnchor="middle" dominantBaseline="central" fontFamily={NUMBER_FONT} fontSize={15} fontWeight={900} fill="#1b2129">{n}</text></>}
+      </g>
+    </g>
+  ));
 });
 
 // Dust thrown up where something heavy comes down.
@@ -265,8 +323,9 @@ const Corners = memo(function Corners() {
   return <path d={VERTICES.map(({ x, y }) => `M${x - 3.1},${y}a3.1,3.1 0 1 0 6.2,0a3.1,3.1 0 1 0 -6.2,0`).join('')} fill="#fbf2dd" stroke="#17242c" strokeWidth={1.2} strokeOpacity={0.7} pointerEvents="none" />;
 });
 
-export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, marks = [], selectedHex = null, selectedPort = null, live = false, roll = null, hour = 1, count = null, halos = [], ghosts = [], labels = false, view = null, children = null }) {
-  const clip = useId();
+export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, marks = [], selectedHex = null, selectedPort = null, live = false, water = live, roll = null, hour = 1, count = null, halos = [], ghosts = [], labels = false, quiet = false, targets = [], pays = null, view = null, children = null }) {
+  const clip = useId(), glow = useId();
+  const [cursor, setCursor] = useState(null); // where the arrow keys are
   const settlementMap = new Map(placements.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
   const roadMap = new Map(roads.map(({ edgeIndex, colour }) => [edgeIndex, colour]));
   const cityMap = new Map(cities.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
@@ -283,48 +342,96 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     if (spot?.vertex !== undefined) onIntersectionClick(spot.vertex);
     if (spot?.edge !== undefined) onEdgeClick(spot.edge);
   }
+  const art = hexOpacity === 1; // while a screenshot is traced, its own art and numbers show through
   const pieces = [...placements.map(p => `s${p.intersectionIndex}`), ...cities.map(c => `c${c.intersectionIndex}`), ...roads.map(r => `r${r.edgeIndex}`)].join(' ');
   const { fresh, from } = useFresh(pieces, robberHex, live);
-  const robberAt = hex => ({ x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy + (board.numbers[hex] !== null || hidden?.hexes?.includes(hex) ? ROBBER_Y : 4) });
+  const robberAt = hex => ({ x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy - (art ? RISE[board.tiles[hex]] : 0) + (board.numbers[hex] !== null || hidden?.hexes?.includes(hex) ? ROBBER_Y : 4) });
   const robber = robberHex !== null ? robberAt(robberHex) : null, jump = from !== null && from !== robberHex ? robberAt(from) : null;
   // A new road grows out of what its owner already has there.
   const laidFrom = edge => {
     const [a, b] = EDGES[edge], colour = roadMap.get(edge), own = v => (cityMap.get(v) ?? settlementMap.get(v)) === colour || roads.some(r => r.edgeIndex !== edge && r.colour === colour && EDGES[r.edgeIndex].includes(v));
     return own(a) || !own(b) ? a : b;
   };
-  const dark = hour >= 4;
-  const art = hexOpacity === 1; // while a screenshot is traced, its own art and numbers show through
+  const dark = hour >= 4, sun = { '--right': SUN[hour][0], '--down': SUN[hour][1] };
+  // `quiet`, in a comparison: what both games have steps back.
+  const only = new Set(halos.map(h => (h.edge !== undefined ? `r${h.edge}` : `v${h.vertex}`))), veiled = quiet && halos.length + ghosts.length > 0;
+  // The same places by keyboard: arrows go to the nearest one that way, Enter presses it.
+  const places = targets.length ? targets.map(t => ({ vertex: t.vertex, press: t.onPick }))
+    : onHexClick ? HEX_CENTERS.map((_, hex) => ({ hex, press: () => onHexClick(hex) }))
+      : [...(corners ? highlightVertices ?? VERTICES.map((_, v) => v) : []).map(vertex => ({ vertex, press: () => onIntersectionClick(vertex) })),
+        ...(edges ? highlightEdges ?? EDGES.map((_, e) => e) : []).map(edge => ({ edge, press: () => onEdgeClick(edge) }))];
+  const now = cursor && places.find(p => p.vertex === cursor.vertex && p.edge === cursor.edge && p.hex === cursor.hex);
+  function handleKey(e) {
+    if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!way && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault(); e.stopPropagation();
+    if (way) setCursor(nearest(places, now, way));
+    else now?.press();
+  }
 
   // Rendered at its natural size with no max-width fitting: scaling is the
   // job of the enclosing BoardViewport's transform, and letting CSS shrink the
   // SVG as well would fight the zoom level the user picked.
+  const sea = <><SeaBed d={COAST} /><Light d="M-3000,-3000H3000V3000H-3000Z" light={ON_SEA[hour]} /></>;
+  const moving = water && art && !view; // the water lies between the sea bed and the island
+  // Roads and houses, those that `which` says yes to.
+  const pieceArt = which => (<>
+    {EDGES.map((_, edgeIndex) => {
+      const colour = which(`r${edgeIndex}`) && roadMap.get(edgeIndex);
+      // Without a list of legal edges (the position editor) placed roads can be clicked too.
+      if (colour) return <Road key={`${edgeIndex} ${colour}`} edgeIndex={edgeIndex} colour={colour} clickable={edges && !glowEdges} fresh={fresh.has(`r${edgeIndex}`) ? laidFrom(edgeIndex) : null} />;
+      if (veiled || !edges || (glowEdges && !glowEdges.has(edgeIndex))) return null;
+      return <RoadSlot key={edgeIndex} edgeIndex={edgeIndex} glow={!!glowEdges} />;
+    })}
+    <Corners />
+    {VERTICES.map(({ x, y }, i) => {
+      const cityColour = cityMap.get(i), colour = cityColour ?? settlementMap.get(i);
+      if (!colour || !which(`v${i}`)) return null;
+      const set = fresh.has(`${cityColour ? 'c' : 's'}${i}`), Building = cityColour ? City : Settlement;
+      return (
+        <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`}>
+          {set && VERTEX_TO_HEXES[i].map(h => <path key={h} className="g-bump" d={HEX_PATH} transform={`translate(${HEX_CENTERS[h].cx - x},${HEX_CENTERS[h].cy - y})`} fill="#fff" pointerEvents="none" />)}
+          {set && <><ellipse className="g-set-shadow" cx={3} cy={9} rx={17} ry={6} fill="#07141d" pointerEvents="none" /><Dust /></>}
+          <g className="g-piece"><g className={set ? 'g-set' : undefined}><Building x={0} y={0} colour={colour} lit={dark && (!count || count.colour === colour)} /></g></g>
+          {set && <text className="g-plus" y={-26} textAnchor="middle" fontFamily={NUMBER_FONT} fontSize={25} fontWeight={900} fill="#ffe08a" stroke="#1b2129" strokeWidth={5} paintOrder="stroke" strokeLinejoin="round" pointerEvents="none">+1</text>}
+        </g>
+      );
+    })}
+  </>);
   return (<>
+    {moving && <svg className="g-sea-bed" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} aria-hidden="true"><SeaBed d={COAST} /><Light d="M-3000,-3000H3000V3000H-3000Z" light={ON_SEA[hour]} /></svg>}
+    {moving && <div className="g-water" aria-hidden="true"><i /><i /></div>}
     <svg
+      className="g-island"
       width={VB_W}
       height={VB_H}
       viewBox={view ?? `${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`}
       preserveAspectRatio={view ? 'xMidYMid slice' : undefined}
       onClick={corners || edges ? handlePress : undefined}
-      style={{ display: 'block', overflow: view ? 'hidden' : 'visible', userSelect: 'none', WebkitUserSelect: 'none' }}
+      {...(places.length ? { tabIndex: 0, role: 'application', 'aria-label': 'The board: arrow keys choose a place, Enter presses it', onKeyDown: handleKey, onFocus: () => !now && setCursor(places[0]) } : {})}
+      style={{ ...sun, display: 'block', overflow: view ? 'hidden' : 'visible', userSelect: 'none', WebkitUserSelect: 'none' }}
     >
-      <defs><TileClip id={clip} /></defs>
-      {art && <SeaAndBeach d={ISLAND} />}
-      {art && <Light d="M-3000,-3000H3000V3000H-3000Z" light={ON_SEA[hour]} />}
+      <defs><TileClip id={clip} /><LowSun id={glow} /></defs>
+      {art && !moving && sea}
+      {art && <Beach d={COAST} />}
       {/* Board editor tracing: a screenshot drawn under the hexes, in board units. */}
       {underlay && (
         <image href={underlay.href} x={underlay.x} y={underlay.y} width={underlay.width} height={underlay.height} preserveAspectRatio="none" pointerEvents="none" />
       )}
-      <Land board={board} hidden={hidden} dealt={dealt} clip={clip} opacity={hexOpacity} selectedHex={selectedHex} onHexClick={onHexClick} />
-      <g className="g-ports" opacity={dark ? 0.7 : 1}>
+      <Tiles board={board} hidden={hidden} dealt={dealt} clip={clip} opacity={hexOpacity} hour={hour} selectedHex={selectedHex} onHexClick={onHexClick} />
+      <g className="g-ports" opacity={hour === 5 ? 0.7 : 1}>
         {board.ports.map((port, i) => (
           <Port key={i} port={port} selected={selectedPort === i} onClick={onPortClick ? () => onPortClick(i) : undefined} />
         ))}
       </g>
-      {art && <Light d={ISLAND} light={ON_LAND[hour]} />}
-      {art && <Numbers numbers={board.numbers} hidden={hidden} dealt={dealt} />}
+      {art && <Light d={ISLAND} light={ON_LAND[hour]} sun={LOW_SUN[hour]} glow={glow} />}
+      {art && <Numbers tiles={board.tiles} numbers={board.numbers} hidden={hidden} dealt={dealt} />}
       {/* The robber's tile lies in the dark. */}
-      {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={OUTLINE[robberHex]} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
-      {roll && <Lift key={roll.key} board={board} total={roll.total} robberHex={robberHex} clip={clip} />}
+      {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={SLAB_PATH} transform={`translate(${HEX_CENTERS[robberHex].cx},${HEX_CENTERS[robberHex].cy - RISE[board.tiles[robberHex]]})`} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
+      {roll && <Lift key={roll.key} board={board} total={roll.total} robberHex={robberHex} clip={clip} hour={hour} />}
+      {/* In a comparison what both games have lies in the shade. */}
+      {veiled && <>{pieceArt(key => !only.has(key))}<path className="g-veil" d={ISLAND} fill="#0a1c2c" fillOpacity={0.44} pointerEvents="none" /></>}
       {/* Gold in a dark setting under a piece: only this game has it. */}
       {[[11, '#0b1c28', 0.85], [7.5, '#ffb52e', 1], [3, '#fff2c4', 1]].map(([out, colour, opacity]) => (
         <g key={out} className="g-halos" fill={colour} stroke={colour} strokeLinecap="round" opacity={opacity} pointerEvents="none">
@@ -343,27 +450,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
         const e = edgeEndpoints(edge, 0.8), length = Math.hypot(e.x2 - e.x1, e.y2 - e.y1), turn = Math.atan2(e.y2 - e.y1, e.x2 - e.x1) * 180 / Math.PI;
         return <rect key={`g${edge}`} x={-9} y={-9} width={length + 18} height={18} rx={9} transform={`translate(${e.x1},${e.y1}) rotate(${turn})`} {...dashed} />;
       })}
-      {EDGES.map((_, edgeIndex) => {
-        const colour = roadMap.get(edgeIndex);
-        // Without a list of legal edges (the position editor) placed roads can be clicked too.
-        if (colour) return <Road key={`${edgeIndex} ${colour}`} edgeIndex={edgeIndex} colour={colour} clickable={edges && !glowEdges} fresh={fresh.has(`r${edgeIndex}`) ? laidFrom(edgeIndex) : null} />;
-        if (!edges || (glowEdges && !glowEdges.has(edgeIndex))) return null;
-        return <RoadSlot key={edgeIndex} edgeIndex={edgeIndex} glow={!!glowEdges} />;
-      })}
-      <Corners />
-      {VERTICES.map(({ x, y }, i) => {
-        const cityColour = cityMap.get(i), colour = cityColour ?? settlementMap.get(i);
-        if (!colour) return null;
-        const set = fresh.has(`${cityColour ? 'c' : 's'}${i}`), Building = cityColour ? City : Settlement;
-        return (
-          <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`}>
-            {set && VERTEX_TO_HEXES[i].map(h => <path key={h} className="g-bump" d={HEX_PATH} transform={`translate(${HEX_CENTERS[h].cx - x},${HEX_CENTERS[h].cy - y})`} fill="#fff" pointerEvents="none" />)}
-            {set && <><ellipse className="g-set-shadow" cx={3} cy={9} rx={17} ry={6} fill="#07141d" pointerEvents="none" /><Dust /></>}
-            <g className="g-piece"><g className={set ? 'g-set' : undefined}><Building x={0} y={0} colour={colour} lit={dark && (!count || count.colour === colour)} /></g></g>
-            {set && <text className="g-plus" y={-26} textAnchor="middle" fontFamily={NUMBER_FONT} fontSize={25} fontWeight={900} fill="#ffe08a" stroke="#1b2129" strokeWidth={5} paintOrder="stroke" strokeLinejoin="round" pointerEvents="none">+1</text>}
-          </g>
-        );
-      })}
+      {pieceArt(key => !veiled || only.has(key))}
       {robber && (
         <g key={`robber ${robberHex}`} transform={`translate(${robber.x},${robber.y})`}>
           {jump && <Dust y={13} late=" g-puff-late" />}
@@ -396,7 +483,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
         const { x, y } = vertex !== undefined ? VERTICES[vertex]
           : a ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
             : port !== undefined ? board.ports[port]
-            : number !== undefined ? { x: HEX_CENTERS[number].cx, y: HEX_CENTERS[number].cy + TOKEN_Y }
+            : number !== undefined ? tokenAt(board.tiles, number)
             : robberAt(hex);
         return (
           <g key={i} fill="none" pointerEvents="none">
@@ -425,20 +512,39 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           style={{ cursor: 'pointer' }}
         />
       ))}
-      {labels && [...halos.map(h => [h, true]), ...ghosts.map(g => [g, false])].map(([{ vertex, edge, hex }, here]) => {
-        const at = vertex !== undefined ? VERTICES[vertex] : hex !== undefined ? robberAt(hex) : (({ x1, y1, x2, y2 }) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2 }))(edgeEndpoints(edge, 1));
-        const text = here ? 'only here' : 'not here', wide = 74;
+      {/* A word beside every difference, where it covers no number. */}
+      {labels && [...halos.map(h => [h, true]), ...ghosts.map(g => [g, false])].map(([place, here]) => {
+        const at = middleOf(place, robberAt), spot = roomFor(at, [...[...halos, ...ghosts].map(o => middleOf(o, robberAt)), ...board.numbers.flatMap((n, i) => (n === null ? [] : [tokenAt(board.tiles, i)]))]);
         return (
-          <g key={`${vertex} ${edge} ${hex}`} className="g-tag" transform={`translate(${at.x + (at.x > 150 ? -1 : 1) * (wide / 2 + 27)},${at.y - 27})`} pointerEvents="none">
-            <rect x={-wide / 2} y={-13} width={wide} height={26} rx={13} fill={here ? '#ffd873' : '#0b1c28'} stroke={here ? '#0b1c28' : '#ffe08a'} strokeWidth={2} />
-            <text textAnchor="middle" dominantBaseline="central" fontFamily={NUMBER_FONT} fontSize={16} fontWeight={900} fill={here ? '#1c1606' : '#ffe08a'}>{text}</text>
+          <g key={`${place.vertex} ${place.edge} ${place.hex}`} className="g-tag" transform={`translate(${spot.x},${spot.y})`} pointerEvents="none">
+            <path d={`M0,0L${at.x - spot.x},${at.y - spot.y}`} stroke={here ? '#ffd873' : '#dfe9ee'} strokeWidth={3} strokeDasharray={`${Math.max(0, Math.hypot(at.x - spot.x, at.y - spot.y) - 20)} 99`} />
+            <rect x={-40} y={-13.5} width={80} height={27} rx={13.5} fill={here ? '#ffd873' : '#0b1c28'} stroke={here ? '#0b1c28' : '#dfe9ee'} strokeWidth={2.2} />
+            <text y={-1} textAnchor="middle" dominantBaseline="central" fontFamily={NUMBER_FONT} fontSize={18} fontWeight={900} fill={here ? '#1c1606' : '#dfe9ee'}>{here ? 'only here' : 'not here'}</text>
           </g>
         );
       })}
+      {pays && <Pays key={pays.key} list={pays.list} />}
+      {/* Whom the robber may take a card from: a press on their house. */}
+      {targets.map(({ vertex, label, colour, onPick }) => (
+        <g key={vertex} className="g-target" role="button" aria-label={label} transform={`translate(${VERTICES[vertex].x},${VERTICES[vertex].y})`} onClick={onPick}>
+          <title>{label}</title>
+          <circle className="g-target-ring" r={24} fill="none" stroke="#fff" strokeWidth={4} />
+          <g className="g-target-card" transform="translate(0,-37)">
+            <rect x={-21} y={-15} width={42} height={30} rx={10} fill="#fff7e2" stroke="#1b2129" strokeWidth={2} /><path d="M-6,14L0,22L6,14Z" fill="#fff7e2" stroke="#1b2129" strokeWidth={2} /><path d="M-5.4,13H5.4" stroke="#fff7e2" strokeWidth={3} />
+            <rect x={-12} y={-9} width={12} height={17} rx={2} fill={colour} stroke="#1b2129" strokeWidth={1.6} transform="rotate(-9)" /><path d="M5,0H14M10,-4.6L14.6,0L10,4.6" fill="none" stroke="#1b2129" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+          <circle r={26} fill="transparent" />
+        </g>
+      ))}
+      {now && (() => {
+        const { x, y } = now.vertex !== undefined ? VERTICES[now.vertex] : now.hex !== undefined ? { x: HEX_CENTERS[now.hex].cx, y: HEX_CENTERS[now.hex].cy } : (([a, b]) => ({ x: (VERTICES[a].x + VERTICES[b].x) / 2, y: (VERTICES[a].y + VERTICES[b].y) / 2 }))(EDGES[now.edge]), r = now.hex !== undefined ? 40 : 23;
+        return <g className="g-cursor" transform={`translate(${x},${y})`} pointerEvents="none"><circle r={r} fill="none" stroke="#0b1c28" strokeWidth={9} /><circle r={r} fill="none" stroke="#fff" strokeWidth={4.6} /></g>;
+      })()}
       {count && <Count {...count} />}
       {children}
     </svg>
-    {art && live && <Sea />}
+    {places.length > 0 && <p className="g-spoken" aria-live="polite">{now ? sayPlace(now, board) : ''}</p>}
+    {moving && <Sea />}
     {count && <Lanterns steps={count.steps} />}
   </>);
 }

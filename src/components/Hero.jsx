@@ -1,9 +1,9 @@
 // The top of the home screen: a real position, and what one other move makes of it. The island
-// sets itself up, parts in two, and the same dice fall on both.
+// tears in two, and the same dice fall on both.
 import { useEffect, useState } from 'react'
-import HexBoard from './HexBoard'
+import Twin from './Twin'
 import Dice from './Dice'
-import { DEFAULT_BOARD, BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
+import { DEFAULT_BOARD } from '../game/gameRules'
 import { countPoints } from '../game/events'
 
 // Turn 75 of a game played by the test bots. Green has eight points. What they did: end the turn. A road wins.
@@ -24,45 +24,40 @@ const WON = { colour: GREEN, steps: countPoints({
   longestRoad: 3, largestArmy: null,
   players: STANDS.map(([colour, houses, cities, roads]) => ({ devCards: [], settlements: ids(houses, 'intersectionIndex'), cities: ids(cities, 'intersectionIndex'), roads: ids(colour === GREEN ? [...roads, THE_ROAD] : roads, 'edgeIndex') })),
 }, 3) }
-const ROAD = [{ edge: THE_ROAD }], THERE = 24
+const ROAD = [{ edge: THE_ROAD }], THERE = PIECES.length - 9
 const throwDice = (a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6)) => ({ die1: a, die2: b, total: a + b, isRobber: a + b === 7 })
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// The scenes in order, and how long each lasts: the pieces come, the island parts, the road is laid, the points are counted.
-const [SETUP, PARTED, LAID, COUNTED] = [0, 1, 2, 3], LASTS = [0, 1500, 1100]
+// The scenes in order, and how long each lasts: the last pieces come, the island tears, the road is laid, the points are counted, and the sun comes back.
+const [SETUP, , LAID, COUNTED, DAY] = [0, 1, 2, 3, 4], LASTS = [200, 1150, 1100, 9500]
 
 export default function Hero({ children }) {
   const [shown, setShown] = useState(() => (calm() ? PIECES.length : THERE))
-  const [scene, setScene] = useState(() => (calm() ? COUNTED : SETUP))
-  const [side, setSide] = useState('real') // on a phone only one island has room
+  const [scene, setScene] = useState(() => (calm() ? DAY : SETUP))
   const [roll, setRoll] = useState({ key: null, dice: throwDice(1, 4) })
   useEffect(() => {
     if (shown >= PIECES.length) return
-    const timer = setTimeout(() => setShown(shown + 1), shown === THERE ? 400 : 45)
+    const timer = setTimeout(() => setShown(shown + 1), shown === THERE ? 250 : 45)
     return () => clearTimeout(timer)
   }, [shown])
   useEffect(() => {
-    if (scene === COUNTED || shown < PIECES.length) return
-    const timer = setTimeout(() => { setScene(scene + 1); if (scene === PARTED) setSide('line') }, scene === SETUP ? 450 : LASTS[scene])
+    if (scene === DAY || shown < PIECES.length) return
+    const timer = setTimeout(() => setScene(scene + 1), LASTS[scene])
     return () => clearTimeout(timer)
   }, [scene, shown])
-  const counted = scene === COUNTED && roll.key === null
+  const counted = scene === COUNTED && roll.key === null, laid = scene >= LAID
   const falls = roll.key && !roll.dice.isRobber ? { key: roll.key, total: roll.dice.total } : null
-  const island = { board: DEFAULT_BOARD, robberHex: 0, live: true, roll: falls }
+  const island = { board: DEFAULT_BOARD, robberHex: 0, live: true, roll: falls, ...(shown < PIECES.length ? pieces(shown, false) : REAL), hour: 3 }
   return (
-    <header className={`g-hero${scene === SETUP ? ' g-hero-one' : ''}`} style={{ '--who': GREEN, '--board-shape': BOARD_WIDTH / BOARD_HEIGHT }}>
+    <header className="g-hero" style={{ '--who': GREEN }}>
       <div className="g-hero-words">{children}</div>
-      <div className={`g-hero-games g-hero-${side}`}>
-        <figure className="g-hero-game g-hero-was">
-          <figcaption><button type="button" onClick={() => setSide('real')} aria-pressed={side === 'real'}>What happened <b>8</b></button></figcaption>
-          <div aria-hidden="true"><HexBoard {...island} {...(shown < PIECES.length ? pieces(shown, false) : REAL)} hour={3} ghosts={scene >= LAID ? ROAD : undefined} /></div>
-        </figure>
-        <figure className="g-hero-game g-hero-if">
-          <figcaption><button type="button" onClick={() => setSide('line')} aria-pressed={side === 'line'}>One more road <b>10</b></button></figcaption>
-          <div aria-hidden="true"><HexBoard {...island} {...(shown < PIECES.length ? pieces(shown, false) : scene >= LAID ? LINE : REAL)} hour={counted ? 5 : scene === COUNTED ? 4 : 3} halos={scene === LAID || (scene === COUNTED && !counted) ? ROAD : undefined} count={counted ? WON : null} /></div>
-        </figure>
+      <Twin
+        className="g-hero-twin" parted={scene !== SETUP} marks={ROAD}
+        real={{ title: 'What happened', points: 8, quiet: true, board: { ...island, ghosts: laid ? ROAD : undefined } }}
+        line={{ title: 'One more road', points: laid ? 10 : 8, quiet: true, board: { ...island, ...(laid ? LINE : {}), hour: counted ? 5 : 3, halos: laid && !counted ? ROAD : undefined, count: counted ? WON : null } }}
+      >
         <button className="g-hero-dice" onClick={() => setRoll(r => ({ key: (r.key ?? 0) + 1, dice: throwDice() }))} aria-label="Roll the dice, the same for both"><Dice dice={roll.dice} fell={roll.key} /></button>
-      </div>
+      </Twin>
     </header>
   )
 }

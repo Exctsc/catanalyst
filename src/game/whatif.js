@@ -2,6 +2,7 @@
 // getting the first game's dice, so the only thing that changed is the move.
 // All pure; the library remembers which game a line came from ({ id, at }).
 import { applyAction, branchGame, dispatch, replay, BUILD_COSTS } from './engine.js';
+import { cardMoves } from './events.js';
 import { tradesFor } from './moments.js';
 import { vpCardCount } from './gameActions.js';
 import { VERTEX_TO_HEXES } from './gameRules.js';
@@ -237,9 +238,14 @@ export function piecesOnlyIn(a, b) {
   return a.robberHex === b.robberHex || a.robberHex === null ? found : [...found, { hex: a.robberHex }];
 }
 
-// Everyone's points at the start of every turn up to where the two games part.
-const pointsByTurn = states => states.filter((s, i) => i === states.length - 1 || s.turn !== states[i - 1]?.turn || s.currentPlayerIndex !== states[i - 1].currentPlayerIndex)
-  .map(s => s.players.map(p => p.victoryPoints + vpCardCount(p)));
+// The start of every turn up to where the two games part.
+const turnStarts = states => states.filter((s, i) => i === states.length - 1 || s.turn !== states[i - 1]?.turn || s.currentPlayerIndex !== states[i - 1].currentPlayerIndex);
+
+// What one roll paid in both games, [{ to, resource, n, hex, vertex, only }]: `only` where the other game was not paid the same.
+function bothPaid(real, line) {
+  const key = p => `${p.to} ${p.hex} ${p.vertex} ${p.n}`, has = { real: new Set(real.map(key)), line: new Set(line.map(key)) };
+  return { real: real.map(p => ({ ...p, only: !has.line.has(key(p)) })), line: line.map(p => ({ ...p, only: !has.real.has(key(p)) })) };
+}
 
 // `line` was cut from `parent` after `at` actions. Lines the two games up by
 // number of rolls since the cut: the line as it stands, and the real game at
@@ -258,11 +264,17 @@ export function compareLines(parent, at, line) {
   const moves = movesOf(line.actions), realMoves = movesOf(parent.actions);
   const firstNew = moves.findIndex(([a], n) => JSON.stringify(a) !== JSON.stringify(realMoves[n]?.[0]));
   // Step k: both games after k rolls, each at the end of that roll's turn.
+  const gap = line.state.players.map(() => Object.fromEntries(RES.map(r => [r, 0]))); // cards the rolls brought here and not there, so far
+  const paid = (states, i) => (states[i + 1] ? cardMoves(states[i], states[i + 1]) : []);
   const steps = Array.from({ length: rolled + 1 }, (_, k) => {
     const last = k === rolled;
     const r = last && firstNew < 0 ? real[moves.length ? realMoves[moves.length - 1][1] + 1 : at] : real[realRolls[k] ?? parent.actions.length];
     const l = last ? line.state : mine[lineRolls[k]];
+    const pays = k === 0 ? null : bothPaid(realRolls[k - 1] === undefined ? [] : paid(real, realRolls[k - 1]), paid(mine, lineRolls[k - 1]));
+    pays?.line.forEach(p => { gap[p.to][p.resource] += p.n; });
+    pays?.real.forEach(p => { gap[p.to][p.resource] -= p.n; });
     return {
+      pays, gap: gap.map(cards => ({ n: Object.values(cards).reduce((a, b) => a + b, 0), cards: { ...cards } })),
       dice: k === 0 ? null : mine[lineRolls[k - 1] + 1].dice,
       real: r, line: l, rows: l.players.map((_, i) => {
         const sides = { real: row(r, i), line: row(l, i) };
@@ -283,12 +295,13 @@ export function compareLines(parent, at, line) {
   const passed = turnsAfter(mine, line.actions, at);
   const actions = sameDice ? restOfTurn(turnsAfter(real, parent.actions, at)[passed.length - 1], passed.at(-1), line.state) : null;
   const tried = actions && playReal(line, actions);
+  const trail = turnStarts(real.slice(0, at + 1));
   return {
     sameDice,
     turn: tried?.done.length ? { player: line.state.currentPlayerIndex, actions } : null,
     turnProblem: tried && !tried.done.length ? tried.stuck : null,
     mover: mine[at].currentPlayerIndex, // whose move it was where the line was cut
-    past: pointsByTurn(real.slice(0, at + 1)),
+    trail, past: trail.map(s => s.players.map(p => p.victoryPoints + vpCardCount(p))), // the one game up to there
     since: sameDice ? sinceSplit(real, parent.actions, mine, line.actions, at) : null, // new dice: no turn is the real one
     rolled,
     dice: realRolls.map(i => real[i + 1].dice),
