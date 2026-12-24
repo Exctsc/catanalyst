@@ -43,12 +43,14 @@ have had analysis boards for decades. Catan players have screenshots.
 - **What if, on the same dice**: open any moment of a finished game, play a different move, and
   the rest of the game's real rolls keep coming. The sidebar scores the new line against the
   real game, and "See both boards" puts the two side by side with the new pieces ringed. It also counts how
-  many turns since then were the real ones, since a gap after many turns by hand proves little.
+  many turns since then were the real ones, since a gap after many turns by hand proves little. One press plays
+  everyone's real moves up to your next turn; a move that no longer fits is left out and named.
   Pick "New dice" instead to see the same spot with fresh luck.
 
   ![The real game and the what if, side by side](docs/2026-12-24/shots/new-compare.jpg)
 
-- **What cost the game?** Pick a player and see what held them back: resources they never produced,
+- **What cost the game?** Pick a player and see both sides' points, how close the last turn came to
+  winning, and what held them back: resources they never produced,
   how late they first grew, what the dice gave against the average, what the robber took. Then the turns
   that ended with a city or settlement still possible (bank trades included), the cards lost to a 7, and where
   Longest Road or Largest Army went. One press opens that turn in the replay. It lists facts and
@@ -56,7 +58,7 @@ have had analysis boards for decades. Catan players have screenshots.
 - **Links that hold a moment**: Share copies a link to the whole game, opened at the exact move
   on screen. Whoever opens it can step through it or try their own move. The game is packed into
   the link itself (under 1,000 characters for a typical game), so nothing is uploaded. A link from
-  a "what if" line opens on both boards.
+  a "what if" line opens on both boards. Add a note, and it greets whoever opens the link.
 - **Big board**: the whole screen for one position with all four hands face up, for coaching and
   video. Drag to draw an arrow, press to ring a spot, and save the board as a picture. The arrow keys step the replay.
 - **Flip the pips, Flip the hexes**: two ways to practise settling. Place on the hexes and then

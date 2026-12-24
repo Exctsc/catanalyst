@@ -326,7 +326,8 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   sorted order. The last setup road deals them from the game's rng.
 - **Share links** (`src/game/shareLink.js`): `#game=<code>`, a compact text form of the game, deflated
   and base64url. It is in the hash, so the host's logs never see it. Any move the compact letters can't
-  say exactly is written as JSON, so a link never changes a game.
+  say exactly is written as JSON, so a link never changes a game. A note (200 characters at most) is the last
+  item, only there if one was written, so older versions of the site still open the link. It is shown as text, never as HTML.
 - **Rules version** (`RULES` in `gameState.js`, `options.rules`): files with no number replay under
   rules 1 (seat-order payment, and the game ends the moment anyone has 10), so games saved before this
   branch still replay move for move and keep their winner. Bump it whenever a rule changes
@@ -346,8 +347,11 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   that has only repeated the real moves is put against the very same moment, so it starts level. A share
   link from a line carries the real game's later moves too and opens on both boards.
 - **Real turn** (`compareLines().turn`, `playReal`): on a same-dice line, the rest of the current player's
-  turn as it went in the real game. Turns match by how many have ended since the cut. It stops at the
-  first move that is not possible, and is not offered once the turn has gone another way.
+  turn as it went in the real game. Turns match by how many have ended since the cut. A move that is not
+  possible is left out and named (`leftOut`). It stops only at a choice nobody made (`waiting`: discard,
+  robber, steal, free road, setup), which the player makes by hand; `placeIn` then finds where the real turn
+  goes on. Not offered once the turn has gone another way. `playRound` does this for everyone up to the next
+  turn of the player whose move was changed (`cmp.mover`).
 - **Dev pile**: under rules 2 an edit keeps the pile to what the 25 cards leave (`trimDeck`). `editProblem`
   refuses impossible hands in the editor; `positionWarnings` only points out impossible pieces.
 - **Browser Back** goes from a game or the editor to Home (`history.state.inside` in `App.jsx`). It first closes what lies
@@ -365,7 +369,8 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   colour goes to the player it looks most like. A reading that breaks the rules a lot (roads that lead to no building)
   is dropped whole. The robber, hands and dev cards are not read.
 - **Reload** opens the same game again, at the shared moment if it came from a link (`sessionStorage`, `catanalyst.open`).
-- **What cost the game?** (`reasons.js`, `moments.js`, `Moments.jsx`, Analysis tab): what a player never produced, how late they grew, dice against average, the robber. Then the turns: turns that ended with a city or settlement still
+- **What cost the game?** (`reasons.js`, `moments.js`, `Moments.jsx`, Analysis tab): both players' final points and when the winner went
+  ahead for good, how close the last turn came to a tenth point (`missed` or `short`), what a player never produced, how late they grew, dice against average, the robber. Then the turns: turns that ended with a city or settlement still
   possible, cards lost to a 7 (with the hand the turn ended on), Longest Road or Largest Army lost. Facts, no verdict.
 - **Log lines are buttons**: each opens the replay just before that move. In a replay the lines still to come are faint.
 - **Undo** takes back a whole real turn played in one press.
@@ -378,6 +383,8 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Big board** (`ShowBoard.jsx`) shows every hand, so it is not offered in online games.
 - **Arrows and rings** (`arrows.js`, `Drawing.jsx`): on the Big board only, gone when the position changes, not saved with the game.
   `savePicture.js` turns the board's svg into a PNG; that works because the board is drawn with plain attributes, so keep it that way.
+- **A crooked line-up** (`readingProblem`): land more than two hexes over what a normal board has is refused, with "Use it anyway".
+- **Turn number**: `setTurn` takes `turn`; only changing the number keeps the turn's dev card as played.
 - **Turn order of a screenshot**: no picture shows it for sure, so the board editor asks. `setColour` swaps two players' colours; seats and names stay.
 - **`since`** in `compareLines`: whole turns after the first new move, and how many went move for move as in the real game.
 - **Board editor** (`BoardPalette.jsx`): pick a picture, click the board. No dropdowns.

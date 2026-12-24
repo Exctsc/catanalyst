@@ -167,7 +167,31 @@ couldn't do anything", and "you play all four seats yourself".
 | Green moved before orange, which was wrong | "Who plays first?" Press two houses to swap them |
 
 **Not changed:** it cannot open a Colonist replay, so a real game has to be played in or typed in, and a screenshot has no dice to follow.
-It said all 9 ports were hard to read when all were right: better one look too many than a wrong port. A position from a screenshot starts at turn 1.
+It said all 9 ports were hard to read when all were right: better one look too many than a wrong port.
+
+## The tournament player, fourth time
+
+A fresh tester, with a close game nobody had seen: they lost it 9 to 10. **"No, not to find out why I lost. Yes in two narrow cases: turning a
+screenshot of a mid-game spot into a playable board, and showing a friend a side-by-side of one different move at the moment it was made."**
+They learned "nothing I would take into next league night". To a friend: "It rebuilds positions from a screenshot really well, but it didn't
+tell me why I lost, and testing a setup change means clicking through everyone's turns and then playing on by hand."
+
+So we fixed both reasons:
+
+| They said | Now |
+|---|---|
+| Nothing about how the winner got to 10 | The panel starts with it: both players' points as pictures, and the turn the winner went ahead for good |
+| 54 cards against 73 on average, but was the winner luckier? | "19 fewer than their numbers bring on average. Player 4 got 3 more than theirs bring on average" |
+| "No single turn stands out" | "1 ore short of winning", for the last turn. If a trade at the bank would have done it: "Could have won on turn 73", with the trade |
+| A "what if" fell apart after two turns: one move that no longer fitted stopped everything | That move is left out and named, and the turn goes on. It only stops when somebody has to choose, such as which cards to discard |
+| Clicking through everyone's turns | **"To Player 1's next turn"** plays everyone's real moves in one press |
+| Lined up one hex off, it still said "Read the land" in green | "That doesn't look right. The picture gives 7 ore hexes, and a normal board has 3" |
+| The order of play was wrong, without a word | It asks: "Is this the order they play in?" |
+| The turn number was lost, and the log asked Player 1 for a settlement | You can type the turn, and the log says "Position set up by hand" |
+| Found no way to draw an arrow or add a note | The Big board button has a pencil. After Share, **"Add a note"**: your question greets whoever opens the link |
+
+A fifth reviewer then read this code and found one serious fault and five small ones, all fixed with tests: after Road Building on a "what if", a road that
+should have been paid for could be laid for free.
 
 ## A total beginner on a phone
 
@@ -185,7 +209,7 @@ A sixth AI tester had never played Catan. Would they use it? **"Maybe, to play p
 | After a steal, no sign of what came in | A green +1 on the card |
 | A friend's link ended on "Back to the game". Which game? | "Play on from here" |
 
-**Left as it is:** words like pip, hex, VP and 4:1 are not explained, and the first page speaks to serious players, because that is who it is for. Nothing says who sent a shared link.
+**Left as it is:** words like pip, hex, VP and 4:1 are not explained, and the first page speaks to serious players, because that is who it is for. A shared link now says that somebody shared it, with their note if they wrote one.
 
 ## Not checked
 
