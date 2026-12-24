@@ -192,6 +192,11 @@ So we fixed both reasons:
 
 A fifth reviewer then read this code and found one serious fault and five small ones, all fixed with tests: after Road Building on a "what if", a road that
 should have been paid for could be laid for free.
+Then a stress test: 50 games changed at a random moment and played on with 2,187 presses of the new buttons. No card appeared or vanished, and no
+press did nothing.
+
+One thing we added ourselves: "No ore until turn 5" now also says whether that could have been helped. "At the second settlement, 9 free corners had
+ore. The best had 7 pips, theirs 8." Press it and the best five are ringed on the board.
 
 ## A total beginner on a phone
 
