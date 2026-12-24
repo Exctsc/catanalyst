@@ -49,7 +49,8 @@ have had analysis boards for decades. Catan players have screenshots.
 
   ![The real game and the what if, side by side](docs/2026-12-24/shots/new-compare.jpg)
 
-- **What cost the game?** Pick a player and see both sides' points, how close the last turn came to
+- **What cost the game?** Pick a player and see how the winner got there, on which hexes the robber would
+  have stopped them that turn (every hex is tried on the same dice), how close the last turn came to
   winning, and what held them back: resources they never produced,
   how late they first grew, what the dice gave against the average, what the robber took. Then the turns
   that ended with a city or settlement still possible (bank trades included), the cards lost to a 7, and where

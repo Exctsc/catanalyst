@@ -383,6 +383,12 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Big board** (`ShowBoard.jsx`) shows every hand, so it is not offered in online games.
 - **Arrows and rings** (`arrows.js`, `Drawing.jsx`): on the Big board only, gone when the position changes, not saved with the game.
   `savePicture.js` turns the board's svg into a PNG; that works because the board is drawn with plain attributes, so keep it that way.
+- **How it was won** (`finish.js`): the winning move, the roll that brought its cards, and the robber on every hex on the loser's last turn,
+  each played on with `playRound` to their next turn. It steals from the winner if it can. A line that gets stuck counts as not stopped.
+- **Trades on a what if** (`playReal`): a real settlement or city that no longer fits is built after one or two bank trades if those
+  pay for it (assumption: nobody lets a point go for that). Roads and dev cards are left out instead.
+- **Lining up a picture** (`lineUp.js`): `settle` follows the borders and is exact, but only finds them within 0.15 of a hex. In between, a
+  search for the spot where each hex has one colour finds the board up to 0.45 of a hex away.
 - **A crooked line-up** (`readingProblem`): land more than two hexes over what a normal board has is refused, with "Use it anyway".
 - **Turn number**: `setTurn` takes `turn`; only changing the number keeps the turn's dev card as played.
 - **Turn order of a screenshot**: no picture shows it for sure, so the board editor asks. `setColour` swaps two players' colours; seats and names stay.
