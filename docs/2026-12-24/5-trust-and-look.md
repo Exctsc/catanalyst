@@ -36,11 +36,30 @@ TESTER
 
 ## 2. The look
 
-LOOK
+Everything is drawn in code for this app: no pictures from Catan, Colonist or a stock site. The two fonts are free to use (SIL Open Font License).
+
+- **The board.** Every tile is a raised slab with its own terrain: shadows fall one way, the sea gets deeper away from the beach, harbours are little ships.
+  Nothing ever covers a number.
+- **The light follows the leader.** The day starts in the morning and gets later as someone nears ten points. A win brings the night and fireworks.
+- **Moves.** Dice tumble in and nothing gives the roll away before they lie still. Cards fly from the tile to the player. The robber leaps. Roads and houses land.
+- **Same dice.** One island tears into two along a seam, with the dice on the seam because both games get the same ones. Each side marks only what the other
+  game does not have. A road that forks shows where they split and by how much they are apart.
+- **A what-if lies in a violet sea**, so it is never mistaken for the real game.
+- **Replay.** One lane a player, filled as high as their points, with a flag that says what just happened, and pins on the turns worth another look.
+- **What cost the game?** A live island plays the better move, shows the cards leave the hand, and counts the points.
+- **The home screen** is one island torn in two: 8 points as it happened, 10 with one more road. Press the dice to roll both.
 
 ## Critic grades
 
-CRITICS
+Each round a new critic, told to be harsh, who had not seen the earlier rounds. 8 means "I would show this to other designers".
+
+| Round | Grade | Its biggest complaint | What changed |
+|---|---|---|---|
+| 1 | 5.8 | Things popped in and out, nothing moved | Dice, cards, robber, pieces and wins all got real motion |
+| 2 | 6.5 | One great idea, the same dice, in ordinary boxes | The island that tears in two, on the home screen and in the comparison |
+| 3 | 6.2 | Comparison and loss review were small spreadsheets, worst on a phone | Both became a live board with one plain sentence |
+| 4 | 6.6 | Pieces hid numbers, and the loss review was still text | Nothing covers a number any more; the loss review plays the move |
+| 5 | 6.4 | The right column was cramped, and the loss review did not show the move it named | Scores in one row, only the new piece marked, cards leave the hand |
 
 ## Speed and access
 

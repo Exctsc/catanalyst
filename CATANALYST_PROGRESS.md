@@ -18,16 +18,25 @@
   `BoardArt.jsx` has the slabs, pieces, ships, sea bed and beach; `HexBoard.jsx` puts them together and animates only what is new
   (`useFresh`, on while `live`). No filters, no blur, shapes merged by colour: a phone has to scrub it at 60 frames a second.
 - **The board is drawn on sheets**, bottom to top: `.g-sea-bed`, `.g-water` (two wave patterns that slide), `.g-land` (tiles, numbers,
-  ports, light), `.g-island` (robber, roads, houses, places to press), `Sea` (surf) and `Lanterns`. A move only draws `.g-island` again.
+  ports, light), `.g-island` (robber, roads, houses, places to press), `Spots` (the corners that can be built on, lit), `Sea` (surf) and `Fireworks` (a win).
+  A move only draws `.g-island` again.
   Boards that stand still and exported pictures (`savePicture.js`) draw it all in one svg.
 - **On a wide screen the sea runs under everything** and the panels float on it; a phone keeps its bars. `.g-game` is a grid there (last part of
   `game.css`): the island over the whole height, and one column beside it with the players and the log over the tray, which holds the cards and what
   they buy. `.g-body` is `display: contents`. With `.g-foot` (a replay, a win) the tray lies along the bottom. Whatever opens for a choice lies over
   the log, never over the island. In a window under 830 px high the build buttons lie down.
+- **Ships lie where `dock` in `gameRules.js` puts them**: straight out from the middle of their two corners, one hex size away, for old saves too. The board is
+  only as wide as its ships (`PADDING_X`, `PADDING_Y`), so an island fills a phone from side to side.
+- **The four scores are one row** over the log on a wide screen (`g-players-row`), and they stay in sight while something opens under them. On a phone the
+  tray has a small handle on its edge, the cards across the whole width, the prompt with undo beside it, and the build buttons.
+- **During setup every free corner is lit**; the mouse or the arrow keys on one outline its tiles and say how many pips it has. After setup the corners are faint.
+- **A what-if lies in a violet sea** (`OtherSea`, on `HexBoard`'s `other`) with a sign over it (`WhatIfSign`), so it is never taken for the real game. The
+  comparison uses the same two seas.
 - **Nothing covers a number.** The robber stands behind his tile's number, his gold runs along the tile's edge, what only the other game has shows
   through in a dashed line (`piecesOnlyIn` says which piece and whose), and the sums of a win hang over a road (`byRoof`).
 - **`Verdict.jsx` is the page behind "What cost the game?"**: one live island (`Stage`) that plays the line move by move (`playOut` in
-  `game/lineWords.js`) and counts the win, one sentence (`lineSaid`), one button, and the facts as rows with small bars. Pressing a fact shows its
+  `game/lineWords.js`), marks only the new piece (`lineMarks`), shows the hand with what each move takes and gives (`cardMoves`) and counts the points,
+  one sentence (`lineSaid`), one button, and the facts as rows with small bars. Pressing a fact shows its
   place on the island. `game/headline.js` picks the headline (tested). The page opens from the win and from the Analysis tab.
 - **Nothing gives a roll away before the dice lie still**: `useLanded` in `GameScreen.jsx` keeps hands, scores and the log on the state before it.
 - `Twin.jsx` is one island that tears into two along a seam: the comparison (`Compare.jsx`) and the home screen (`Hero.jsx`) use it. The dice
@@ -38,14 +47,15 @@
 - Keep `:has()` off `:root` and off anything that wraps the board: it made every step of a replay restyle the whole page.
 - `Dice.jsx` CSS cubes, thrown in from the right and in sight from the first frame; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx`
   the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`);
-  `Compare.jsx` both games, one tile a player and the road that forks (`forkSigns`). The strip's signs are drawn once: only the handle knows where the replay stands.
+  `Compare.jsx` both games, one tile a player and the road that forks (`forkSigns`). The strip's signs are drawn once: only the handle knows where the replay
+  stands, and its flag says the turn and what was just done.
 - What a scrub step does not change must stay the same object: `Land`, `Port`, `Road`, the houses and the log are memoised, and
   the log and the sounds wait while the handle is held.
 - **The light follows the leader.** `hour(state)` in `game/events.js` goes from morning (0) to dusk (4, at nine points on view); night (5)
   falls only while a win is counted. `HexBoard` lays one flat colour over the sea and one over the land; pieces and numbers stay clear of it.
 - **What just happened is staged.** `game/events.js` works out which cards moved, whose points to count and in what order (tested);
   `Flights.jsx` flies the cards, `Won.jsx` and `Count` in `HexBoard.jsx` count a win, `GameLog.jsx` + `game/logWords.js` show the log in pictures.
-- **Anything that keeps moving sits on a sheet of its own** (`Sea`, `Lanterns`: transform and opacity only). An animation inside the board's own
+- **Anything that keeps moving sits on a sheet of its own** (`Sea`, `Beckon`, `Fireworks`: transform and opacity only). An animation inside the board's own
   svg draws the whole board again every frame, so those are short, and the change of light goes in nine steps.
 - `Hero.jsx` replays turn 75 of a game the test bots played: what happened, and the same position with one more road.
 - `Analysis.jsx`: pips, rolls and where the cards came from. The header's other buttons are in one menu (`#more`, a popover).
