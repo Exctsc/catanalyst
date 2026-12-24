@@ -3,7 +3,11 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { race, stretches, rest } from '../game/timeline'
 import Icon from './Icons'
 
-const TOP = 6, FOOT = 80, BAND = 88 // the race between the first two, the turns below the last
+const TOP = 9, FOOT = 84, BAND = 91 // the race between the first two, the turns below the last
+
+// The turns to look at again, by what happened there.
+const SIGN = { discard: 'cards', road: 'road', army: 'army' }
+const SAYS = { city: 'A city was possible', settlement: 'A settlement was possible', discard: 'Half a hand lost to a 7', road: 'Longest Road lost', army: 'Largest Army lost' }
 
 export default function Timeline({ at, total, starts, states, stops, actions, moments, players, onSeek, onDrag, held }) {
   const [playing, setPlaying] = useState(false)
@@ -56,18 +60,20 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
         <button className="g-round" onClick={() => go(at + 1)} disabled={at === total} aria-label="Step forward" title="Step forward (→)"><Icon name="on" /></button>
         <button className="g-round" onClick={forward} disabled={at === total} aria-label="Turn forward" title="Turn forward (Shift →)"><Icon name="last" /></button>
       </div>
-      <div className="g-strip" style={{ '--at': total ? at / total : 0 }} onPointerMove={point} onPointerLeave={() => setMark(null)}>
+      <div className="g-strip g-strip-game" style={{ '--at': total ? at / total : 0 }} onPointerMove={point} onPointerLeave={() => setMark(null)}>
         <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
           {/* Too many turns to tell their colours apart: rounds in two shades, and the turn now in its colour. */}
           {(turns.length > 150 ? rounds : turns).map(t => <rect key={t.from} x={x(t.from)} width={Math.max(1, x(t.to) - x(t.from) - 1)} y={BAND} height={100 - BAND} fill={t.shade ?? (t.player === null ? '#8ba3b0' : players[t.player].colour)} />)}
           {turns.length > 150 && <rect x={x(now.from)} width={Math.max(5, x(now.to) - x(now.from))} y={BAND} height={100 - BAND} fill={now.player === null ? '#8ba3b0' : players[now.player].colour} />}
           {shown && <rect x={x(shown.from)} width={x(shown.to) - x(shown.from)} y={0} height={100} fill="#fff" opacity={0.1} />}
-          {lines.map((d, i) => <path key={i} d={d} fill="none" stroke={players[i].colour} strokeWidth={2.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
+          <path d={`M0,${TOP}H1000`} stroke="#ffd873" strokeWidth={1.6} strokeDasharray="2 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={0.7} />
+          {lines.map((d, i) => <path key={`under ${i}`} d={d} fill="none" stroke="#11232f" strokeWidth={6.4} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
+          {lines.map((d, i) => <path key={i} d={d} fill="none" stroke={players[i].colour} strokeWidth={3.8} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
         </svg>
         <span className="g-strip-later" />
         {moments.map(m => {
           const stop = stops.findLastIndex(s => s <= m.index)
-          return <i key={m.index} className="g-strip-moment" style={{ left: `${(stop / total) * 100}%`, borderColor: players[m.player].colour }} />
+          return <span key={m.index} className="g-strip-moment" style={{ left: `${(stop / total) * 100}%`, '--who': players[m.player].colour }} title={SAYS[m.kinds[0].kind]}><Icon name={SIGN[m.kinds[0].kind] ?? 'hammer'} size={15} /></span>
         })}
         <span className="g-strip-head"><i /></span>
         <span className="g-strip-label" style={{ background: now.player === null ? '#8ba3b0' : players[now.player].colour }}>{name(now)}</span>

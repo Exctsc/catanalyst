@@ -15,7 +15,7 @@ const CARD_BG = { brick: LAND.hills.base, wood: LAND.forest.base, ore: LAND.moun
 const total = b => RESOURCES.reduce((n, r) => n + (b[r] || 0), 0)
 
 // One card. `gain`: how many just came in. With onAdd it is a button (click adds one); onRemove adds a − chip.
-export function ResourceCard({ resource, count = null, badge = null, gain = 0, onAdd, onRemove, disabled = false, label }) {
+export function ResourceCard({ resource, count = null, badge = null, gain = 0, onAdd, onRemove, disabled = false, label, hand }) {
   const body = (
     <>
       <span className="g-rcard-art" style={{ background: CARD_BG[resource] }}><ResourceIcon resource={resource} size={34} /></span>
@@ -26,7 +26,7 @@ export function ResourceCard({ resource, count = null, badge = null, gain = 0, o
     </>
   )
   return (
-    <span className="g-rcard-wrap">
+    <span className="g-rcard-wrap" data-hand={hand}>
       {onAdd
         ? <button className="g-rcard g-rcard-btn" onClick={onAdd} disabled={disabled} aria-label={label ?? `Add ${resource}`}>{body}</button>
         : <span className="g-rcard" title={resource}>{body}</span>}

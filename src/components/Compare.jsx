@@ -9,14 +9,15 @@ import Icon from './Icons'
 
 // One board with its score and hands. What the other game does not have stands in gold, and
 // what only the other one has is an empty place.
-function Side({ kind, title, text, state, rows, against, other, otherRows, live }) {
+function Side({ kind, title, text, state, rows, against, other, otherRows, live, roll }) {
+  const halos = piecesOnlyIn(state, other), ghosts = piecesOnlyIn(other, state)
   return (
     <section className={`g-both-side g-both-${kind}`} aria-label={title}>
       <header>
         <h2>{title}{state.winner !== null && <span style={{ color: state.players[state.winner].colour }}> <Icon name="trophy" /> {state.players[state.winner].name}</span>}</h2>
         {text && <p>{text}</p>}
       </header>
-      <div className="g-both-board"><HexBoard board={state.board} hidden={state.hidden} robberHex={state.robberHex} halos={piecesOnlyIn(state, other)} ghosts={piecesOnlyIn(other, state)} live={live} {...boardPieces(state)} /></div>
+      <div className="g-both-board"><HexBoard board={state.board} hidden={state.hidden} robberHex={state.robberHex} halos={halos} ghosts={ghosts} labels={halos.length + ghosts.length <= 3} live={live} roll={live ? roll : null} {...boardPieces(state)} /></div>
       <div className="g-both-score">
         {rows.map((r, i) => (
           <div key={i} style={{ '--who': state.players[i].colour }} title={state.players[i].name}>
@@ -73,6 +74,9 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
   const [who, setWho] = useState(cmp.mover)
   const step = cmp.steps[at], go = next => setAt({ at: next, live: Math.abs(next - at) === 1 })
   const real = step.rows.map(r => r.real), line = step.rows.map(r => r.line)
+  const [side, setSide] = useState('line') // on a phone there is room for one board: press to flip between them
+  const alike = piecesOnlyIn(step.real, step.line).length + piecesOnlyIn(step.line, step.real).length === 0
+  const roll = step.dice?.total && step.dice.total !== 7 ? { total: step.dice.total, key: at } : null
   const onKey = useEffectEvent(e => {
     if (e.key === 'Escape') { e.stopPropagation(); onClose() }
     if (e.target.matches?.('input')) return // the handle moves itself
@@ -86,9 +90,14 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
   return (
     <div className="g-both g-compare" role="dialog" aria-label="Compare both games">
       {note && <p className="g-note"><Icon name="note" /> {note}</p>}
-      <div className="g-both-boards">
-        <Side kind="real" title="Real game" text={cmp.split?.realTurn} state={step.real} rows={real} other={step.line} otherRows={line} live={live} />
-        <Side kind="line" title="What if" text={cmp.split?.lineTurn} state={step.line} rows={line} against={real} other={step.real} otherRows={real} live={live} />
+      <div className="g-both-flip" role="group" aria-label="Which game">
+        <button aria-pressed={side === 'real'} onClick={() => setSide('real')}>Real game</button>
+        <button aria-pressed={side === 'line'} onClick={() => setSide('line')}>What if</button>
+      </div>
+      <div className={`g-both-boards g-both-show-${side}`}>
+        {alike && <p className="g-both-alike"><Icon name="check" /> {at === 0 || cmp.rolled === 0 ? 'No piece differs yet' : 'Every piece is the same here'}</p>}
+        <Side kind="real" title="Real game" text={cmp.split?.realTurn} state={step.real} rows={real} other={step.line} otherRows={line} live={live} roll={roll} />
+        <Side kind="line" title="What if" text={cmp.split?.lineTurn} state={step.line} rows={line} against={real} other={step.real} otherRows={real} live={live} roll={roll} />
       </div>
       <footer className="g-both-foot">
         <div className="g-fork-who" role="group" aria-label="Whose points">
@@ -96,10 +105,10 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
         </div>
         <Fork cmp={cmp} who={who} at={at} onAt={go} />
         <div className="g-both-steps">
-          <span className="g-both-roll">{step.dice?.die1 ? <><DicePair dice={step.dice} size={30} /> Roll {at} of {cmp.rolled}</> : cmp.rolled ? 'Where they part' : 'Before the next roll'}</span>
+          <span className="g-both-roll">{step.dice?.die1 ? <><DicePair dice={step.dice} size={30} /> Roll {at} of {cmp.rolled}</> : cmp.rolled ? 'Where they part' : null}</span>
           <span className="g-row">
-            <button className="g-round" disabled={at === 0} onClick={() => go(at - 1)} aria-label="One roll back"><Icon name="back" /></button>
-            <button className="g-round" disabled={at === cmp.rolled} onClick={() => go(at + 1)} aria-label="One roll forward"><Icon name="on" /></button>
+            {cmp.rolled > 0 && <button className="g-round" disabled={at === 0} onClick={() => go(at - 1)} aria-label="One roll back"><Icon name="back" /></button>}
+            {cmp.rolled > 0 && <button className="g-round" disabled={at === cmp.rolled} onClick={() => go(at + 1)} aria-label="One roll forward"><Icon name="on" /></button>}
             <button className="g-btn g-btn-primary" onClick={onClose}>{shared ? 'Play on from here' : 'Back to the game'}</button>
           </span>
         </div>

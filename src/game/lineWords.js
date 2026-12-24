@@ -41,8 +41,12 @@ export function lineText(state, line) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-// The spots a line builds on, to ring on the board.
-export const lineMarks = line => line.flatMap(a => (Number.isInteger(a.vertex) ? [{ vertex: a.vertex }] : Number.isInteger(a.edge) ? [{ edge: a.edge }] : []));
+// What a line builds, to show on the board: { vertex } or { edge }, and with a colour the piece itself.
+const PIECES = { placeSettlement: 'house', upgradeToCity: 'city', placeRoad: 'road' };
+export const lineMarks = (line, colour = null) => line.flatMap(a => {
+  const more = colour && PIECES[a.type] ? { piece: PIECES[a.type], colour } : {};
+  return Number.isInteger(a.vertex) ? [{ vertex: a.vertex, ...more }] : Number.isInteger(a.edge) ? [{ edge: a.edge, ...more }] : [];
+});
 
 // 0.2 → "1 in 5". A strong player reads odds, not percentages of percentages.
 export function oddsText(odds) {

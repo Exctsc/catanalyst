@@ -37,6 +37,13 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
     try { window.localStorage.setItem(HINT_KEY, '1'); } catch { /* storage unavailable */ }
   }, []);
 
+  // It has said what it has to say after a few seconds, and goes for good.
+  useEffect(() => {
+    if (!hint || !showHint) return;
+    const timer = setTimeout(dismissHint, 6000);
+    return () => clearTimeout(timer);
+  }, [hint, showHint, dismissHint]);
+
   // Live frame/content sizes kept in refs so the pointer and wheel handlers can
   // read them without re-subscribing on every render.
   const sizeRef = useRef({ w: 0, h: 0 });
@@ -292,7 +299,6 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
         >
           −
         </button>
-        <span className="g-zoom-level" title="Zoom level">{Math.round(view.zoom * 100)}%</span>
         <button
           className="g-zoom-btn"
           onClick={() => zoomByButton(BUTTON_STEP)}

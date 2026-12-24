@@ -10,7 +10,13 @@ import { boardPieces } from '../game/gameState'
 import { diceOptions } from '../game/dice'
 import { cleanRoomCode } from '../net/peer'
 
-const BOARDS = [[true, 'Balanced', 'no touching 6/8 or equal numbers'], [false, 'Random']]
+// Balanced keeps the red numbers apart; random lets them fall where they like.
+const Numbers = ({ of }) => (
+  <svg viewBox="-46 -21 92 42" width={88} height={40} aria-hidden="true">
+    {of.map((n, i) => { const hot = n === 6 || n === 8; return <g key={i} transform={`translate(${(i - 1) * 29},0)`}><path d="M0,-17L14.7,-8.5V8.5L0,17L-14.7,8.5V-8.5Z" fill={hot ? '#e2553d' : '#fbf2dd'} /><text textAnchor="middle" dominantBaseline="central" fontSize={18} fontWeight={900} fill={hot ? '#fff7e2' : '#2a211a'}>{n}</text></g> })}
+  </svg>
+)
+const BOARDS = [[true, 'Balanced', 'no touching 6/8 or equal numbers', <Numbers key="b" of={[6, 3, 8]} />], [false, 'Random', null, <Numbers key="r" of={[8, 6, 6]} />]]
 const where = ({ state }) => (state.winner !== null ? `${state.players[state.winner].name} won` : state.phase === 'setup' ? 'Setup' : `Turn ${state.turn}`)
 const SHOWN = 3 // saved games listed before "Show all"
 const NAME_KEY = 'catanalyst.name'
@@ -86,8 +92,7 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
 
           <div className="g-home-more">
             <section className="g-home-part">
-              <h2><Icon name="cards" /> Play with friends</h2>
-              <p>Hosting? Start a game, then press Play online in it.</p>
+              <h2><Icon name="cards" /> Join friends</h2>
               <form className="g-join" onSubmit={e => { e.preventDefault(); if (code.length === 6) join() }}>
                 <label>Your name<input type="text" value={name} maxLength={24} onChange={e => setName(e.target.value)} placeholder="Guest" /></label>
                 <label>Room code<input type="text" value={code} onChange={e => setCode(cleanRoomCode(e.target.value))} placeholder="ABC123" autoFocus={!!joinCode} /></label>
@@ -95,19 +100,12 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
               </form>
             </section>
             <section className="g-home-part">
-              <h2><Icon name="search" /> From a screenshot</h2>
-              <p>Click two hexes to line it up. Land, numbers and harbours fill in.</p>
-              <FilePicker label="Choose screenshot" accept="image/*" onFile={onScreenshot} />
-            </section>
-            <section className="g-home-part">
-              <h2><Icon name="pencil" /> Board editor</h2>
-              <p>Set every hex, number and harbour.</p>
-              <button className="g-btn" onClick={onEditor}>Open the editor</button>
-            </section>
-            <section className="g-home-part">
-              <h2><Icon name="expand" /> Open a game file</h2>
-              <p>From Export in a game, here or on another computer.</p>
-              <FilePicker label="Open game file" accept=".json,application/json" onFile={async file => onImport(await file.text())} />
+              <h2>Bring a board</h2>
+              <div className="g-home-tools">
+                <FilePicker label={<><Icon name="search" size={34} /> From a screenshot</>} accept="image/*" onFile={onScreenshot} />
+                <button className="g-btn" onClick={onEditor}><Icon name="pencil" size={34} /> Board editor</button>
+                <FilePicker label={<><Icon name="expand" size={34} /> Open a game file</>} accept=".json,application/json" onFile={async file => onImport(await file.text())} />
+              </div>
             </section>
           </div>
 

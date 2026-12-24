@@ -43,10 +43,10 @@ function pine(x, y, h) {
   return { light: [poly(l1), poly(l2)], dark: [poly(d1), poly(d2)], shadow: poly([[x, y + 1], [x + w, y - 0.5], [x + w * 2.5, y + h * 0.2], [x + w * 0.8, y + h * 0.16]]) };
 }
 function pines(list, tone = {}) {
-  const { light = '#5f9a55', dark = '#1f4630', shadow = '#173523' } = tone, rows = [...list].sort((a, b) => a[1] - b[1]), out = [];
+  const { light = '#5c9553', dark = '#2a5a3a', shadow = '#1c3f2a' } = tone, rows = [...list].sort((a, b) => a[1] - b[1]), out = [];
   for (let i = 0; i < rows.length; i += 5) {
     const row = rows.slice(i, i + 5).map(t => pine(...t));
-    out.push([row.map(t => t.shadow).join(''), shadow, { opacity: 0.55 }], [row.flatMap(t => t.dark).join(''), dark], [row.flatMap(t => t.light).join(''), light]);
+    out.push([row.map(t => t.shadow).join(''), shadow, { opacity: 0.4 }], [row.flatMap(t => t.dark).join(''), dark], [row.flatMap(t => t.light).join(''), light]);
   }
   return out;
 }
@@ -134,46 +134,124 @@ export const ICON = {
   desert: cactus(0, 13, 1.1),
 };
 
+// --- what tells two tiles of a kind apart: small things standing on the land, in its own colours
+
+// A pool, wider than high, with the light on its far bank.
+const pool = (x, y, w) => {
+  const shape = (dy, k) => `M${f(x - w * k)},${f(y + dy)}q${f(w * 0.1)},${f(-w * 0.52 * k)} ${f(w * 0.9 * k)},${f(-w * 0.44 * k)}t${f(w * 1.1 * k)},${f(w * 0.4 * k)}q${f(-w * 0.2)},${f(w * 0.5 * k)} ${f(-w * k)},${f(w * 0.46 * k)}t${f(-w * k)},${f(-w * 0.42 * k)}Z`;
+  return [[shape(0, 1.12), '#e3d6a4', { opacity: 0.75 }], [shape(0, 1), '#3f96ad'], [`M${f(x - w * 0.55)},${f(y - w * 0.12)}h${f(w * 0.7)}M${f(x - w * 0.1)},${f(y + w * 0.12)}h${f(w * 0.6)}`, 'none', { stroke: '#bfe9ea', strokeWidth: 1.3, strokeLinecap: 'round' }]];
+};
+// A hut under a wide roof: [wall, roof].
+const hut = (x, y, s, [wall, roof] = ['#8a5a34', '#5b3a24']) => [
+  [poly([[x - 6 * s, y + 0.6], [x + 7 * s, y + 0.6], [x + 13 * s, y + 3.4 * s], [x - 2 * s, y + 3.4 * s]]), '#17301f', { opacity: 0.35 }],
+  [poly([[x - 6 * s, y], [x - 6 * s, y - 6 * s], [x - 2.4 * s, y - 11 * s], [x + 1.2 * s, y - 6 * s], [x + 1.2 * s, y]]), tone(wall, 0.18)],
+  [poly([[x + 1.2 * s, y], [x + 1.2 * s, y - 6 * s], [x + 7.4 * s, y - 6 * s], [x + 7.4 * s, y]]), tone(wall, -0.25)],
+  [poly([[x - 3 * s, y - 12.4 * s], [x + 4.6 * s, y - 12.4 * s], [x + 9 * s, y - 5.4 * s], [x + 1.4 * s, y - 5.4 * s]]), roof],
+  [poly([[x - 3 * s, y - 12.4 * s], [x - 1.6 * s, y - 12.4 * s], [x - 6.4 * s, y - 5 * s], [x - 7.8 * s, y - 5 * s]]), tone(roof, 0.25)],
+  [`M${f(x - 3.8 * s)},${f(y)}v${f(-4 * s)}h${f(2.8 * s)}v${f(4 * s)}Z`, '#2b1c14'],
+];
+// Smoke going up from (x, y).
+const smoke = (x, y) => [[circle(x, y, 1.7) + circle(x + 2.2, y - 3.6, 2.4) + circle(x + 5.6, y - 7.6, 3.1), '#f3efe2', { opacity: 0.6 }]];
+// A broad tree: its crown in two tones.
+const oak = (x, y, s) => [
+  [poly([[x - 3 * s, y], [x + 4 * s, y - 0.5], [x + 17 * s, y + 4.6 * s], [x + 6 * s, y + 4.4 * s]]), '#4d7a30', { opacity: 0.55 }],
+  [poly([[x - 1.6 * s, y], [x - 1 * s, y - 9 * s], [x + 1.2 * s, y - 9 * s], [x + 2 * s, y]]), '#6b4a2c'],
+  [circle(x + 3 * s, y - 13 * s, 7 * s) + circle(x - 4.6 * s, y - 11.6 * s, 5.6 * s) + circle(x + 1, y - 17.4 * s, 6 * s), '#3f7a3a'],
+  [circle(x - 5.2 * s, y - 13 * s, 4.4 * s) + circle(x - 0.4 * s, y - 18.6 * s, 4.8 * s) + circle(x + 1.6 * s, y - 14.6 * s, 4.4 * s), '#69a84f'],
+];
+function windmill(x, y, s) {
+  const hub = [x, y - 17 * s], sail = a => { const c = Math.cos(a), n = Math.sin(a), on = (d, w) => [hub[0] + (c * d - n * w) * s, hub[1] + (n * d + c * w) * s]; return poly([on(1, -0.7), on(13.5, -0.7), on(13.5, 3.4), on(3.4, 3.4), on(3.4, 0.7), on(1, 0.7)]); };
+  return [
+    [poly([[x - 5 * s, y], [x + 6 * s, y], [x + 15 * s, y + 4 * s], [x + 2 * s, y + 3.6 * s]]), '#a8741c', { opacity: 0.55 }],
+    [poly([[x - 6 * s, y], [x - 3.6 * s, y - 15 * s], [x + 0.6 * s, y - 15 * s], [x + 0.8 * s, y]]), '#fbf0d6'],
+    [poly([[x + 0.8 * s, y], [x + 0.6 * s, y - 15 * s], [x + 3.8 * s, y - 15 * s], [x + 6 * s, y]]), '#cdb488'],
+    [poly([[x - 4.6 * s, y - 14.6 * s], [x, y - 21.5 * s], [x + 4.8 * s, y - 14.6 * s]]), '#a5432a'],
+    [`M${f(x - 1.7 * s)},${f(y)}v${f(-4.6 * s)}h${f(3 * s)}v${f(4.6 * s)}Z`, '#5b3a24'],
+    [[0.5, 2.07, 3.64, 5.21].map(sail).join(''), '#fffaf0', { stroke: '#7c5a35', strokeWidth: 0.8, strokeLinejoin: 'round' }],
+  ];
+}
+// Hay in round stacks.
+const stacks = list => [
+  [list.map(([x, y, s]) => poly([[x - 6 * s, y], [x + 7 * s, y - 1], [x + 14 * s, y + 3.4 * s], [x, y + 3.4 * s]])).join(''), '#a8741c', { opacity: 0.55 }],
+  [list.map(([x, y, s]) => `M${f(x - 8 * s)},${f(y)}Q${f(x - 8 * s)},${f(y - 13 * s)} ${f(x)},${f(y - 15 * s)}Q${f(x + 8 * s)},${f(y - 13 * s)} ${f(x + 8 * s)},${f(y)}Q${f(x)},${f(y + 3.4 * s)} ${f(x - 8 * s)},${f(y)}Z`).join(''), '#c98d22'],
+  [list.map(([x, y, s]) => `M${f(x - 8 * s)},${f(y)}Q${f(x - 8 * s)},${f(y - 13 * s)} ${f(x)},${f(y - 15 * s)}Q${f(x + 1.6 * s)},${f(y - 6 * s)} ${f(x - 1 * s)},${f(y + 1.6 * s)}Q${f(x - 5 * s)},${f(y + 1.4 * s)} ${f(x - 8 * s)},${f(y)}Z`).join(''), '#ffdf87'],
+];
+// A kiln with fire in its mouth.
+const kiln = (x, y, s) => [
+  [poly([[x - 7 * s, y], [x + 8 * s, y], [x + 17 * s, y + 4 * s], [x, y + 4 * s]]), '#6e2b13', { opacity: 0.55 }],
+  [`M${f(x - 8 * s)},${f(y)}Q${f(x - 8 * s)},${f(y - 12 * s)} ${f(x - 2.4 * s)},${f(y - 15 * s)}V${f(y - 20 * s)}H${f(x + 2.8 * s)}V${f(y - 15 * s)}Q${f(x + 8.4 * s)},${f(y - 12 * s)} ${f(x + 8.4 * s)},${f(y)}Z`, '#7d3116'],
+  [`M${f(x - 8 * s)},${f(y)}Q${f(x - 8 * s)},${f(y - 12 * s)} ${f(x - 2.4 * s)},${f(y - 15 * s)}V${f(y - 20 * s)}H${f(x)}Q${f(x + 1 * s)},${f(y - 8 * s)} ${f(x)},${f(y)}Z`, '#e59466'],
+  [`M${f(x - 4 * s)},${f(y)}v${f(-3.6 * s)}a${f(3.4 * s)},${f(3.4 * s)} 0 0 1 ${f(6.8 * s)},0v${f(3.6 * s)}Z`, '#3a150a'],
+  [poly([[x - 2.6 * s, y], [x - 1.4 * s, y - 3.6 * s], [x - 0.4 * s, y - 2.2 * s], [x + 0.6 * s, y - 4.8 * s], [x + 2 * s, y]]), '#ffb33d'],
+];
+// A cart on its rails, heaped with [light, dark].
+const cart = (x, y, s, [light, dark]) => [
+  [`M${f(x - 11 * s)},${f(y + 2.4 * s)}h${f(22 * s)}`, 'none', { stroke: '#4a3424', strokeWidth: 1.4 }],
+  [poly([[x - 6 * s, y - 5 * s], [x - 3.6 * s, y - 9.4 * s], [x - 0.4 * s, y - 7.6 * s], [x + 2.4 * s, y - 10 * s], [x + 6 * s, y - 5 * s]]), light],
+  [poly([[x + 2.4 * s, y - 10 * s], [x + 6 * s, y - 5 * s], [x, y - 5 * s]]), dark],
+  [poly([[x - 7.4 * s, y - 5.4 * s], [x + 7.4 * s, y - 5.4 * s], [x + 5.4 * s, y + 0.6 * s], [x - 5.4 * s, y + 0.6 * s]]), '#7a5433'],
+  [circle(x - 3.6 * s, y + 1 * s, 1.7 * s) + circle(x + 3.6 * s, y + 1 * s, 1.7 * s), '#2b1c14'],
+];
+
+// One function a terrain: `r` its own dice, `kind` which of its scenes.
 const ground = {
-  forest(r) {
-    const spots = [];
-    for (let y = -36; y <= 44; y += 8.5) for (let x = -40; x <= 40; x += 9.5) {
-      const px = x + r(-3, 3) + (Math.round((y + 36) / 8.5) % 2) * 4.7, py = y + r(-2.4, 2.4), h = r(12.5, 18);
-      if (inTile(px, py, 0.86) && inTile(px, py - h, 0.98) && offCorner(px, py, 14) && offCorner(px, py - h * 0.7, 12) && [0, 0.4, 0.8, 1].every(t => offToken(px, py - h * t, t ? 0 : 2))) spots.push([px, py, h]);
+  forest(r, kind) {
+    const spots = [], open = [null, [0, -25, 15], [0, -25, 17], null][kind], offOpen = (x, y) => !open || Math.hypot((x - open[0]) * 0.85, y - open[1]) > open[2];
+    for (let y = -34, row = 0; y <= 44; y += 10.5, row++) for (let x = -40; x <= 40; x += 12.4) {
+      const px = x + r(-2.6, 2.6) + (row % 2) * 6.2, py = y + r(-2, 2), h = r(15, 20.5);
+      if (inTile(px, py, 0.84) && inTile(px, py - h, 0.98) && offCorner(px, py, 13.5) && offCorner(px, py - h * 0.7, 11) && [0, 0.4, 0.8, 1].every(t => offToken(px, py - h * t, t ? 0.6 : 2.6)) && [0, 0.6].every(t => offOpen(px, py - h * t))) spots.push([px, py, h]);
     }
-    for (const x of [-22, -13, -4.5, 4.5, 13, 22]) spots.push([x + r(-2, 2), 43 - Math.abs(x) * 0.42 + r(-1, 1), r(10, 12)]);
-    return [[poly([[-50, -4], [-18, -16], [6, 6], [50, -10], [50, 60], [-50, 60]]), LAND.forest.dark, { opacity: 0.45 }], ...pines(spots)];
+    const scene = kind === 1 ? [...smoke(4, -38), ...hut(0, -17, 1.15)] : kind === 2 ? pool(0, -24, 14.5) : kind === 3 ? [...oak(-13, -15, 0.8), ...oak(14, -17, 0.72)] : [];
+    const trees = kind === 3 ? spots.filter(([x, y]) => !(y < -8 && y > -34 && Math.abs(Math.abs(x) - 13) < 10)) : spots;
+    return [[poly([[-50, -4], [-18, -16], [6, 6], [50, -10], [50, 60], [-50, 60]]), LAND.forest.dark, { opacity: 0.35 }], ...(open ? [[`M${open[0] - 19},${open[1] + 3}q6,-15 20,-13t18,12q-4,12 -19,11t-19,-10Z`, LAND.forest.light, { opacity: 0.8 }]] : []), ...pines(trees.filter(t => t[1] < (open?.[1] ?? 0))), ...scene, ...pines(trees.filter(t => t[1] >= (open?.[1] ?? 0)))];
   },
-  pasture(r) {
+  pasture(r, kind) {
     const a = r(-4, 4), tufts = [];
     for (let i = 0; i < 26; i++) { const x = r(-38, 38), y = r(-40, 42); if (inTile(x, y, 0.8) && offToken(x, y, 3) && offCorner(x, y, 13)) tufts.push(`M${f(x - 1.6)},${f(y)}l0.6,-3l1,2.2l1,-3l0.6,3.8Z`); }
-    const flock = [[-2 + a, -25, 1.12, a > 0], [-24, 28 + a / 3, 0.72, true], [24, 30 - a / 3, 0.72, false]];
+    const low = [[-24, 28 + a / 3, 0.72, true], [24, 30 - a / 3, 0.72, false]];
     const fence = (x, y, n, slope) => Array.from({ length: n }, (_, i) => `M${f(x + i * 5.5)},${f(y + i * slope)}v-5`).join('') + `M${f(x - 1)},${f(y - 3.4)}l${f((n - 1) * 5.5 + 2)},${f((n - 1) * slope)}`;
+    const scene = [
+      () => sheep([[-2 + a, -25, 1.12, a > 0], ...low]),
+      () => [...oak(-14, -15, 0.95), ...sheep([[12, -23, 0.98, false], low[1]])],
+      () => [...pool(11, -25, 11.5), ...sheep([[-13, -24, 0.98, false], low[0]])],
+      () => [...hut(-13, -15, 1.05, ['#a8472c', '#6e4a2c']), ...sheep([[14, -22, 0.92, true], ...low])],
+    ][kind]();
     return [
       [`M-50,${f(-20 + a)}Q-22,${f(-40 + a)} 4,${f(-22 + a)}T50,${f(-24 - a)}V60H-50Z`, LAND.pasture.light],
       [`M-50,${f(6 - a)}Q-20,-10 8,6T50,${f(2 + a)}V60H-50Z`, LAND.pasture.base],
       [`M-50,34Q-24,18 0,33T50,${f(28 + a)}V60H-50Z`, LAND.pasture.dark, { opacity: 0.6 }],
       [tufts.join(''), '#5f9440'],
       [fence(-34, -6, 3, 0.7) + fence(24, -7, 3, 0.8), 'none', { stroke: '#7c5a35', strokeWidth: 1.5, strokeLinecap: 'round' }],
-      ...sheep(flock),
+      ...scene,
     ];
   },
-  fields(r) {
+  fields(r, kind) {
     const furrows = (x, y, dx, dy, sx, sy, n) => Array.from({ length: n }, (_, i) => `M${f(x + i * sx)},${f(y + i * sy)}l${dx},${dy}`).join('');
-    const b = r(-3, 3);
+    const b = r(-3, 3), foot = [[-26, 35, 0.6], [27, 34, 0.6]];
+    const scene = [
+      () => sheaves([[-17, -15, 0.86], [17, -17, 0.86], [0, -13.5, 1.12], ...foot]),
+      () => [...sheaves([[-19, -15, 0.8], ...foot]), ...windmill(6, -13, 1.08), ...sheaves([[22, -13.5, 0.62]])],
+      () => [...stacks([[15, -18, 0.86], [2, -14.5, 1.05]]), ...sheaves([[-17, -14, 0.92], ...foot])],
+      () => [...sheaves([[-11, -15, 1], [9, -14, 1.08], [24, -16, 0.66], foot[0]]), ...stacks([[27, 35, 0.62]])],
+    ][kind]();
     return [
       [poly([[-50, -60], [50, -60], [50, -14 + b], [-50, 4 + b]]), LAND.fields.light],
-      [furrows(-60, -8 + b, 120, -21, 0, -6.4, 9), 'none', { stroke: '#d9a333', strokeWidth: 2.2 }],
+      [furrows(-60, -8 + b, 120, -21, 0, -6.4, 9), 'none', { stroke: '#dfab3c', strokeWidth: 2.2 }],
       [poly([[-50, 5 + b], [2, -4 + b], [-6, 60], [-50, 60]]), LAND.fields.dark, { opacity: 0.55 }],
       [furrows(-50, 60, 14, -62, 6.6, 0, 9), 'none', { stroke: '#f1c859', strokeWidth: 2 }],
       [poly([[2, -4 + b], [50, -13 + b], [50, 60], [-6, 60]]), '#efc552'],
-      [furrows(-6, 16, 60, 26, 0, 7, 7) + furrows(-2, 9, 60, 26, 0, -7, 4), 'none', { stroke: '#cf9a2c', strokeWidth: 2.2 }],
+      [furrows(-6, 16, 60, 26, 0, 7, 7) + furrows(-2, 9, 60, 26, 0, -7, 4), 'none', { stroke: '#d6a334', strokeWidth: 2.2 }],
       [`M-50,${f(4.6 + b)}L50,${f(-13.4 + b)}M2,${f(-4 + b)}L-6,60`, 'none', { stroke: '#8f9a3c', strokeWidth: 2.6 }],
-      ...sheaves([[-17, -15, 0.86], [17, -17, 0.86], [0, -13.5, 1.12], [-26, 35, 0.6], [27, 34, 0.6]]),
+      ...scene,
     ];
   },
-  hills(r) {
-    const a = r(-3, 3);
+  hills(r, kind) {
+    const a = r(-3, 3), foot = [[-27, 31, 0.62], [25, 33, 0.62], [28, 29.4, 0.62]];
+    const scene = [
+      () => bricks([...pile(6 + a, -23, 1.05), ...foot]),
+      () => [...smoke(-7.4, -37), ...kiln(-9, -15, 1), ...bricks([...pile(20, -19, 0.72), ...foot])],
+      () => [...bricks([...pile(20, -20, 0.8), ...foot]), ...cart(-10, -17, 1.05, ['#f3a77c', '#a94a25'])],
+    ][kind % 3]();
     return [
       [`M-50,${f(-12 + a)}L-26,-22L-4,-13L20,-24L50,${f(-12 - a)}V60H-50Z`, LAND.hills.light],
       [`M-50,${f(-6 + a)}L-24,-15L0,-5L24,-15L50,-6V60H-50Z`, LAND.hills.base],
@@ -181,15 +259,20 @@ const ground = {
       [`M-50,19L-26,${f(11 + a)}L-6,22L18,13L50,21V60H-50Z`, LAND.hills.base],
       [`M-50,34L-22,27L2,38L26,29L50,36V60H-50Z`, LAND.hills.dark],
       [`M-50,39L-22,32L2,43L26,34L50,41V60H-50Z`, '#a94a25'],
-      ...bricks([...pile(6 + a, -23, 1.05), [-27, 31, 0.62], [25, 33, 0.62], [28, 29.4, 0.62]]),
+      ...scene,
     ];
   },
-  mountains(r) {
+  mountains(r, kind) {
     const a = r(-3, 3), stones = [];
-    for (let i = 0; i < 12; i++) { const x = r(-34, 34), y = r(18, 42), s = r(1.4, 2.8); if (inTile(x, y, 0.8) && offToken(x, y, 4) && offCorner(x, y, 12)) stones.push([x, y, s]); }
+    for (let i = 0; i < 12; i++) { const x = r(-34, 34), y = r(18, 42), s = r(1.4, 2.8); if (inTile(x, y, 0.8) && offToken(x, y, 4) && offCorner(x, y, 12) && !(kind % 3 === 2 && x > 10)) stones.push([x, y, s]); }
+    const scene = [
+      () => peaks([[-25, -4, 13, 21, 1], [25, -3, 13, 22 + a, -1], [a, -8, 19, 34, a / 2], [-27, 34, 9, 13, 0], [27, 35, 10, 15 - a / 2, 1]]),
+      () => [...peaks([[22, -5, 15, 25, 1], [-8, -9, 21, 31, -3], [27, 35, 10, 14, 1]]), [`M-15,-10.4v-5a4.6,4.6 0 0 1 9.2,0v5Z`, '#1f2630'], ['M-16,-10v-6h1.6v6ZM-6.4,-10v-6h1.6v6ZM-17,-17.6h13v2h-13Z', '#8a6440'], ...cart(-25, 33, 0.95, ['#cfd8e2', '#5a6576'])],
+      () => [...peaks([[-16, -7, 17, 31, 2], [13, -8, 17, 27, 0], [30, -2, 9, 13, 0], [-27, 34, 9, 13, 0]]), ...pool(25, 32, 9)],
+    ][kind % 3]();
     return [
       [poly([[-50, 0], [-20, 14], [14, 4], [50, 16], [50, 60], [-50, 60]]), LAND.mountains.dark, { opacity: 0.55 }],
-      ...peaks([[-25, -4, 13, 21, 1], [25, -3, 13, 22 + a, -1], [a, -8, 19, 34, a / 2], [-27, 34, 9, 13, 0], [27, 35, 10, 15 - a / 2, 1]]),
+      ...scene,
       [stones.map(([x, y, s]) => poly([[x - s, y], [x - s * 0.3, y - s * 1.3], [x + s, y - s * 0.3], [x + s * 0.7, y + s * 0.4]])).join(''), '#c4ccd6'],
       [stones.map(([x, y, s]) => poly([[x + s, y - s * 0.3], [x + s * 0.7, y + s * 0.4], [x - s * 0.1, y + s * 0.3]])).join(''), '#434d5c'],
     ];
@@ -213,12 +296,12 @@ const ground = {
 };
 
 const made = new Map();
-// Everything on one tile, bottom first. `bare`: no number stands on it.
-export function landscape(terrain, seed, bare = false) {
-  const key = `${terrain} ${seed} ${bare}`;
+// Everything on one tile, bottom first. `bare`: no number stands on it. `kind`: which of its scenes, 0 to 3.
+export function landscape(terrain, seed, bare = false, kind = 0) {
+  const key = `${terrain} ${seed} ${bare} ${kind}`;
   if (!made.has(key)) {
     const extra = terrain !== 'desert' ? [] : bare ? [...cactus(-9, 22, 1.5), ...cactus(17, 31, 0.8)] : [...cactus(0, -11, 0.95), ...cactus(-26, 33, 0.6)];
-    made.set(key, [...(ground[terrain]?.(dice(seed)) ?? []), ...extra]);
+    made.set(key, [...(ground[terrain]?.(dice(seed), kind) ?? []), ...extra]);
   }
   return made.get(key);
 }
@@ -228,4 +311,10 @@ export function tone(hex, amount) {
   const n = parseInt(hex.slice(1), 16), to = amount > 0 ? 255 : 0, by = Math.abs(amount);
   const mix = c => Math.round(c + (to - c) * by);
   return `#${[n >> 16, (n >> 8) & 255, n & 255].map(c => mix(c).toString(16).padStart(2, '0')).join('')}`;
+}
+
+// Which scene every tile of a board shows: the tiles of a kind take turns, so none is a copy of another.
+export function scenes(tiles) {
+  const seen = {};
+  return tiles.map(t => { seen[t] = (seen[t] ?? -1) + 1; return seen[t] % 4; });
 }

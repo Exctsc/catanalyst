@@ -7,14 +7,17 @@ import { NOTE_MAX } from '../game/shareLink'
 import { DEV_META, DEV_ORDER } from './devMeta'
 import ShowBoard from './ShowBoard'
 import { PIECE_LIMITS, vpCardCount } from '../game/gameActions'
+import { cardMoves, countPoints, hour } from '../game/events'
 import { keyMoments, worthALook } from '../game/moments'
 import { parseDiceScript, formatDiceQueue, DICE_LABELS } from '../game/dice'
-import {
-  openIntersectionPips, playerPips, expectedPerRoll, rollHistogram, incomeBreakdown, GAIN_KEYS, LOSS_KEYS,
-} from '../game/analysis'
+import { openIntersectionPips } from '../game/analysis'
 import { BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 import HexBoard from './HexBoard'
 import BoardViewport from './BoardViewport'
+import Analysis from './Analysis'
+import Flights from './Flights'
+import Won from './Won'
+import GameLog from './GameLog'
 import { WhatIfButtons, WhatIfPanel } from './WhatIf'
 import CompareBoards from './Compare'
 import Moments from './Moments'
@@ -58,14 +61,20 @@ function useGameSounds(gameState, quiet) {
   }, [gameState, quiet])
 }
 
-// The roll that fell with the very last move: { total, key }, null after any other.
-function useRolled(gameState, at, still) {
-  const [seen, setSeen] = useState({ at, dice: gameState.dice, roll: null })
+// What the last step brought: null unless the game just went on by one move. { key, cards on
+// their way, the roll, whether it won }. Jumping about in a replay brings no news.
+function useNews(state, at, still) {
+  const [seen, setSeen] = useState({ at, state, news: null })
   if (seen.at !== at) {
-    const { dice } = gameState, fell = !still && at === seen.at + 1 && dice?.total && dice !== seen.dice
-    setSeen({ at, dice, roll: fell ? { total: dice.total, key: at } : null })
+    const step = !still && at === seen.at + 1, was = seen.state
+    setSeen({ at, state, news: step ? {
+      key: at,
+      cards: cardMoves(was, state),
+      roll: state.dice?.total && state.dice !== was.dice ? { total: state.dice.total, key: at } : null,
+      won: state.winner !== null && was.winner === null,
+    } : null })
   }
-  return seen.roll
+  return seen.news
 }
 
 // Mute toggle + volume slider. Settings live in the audio module (and
@@ -284,116 +293,14 @@ function SandboxPanel({ tracing, onTrace, state, warnings, sandbox, setSandbox, 
 function ReplayPanel({ last, next, dice, onWhatIf, onShare, onExit }) {
   return (
     <div className="g-side-section">
+      <WhatIfButtons dice={dice} onSame={() => onWhatIf(false)} onFresh={() => onWhatIf(true)} />
       <div className="g-moves">
         {last && <span><b>Just now</b>{last}</span>}
         {next && <span><b>Next</b>{next}</span>}
       </div>
-      <WhatIfButtons dice={dice} onSame={() => onWhatIf(false)} onFresh={() => onWhatIf(true)} />
       <div className="g-row g-replay-end">
         <button className="g-btn" onClick={onShare}><Icon name="link" /> Share link</button>
         <button className="g-btn" onClick={onExit}>Close replay</button>
-      </div>
-    </div>
-  )
-}
-
-const INCOME_LABEL = {
-  rolls: 'Rolls', setup: 'Setup', trades: 'Trades', devCards: 'Dev cards', stolen: 'Stolen',
-  robber: 'Robbed', discards: 'Discards', monopoly: 'Monopoly',
-}
-
-// Per-player numbers by resource, one row per player.
-function ResourceTable({ players, rows, format = n => n }) {
-  return (
-    <table className="g-table">
-      <thead>
-        <tr><th />{RESOURCES.map(r => <th key={r} title={r}><ResourceChip resource={r} size={12} /></th>)}<th>Σ</th></tr>
-      </thead>
-      <tbody>
-        {players.map((p, i) => (
-          <tr key={p.id}>
-            <th style={{ borderLeft: `3px solid ${p.colour}` }}>{p.name.replace('Player ', 'P')}</th>
-            {RESOURCES.map(r => <td key={r}>{format(rows[i][r])}</td>)}
-            <td>{format(RESOURCES.reduce((sum, r) => sum + rows[i][r], 0))}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
-// Rolled totals as bars, the 2d6 expectation as a tick on each bar.
-function RollHistogram({ bins }) {
-  const W = 280, H = 124, pad = 20, slot = (W - pad) / bins.length
-  const max = Math.max(1, ...bins.map(b => Math.max(b.actual, b.expected)))
-  const y = v => H - pad - (v / max) * (H - pad - 6)
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Rolled totals against the 2d6 expectation">
-      <line x1={pad} x2={W} y1={H - pad} y2={H - pad} stroke="var(--g-border)" strokeWidth={1} />
-      {bins.map((b, i) => {
-        const x = pad + i * slot + 1, w = slot - 2
-        return (
-          <g key={b.total}>
-            <title>{`${b.total}: rolled ${b.actual}, expected ${b.expected.toFixed(1)}`}</title>
-            <rect x={x} y={0} width={w} height={H} fill="transparent" />
-            {b.actual > 0 && <path d={`M${x},${H - pad} V${y(b.actual) + 4} q0,-4 4,-4 h${w - 8} q4,0 4,4 V${H - pad} Z`} fill="var(--g-accent-2)" />}
-            <line x1={x} x2={x + w} y1={y(b.expected)} y2={y(b.expected)} stroke="var(--g-text)" strokeWidth={2} />
-            <text x={x + w / 2} y={H - 5} textAnchor="middle" fontSize={11} fill="var(--g-text-dim)">{b.total}</text>
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
-function AnalysisPanel({ state, history, showPips, onTogglePips }) {
-  const bins = rollHistogram(history.states, history.actions)
-  const rolls = bins.reduce((n, b) => n + b.actual, 0)
-  const income = incomeBreakdown(history.states, history.actions)
-  return (
-    <div className="g-analysis">
-      <div className="g-side-section">
-        <label className="g-field">
-          <input type="checkbox" checked={showPips} onChange={e => onTogglePips(e.target.checked)} />
-          Show pips on open intersections
-        </label>
-        <strong>Pips per resource</strong>
-        <ResourceTable players={state.players} rows={playerPips(state)} />
-      </div>
-      <div className="g-side-section">
-        <strong>Expected cards per roll</strong>
-        <ResourceTable players={state.players} rows={expectedPerRoll(state)} format={n => n.toFixed(2)} />
-      </div>
-      <div className="g-side-section">
-        <strong>Rolls: actual vs 2d6 ({rolls} rolls)</strong>
-        <div className="g-legend">
-          <span><i className="g-legend-bar" /> rolled</span>
-          <span><i className="g-legend-tick" /> expected</span>
-        </div>
-        <RollHistogram bins={bins} />
-        <table className="g-table">
-          <thead><tr><th>Total</th>{bins.map(b => <th key={b.total}>{b.total}</th>)}</tr></thead>
-          <tbody>
-            <tr><th>Rolled</th>{bins.map(b => <td key={b.total}>{b.actual}</td>)}</tr>
-            <tr><th>Exp.</th>{bins.map(b => <td key={b.total}>{Math.round(b.expected)}</td>)}</tr>
-          </tbody>
-        </table>
-      </div>
-      <div className="g-side-section">
-        <strong>Income (cards)</strong>
-        <table className="g-table">
-          <thead>
-            <tr><th />{state.players.map(p => <th key={p.id} style={{ borderBottom: `3px solid ${p.colour}` }}>{p.name.replace('Player ', 'P')}</th>)}</tr>
-          </thead>
-          <tbody>
-            {GAIN_KEYS.map(k => (
-              <tr key={k}><th>+ {INCOME_LABEL[k]}</th>{income.map((p, i) => <td key={i}>{p.gained[k]}</td>)}</tr>
-            ))}
-            {LOSS_KEYS.map(k => (
-              <tr key={k}><th>− {INCOME_LABEL[k]}</th>{income.map((p, i) => <td key={i}>{p.lost[k]}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
       </div>
     </div>
   )
@@ -450,8 +357,10 @@ function useGains(who, hand, moves) {
 
 // A score with its hidden victory point cards apart: 6+1. `open`: whether to show those.
 function Score({ player, open }) {
-  const inHand = open ? vpCardCount(player) : 0
-  return <>{player.victoryPoints}{inHand > 0 && <small title={`${inHand} more in victory point cards`}>+{inHand}</small>}</>
+  const inHand = open ? vpCardCount(player) : 0, total = player.victoryPoints + inHand
+  const [seen, setSeen] = useState({ total, jumps: 0 })
+  if (seen.total !== total) setSeen({ total, jumps: seen.jumps + 1 })
+  return <span key={seen.jumps} className={seen.jumps ? 'g-score-new' : undefined}>{player.victoryPoints}{inHand > 0 && <small title={`${inHand} more in victory point cards`}>+{inHand}</small>}</span>
 }
 
 const devCounts = p => p.devCards.reduce((n, c) => ({ ...n, [c.type]: (n[c.type] ?? 0) + 1 }), {})
@@ -463,7 +372,7 @@ function PlayerList({ players, open, hands = false, currentPlayerIndex, largestA
       {players.map((p, i) => {
         const cards = RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)
         return (
-          <div key={p.id} className={`g-player${i === currentPlayerIndex ? ' g-player-active' : ''}`} style={{ '--who': p.colour }}>
+          <div key={p.id} data-seat={i} className={`g-player${i === currentPlayerIndex ? ' g-player-active' : ''}`} style={{ '--who': p.colour }}>
             <svg className="g-phouse" viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg>
             <span className="g-pname">{p.name}{ownerLabel && <span className="g-powner"> · {ownerLabel(i)}</span>}</span>
             {largestArmy === i && <span className="g-badge"><Icon name="army" label="Largest Army" /></span>}
@@ -558,32 +467,6 @@ function OnlinePanel({ online, players }) {
 
 // The whole game's log. In a replay the lines after `shown` are still to come. A
 // press on a line opens the replay just before it.
-function GameLog({ log, shown, players, onPick }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const box = ref.current, now = box?.children[shown - 1]
-    if (now) box.scrollTop = shown === log.length ? box.scrollHeight : now.offsetTop - box.offsetTop - box.clientHeight / 2
-  }, [log.length, shown])
-  return (
-    <div className="g-log" ref={ref}>
-      {log.map(entry => {
-        const colour = entry.playerIndex === null ? null : players[entry.playerIndex].colour
-        return (
-          <button
-            key={entry.id}
-            className={`g-log-entry${entry.playerIndex === null ? ' g-log-system' : ''}${entry.id >= shown ? ' g-log-later' : ''}`}
-            style={colour ? { borderLeftColor: colour } : undefined}
-            disabled={!onPick}
-            onClick={() => onPick(entry.id)}
-            title={onPick && 'Go to this move'}
-          >
-            {entry.text}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
 
 // The play screen. `game` is the engine record { options, actions, state };
 // every change is handed back through setGame.
@@ -687,7 +570,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const [logShown, setLogShown] = useState(gameState.log.length)
   if (!dragging && logShown !== gameState.log.length) setLogShown(gameState.log.length)
   useGameSounds(gameState, dragging)
-  const rolled = useRolled(gameState, replaying ? replayAt : game.actions.length, dragging)
+  const news = useNews(gameState, replaying ? replayAt : game.actions.length, dragging)
 
   const currentPlayer = gameState.players[gameState.currentPlayerIndex]
   const isSetup = gameState.phase === 'setup'
@@ -697,6 +580,10 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const roadBuilding = gameState.roadBuilding
   const offer = gameState.tradeOffer
   const winner = gameState.winner !== null ? gameState.players[gameState.winner] : null
+  // Someone has won: their points are counted on the board, with a bar over it, until that is
+  // put away. A replay counts them when it plays into the win.
+  const wonBar = winner && !sandbox && !replaying && !bannerSeen
+  const counting = wonBar || (replaying && news?.won)
 
   // Victory point cards are shown where nobody is playing against them: a game being studied,
   // or a position from a link or with its cards typed in, until the first move from there.
@@ -704,7 +591,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const openCards = !online && (replaying || winner !== null || Boolean(parent) || standing)
 
   // The replay, open at a move, with its buttons in sight.
-  const sidebar = useRef(null)
+  const sidebar = useRef(null), centre = useRef(null)
   const [ringed, setRinged] = useState(null) // spots a reason points at, while the replay stands there: { at, marks, text }
   const rings = replaying && ringed?.at === replayAt ? ringed : null
   function openReplay(index, rings = null) {
@@ -1037,12 +924,17 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         <span className="g-turn" style={{ color: currentPlayer.colour }}>{currentPlayer.name}'s turn</span>
         <span className="g-phase">{gameState.hidden ? (gameState.hidden.kind === 'pips' ? 'Setup, numbers hidden' : 'Setup, hexes hidden') : sandbox ? `Editing turn ${gameState.turn}` : isSetup ? 'Setup' : `Turn ${gameState.turn}`} · {DICE_LABELS[gameState.diceMode].split(' (')[0]} dice</span>
         <div className="g-header-right">
-          {replaying && <button className="g-btn g-btn-primary g-way-out" onClick={() => setReplayAt(null)}><Icon name="close" size={16} /> Close replay</button>}
+          {replaying && <button className="g-btn g-btn-primary g-way-out" onClick={() => setReplayAt(null)} aria-label="Close replay"><Icon name="close" size={18} /><span className="g-desk-only"> Close replay</span></button>}
           {sandbox && !replaying && <button className="g-btn g-btn-primary g-way-out" onClick={finishSandbox}><Icon name="check" size={18} /> Done editing</button>}
           {status && !replaying && !sandbox && <span className={`g-status${statusAlert ? ' g-status-alert' : ''}`} title={status}>{status}</span>}
           <span className="g-header-actions">
-            {gameButtons}
-            <AudioControls />
+            {gameButtons && <button className="g-btn" onClick={() => copyLinkWith(null)}><Icon name="link" size={18} /> Share</button>}
+            {gameButtons && <button className="g-btn" onClick={() => openReplay(game.actions.length)}><Icon name="back" size={16} /> Replay</button>}
+            <button className="g-btn g-more-btn" popoverTarget="more" aria-label="More"><Icon name="menu" size={22} /></button>
+            <div id="more" popover="auto" className="g-more" onClick={e => { if (e.target.closest('.g-btn')) e.currentTarget.hidePopover() }}>
+              {gameButtons}
+              <AudioControls />
+            </div>
           </span>
           <button className="g-btn g-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}><Icon name="menu" size={22} /></button>
         </div>
@@ -1051,14 +943,18 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       {/* Phones: the player list is in the menu, so keep the score in view here. */}
       <div className="g-scores" aria-label="Score">
         {gameState.players.map((p, i) => (
-          <span key={p.id} className={i === gameState.currentPlayerIndex ? 'g-score-now' : undefined} style={{ borderColor: p.colour }} title={p.name}>
+          <span key={p.id} data-seat={i} className={i === gameState.currentPlayerIndex ? 'g-score-now' : undefined} style={{ borderColor: p.colour }} title={p.name}>
             <b><Score player={p} open={openCards} /></b> <i><Icon name="cards" /> {RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}</i>
           </span>
         ))}
       </div>
 
       <div className="g-body">
-        <main className={`g-center${rings ? ' g-telling' : ''}`}>
+        <Flights board={centre} news={news} open={openCards} />
+        <main ref={centre} className={`g-center${rings ? ' g-telling' : ''}`}>
+          {wonBar && (
+            <Won state={gameState} onBoard={() => setBannerSeen(true)} onWhy={online ? null : () => { setBannerSeen(true); setTab('analysis'); setMenuOpen(true) }} />
+          )}
           {rings && (
             <div className="g-told" role="status">
               <span>{rings.text}</span>
@@ -1095,7 +991,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               pipLabels={showPips && gameState.hidden?.kind !== 'pips' ? openIntersectionPips(gameState) : null}
               {...boardPieces(gameState)}
               live={!sandbox && !dragging}
-              roll={rolled?.total === 7 ? null : rolled}
+              roll={news?.roll?.total === 7 ? null : news?.roll}
+              hour={counting ? 5 : winner ? 1 : hour(gameState)}
+              count={counting ? { steps: countPoints(gameState, gameState.winner), colour: winner.colour } : null}
               marks={sandbox ? [...warnings.flatMap(w => w.marks), ...doubt] : rings?.marks ?? []}
               underlay={sandbox && tracing ? picture : null}
               hexOpacity={sandbox && tracing ? 0.3 : 1}
@@ -1110,23 +1008,14 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           {gameState.dice && !sandbox && (
             <div className="g-dice-spot">
               {gameState.dice.total === null ? <span className="g-dice">Dice rolled</span>
-                : gameState.dice.die1 ? <Dice dice={gameState.dice} fell={rolled?.key ?? null} />
+                : gameState.dice.die1 ? <Dice dice={gameState.dice} fell={news?.roll?.key ?? null} />
                   : <span className="g-dice"><b className="g-dice-total">{gameState.dice.total}</b></span>}
             </div>
           )}
-          {!sandbox && (
+          {!sandbox && !wonBar && (
             <div className="g-board-top">
               {cmp && !replaying && <button className="g-btn" onClick={() => setComparing(true)}><Icon name="swap" /> Compare</button>}
               {!online && <button className="g-btn" onClick={() => setShowing(true)} title="Big board with everyone's cards. Draw arrows on it and save a picture" aria-label="Big board, to draw on"><Icon name="expand" /><span className="g-desk-only"> Big board</span></button>}
-            </div>
-          )}
-          {winner && !sandbox && !replaying && !bannerSeen && (
-            <div className="g-winner">
-              <div className="g-winner-card" style={{ '--who': winner.colour }}>
-                <span className="g-winner-name"><Icon name="trophy" size={52} /> {winner.name} wins!</span>
-                {!online && <button className="g-btn g-btn-primary" onClick={() => { setBannerSeen(true); setTab('analysis'); setMenuOpen(true) }}>What cost the game?</button>}
-                <button className="g-btn" onClick={() => setBannerSeen(true)}>Look at the board</button>
-              </div>
             </div>
           )}
         </main>
@@ -1193,7 +1082,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             {tab === 'analysis' && history && (
               <>
                 {!online && !sandbox && <Moments game={game} states={allStates} moments={moments} players={game.state.players} onOpen={openReplay} />}
-                <AnalysisPanel state={gameState} history={history} showPips={showPips} onTogglePips={setShowPips} />
+                <Analysis state={gameState} history={history} showPips={showPips} onTogglePips={setShowPips} />
               </>
             )}
           </div>
@@ -1338,7 +1227,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         )}
 
         {!replaying && <div className="g-hand">
-          {viewer && RESOURCES.map(r => <ResourceCard key={gains[r] > 0 ? `${r} ${viewer.resources[r]}` : r} resource={r} count={viewer.resources[r]} gain={gains[r]} />)}
+          {viewer && RESOURCES.map(r => <ResourceCard key={gains[r] > 0 ? `${r} ${viewer.resources[r]}` : r} resource={r} count={viewer.resources[r]} gain={gains[r]} hand={`${viewerIndex} ${r}`} />)}
         </div>}
 
         {!isSetup && !sandbox && !replaying && viewer && <DevHand player={viewer} canPlay={canPlayDev && myTurn} onPlay={handlePlayDev} />}

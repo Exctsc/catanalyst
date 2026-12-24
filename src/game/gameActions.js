@@ -159,7 +159,8 @@ function recomputeLargestArmy(gameState) {
 // Longest continuous road for one player: the longest trail (no repeated road
 // segment) over their roads, where a trail cannot pass THROUGH a vertex holding
 // an opponent's settlement/city (but may end there). Own buildings never block.
-export function longestRoadLength(gameState, playerIndex) {
+// `trail`: an array to fill with that road's edges, one end to the other.
+export function longestRoadLength(gameState, playerIndex, trail = null) {
   const roadEdges = gameState.players[playerIndex].roads.map(r => r.edgeIndex);
   if (roadEdges.length === 0) return 0;
 
@@ -181,6 +182,7 @@ export function longestRoadLength(gameState, playerIndex) {
 
   // Longest chain continuing outward from `vertex`, not reusing edges in `used`.
   function extend(vertex, used) {
+    if (trail && used.size > trail.length) trail.splice(0, trail.length, ...used);
     if (blocked.has(vertex)) return 0;
     let best = 0;
     for (const f of vertexEdges.get(vertex) || []) {

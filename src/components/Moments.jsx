@@ -107,8 +107,8 @@ const instead = (state, moves) => { const text = lineText(state, moves); return 
 
 // A win they let go, or nearly had: where, the moves in pictures and in words, and what they did.
 function Win({ r, states, player, onOpen }) {
-  const missed = r.kind === 'missed', state = states[r.index], text = lineText(state, r.line), marks = lineMarks(r.line)
-  const open = w => { const words = lineText(states[w.index], w.line); onOpen(w.index, { marks: lineMarks(w.line), text: missed ? `${words}: ${player.name} wins` : words, play: missed ? w.line : null }) }
+  const missed = r.kind === 'missed', state = states[r.index], text = lineText(state, r.line), marks = lineMarks(r.line, player.colour)
+  const open = w => { const words = lineText(states[w.index], w.line); onOpen(w.index, { marks: lineMarks(w.line, player.colour), text: missed ? `${words}: ${player.name} wins` : words, play: missed ? w.line : null }) }
   return (
     <div className={`g-win${missed ? ' g-win-sure' : ''}`} style={{ '--who': player.colour }}>
       <button className="g-win-open" onClick={() => open(r)}>
@@ -140,7 +140,7 @@ function chanceWords({ gamble, was }, state) {
 
 // The turn before: only with hindsight, so it says so.
 function Earlier({ early, state, player, onOpen }) {
-  const { line, next, turn, index, moves } = early, first = line.length ? lineText(state, line) : 'Keep the cards', marks = lineMarks(line)
+  const { line, next, turn, index, moves } = early, first = line.length ? lineText(state, line) : 'Keep the cards', marks = lineMarks(line, player.colour)
   return (
     <div className="g-win" style={{ '--who': player.colour }}>
       <button className="g-win-open" onClick={() => onOpen(index, { marks, text: `With hindsight: ${first.toLowerCase()} here, and turn ${next.turn} wins`, play: moves })}>

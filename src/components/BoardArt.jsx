@@ -10,13 +10,13 @@ const HEX = '0,-50 43.3,-25 43.3,25 0,50 -43.3,25 -43.3,-25';
 const Shapes = ({ list }) => list.map(([d, fill, more], i) => <path key={i} d={d} fill={fill} {...more} />);
 
 // One tile, 50 from the middle to a corner. `clip`: the id of a <TileClip> in the same svg.
-export const Tile = memo(function Tile({ terrain, seed = 0, bare = false, clip, opacity = 1, plain = false }) {
+export const Tile = memo(function Tile({ terrain, seed = 0, kind = 0, bare = false, clip, opacity = 1, plain = false }) {
   return (
     <>
       <polygon points={HEX} fill={LAND[terrain].base} fillOpacity={opacity} />
       {opacity === 1 && (
         <g pointerEvents="none">
-          {!plain && <g clipPath={`url(#${clip})`}><Shapes list={landscape(terrain, seed, bare)} /></g>}
+          {!plain && <g clipPath={`url(#${clip})`}><Shapes list={landscape(terrain, seed, bare, kind)} /></g>}
           {/* A raised edge: lit towards the light, dark away from it. */}
           <path d="M-41.8,23.6V-24.1L0,-48.2L41.8,-24.1" fill="none" stroke="#fff" strokeOpacity={0.42} strokeWidth={2.4} strokeLinejoin="round" />
           <path d="M41.8,-24.1V24.1L0,48.2L-41.8,24.1" fill="none" stroke="#0a1420" strokeOpacity={0.3} strokeWidth={3} strokeLinejoin="round" />
@@ -67,7 +67,7 @@ export const SeaAndBeach = memo(function SeaAndBeach({ d }) {
 
 // A road: a beam lying along its edge, from (x1, y1) to (x2, y2).
 export function RoadPiece({ x1, y1, x2, y2, colour }) {
-  const line = { x1, y1, x2, y2, strokeLinecap: 'round' };
+  const line = { x1, y1, x2, y2, strokeLinecap: 'round', pathLength: 1 }; // drawn from its first end when it is laid
   return (
     <g pointerEvents="none">
       <line {...line} stroke="#08131b" strokeOpacity={0.4} strokeWidth={9.5} transform="translate(1.6,3)" />
@@ -92,20 +92,28 @@ function House({ x, y, w, h, roof, colour }) {
   );
 }
 
-// A settlement: one little house in the owner's colour.
-export const Settlement = memo(function Settlement({ x, y, colour }) {
+// A window with a lamp behind it, once it gets dark.
+const Lamp = ({ x, y, w, h }) => (
+  <>
+    <circle cx={x + w / 2} cy={y + h / 2} r={11} fill="#ffc14d" opacity={0.34} />
+    <rect x={x} y={y} width={w} height={h} fill="#ffe07a" />
+  </>
+);
+
+// A settlement: one little house in the owner's colour. `lit`: a lamp is on.
+export const Settlement = memo(function Settlement({ x, y, colour, lit = false }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
       <path d="M-9,7.4L10,7.4L15,11L-3,11Z" fill="#08131b" opacity={0.38} />
       <path d="M-10,8V-1.4L-5,-9H5L10,-1.4V8Z" fill={INK} stroke={INK} strokeWidth={3.4} strokeLinejoin="round" />
       <House x={0} y={8} w={10} h={9.4} roof={7.6} colour={colour} />
-      <rect x={-6.8} y={2} width={3.6} height={6} fill={INK} opacity={0.8} />
+      {lit ? <Lamp x={-7.2} y={1.2} w={4.4} h={5.6} /> : <rect x={-6.8} y={2} width={3.6} height={6} fill={INK} opacity={0.8} />}
     </g>
   );
 });
 
 // A city: a tower with a flag over two houses, half as big again.
-export const City = memo(function City({ x, y, colour }) {
+export const City = memo(function City({ x, y, colour, lit = false }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
       <path d="M-14,9.4L15,9.4L21,13.4L-7,13.4Z" fill="#08131b" opacity={0.38} />
@@ -114,8 +122,12 @@ export const City = memo(function City({ x, y, colour }) {
       <path d="M-15,10V-11.6H-9V10Z" fill={tone(colour, 0.12)} />
       <path d="M-9,10V-11.6H-3.4V10Z" fill={tone(colour, -0.4)} />
       <path d="M-15.6,-11V-16H-13V-13.6H-10.6V-16H-8V-13.6H-5.6V-16H-2.8V-11Z" fill={tone(colour, 0.42)} />
-      <rect x={-13.4} y={-6} width={2.6} height={4.4} fill={INK} opacity={0.8} />
-      <rect x={-1.8} y={3.4} width={3.6} height={6.6} fill={INK} opacity={0.8} />
+      {lit ? <><Lamp x={-13.8} y={-6.6} w={3.4} h={5} /><Lamp x={-2.2} y={3} w={4.4} h={5.6} /></> : (
+        <>
+          <rect x={-13.4} y={-6} width={2.6} height={4.4} fill={INK} opacity={0.8} />
+          <rect x={-1.8} y={3.4} width={3.6} height={6.6} fill={INK} opacity={0.8} />
+        </>
+      )}
     </g>
   );
 });

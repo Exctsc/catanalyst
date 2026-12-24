@@ -19,17 +19,17 @@ export function DicePair({ dice, size = 26 }) {
 export function WhatIfButtons({ dice, onSame, onFresh }) {
   return (
     <>
-      <strong>What if they did something else? Press one</strong>
+      <strong>Try another move here</strong>
       <div className="g-whatif-picks">
         <button className="g-pick" onClick={onSame}>
           <DicePair dice={dice ?? { die1: 3, die2: 5 }} />
           <b>Same dice</b>
-          <span>Change the move, keep every roll</span>
+          <span>Every roll stays</span>
         </button>
         <button className="g-pick" onClick={onFresh}>
           <DicePair />
           <b>New dice</b>
-          <span>Same spot, new luck</span>
+          <span>New luck</span>
         </button>
       </div>
     </>

@@ -8,26 +8,29 @@ const PIPS = {
 // Where each face sits on the cube, and how to turn the cube so that it looks at you.
 const FACES = { 1: '', 6: 'rotateY(180deg)', 3: 'rotateY(90deg)', 4: 'rotateY(-90deg)', 2: 'rotateX(90deg)', 5: 'rotateX(-90deg)' }
 const SHOW = { 1: [0, 0], 6: [0, 180], 3: [0, -90], 4: [0, 90], 2: [-90, 0], 5: [90, 0] }
-const TUMBLE = 950
+const TUMBLE = 900
 
 function Cube({ value, fell, from }) {
-  const box = useRef(null), cube = useRef(null)
+  const box = useRef(null), cube = useRef(null), splash = useRef(null)
   const [x, y] = SHOW[value] ?? SHOW[1], rest = `rotateX(${x}deg) rotateY(${y}deg)`
   useEffect(() => {
     if (fell === null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const ease = 'cubic-bezier(0.16, 0.8, 0.35, 1)', far = from * 60
     cube.current.animate([{ transform: `rotateX(${x + 760 - far}deg) rotateY(${y - 540 - far}deg)` }, { transform: rest }], { duration: TUMBLE, easing: ease })
     box.current.animate([
-      { transform: `translate3d(${-170 - far}px, -150px, 0) scale(0.8)`, opacity: 0, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
-      { transform: `translate3d(${-88 - far / 2}px, 0, 0)`, opacity: 1, offset: 0.34, easing: 'cubic-bezier(0.1, 0.6, 0.5, 1)' },
-      { transform: 'translate3d(-42px, -34px, 0)', offset: 0.56, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
-      { transform: 'translate3d(-12px, 0, 0)', offset: 0.78, easing: 'cubic-bezier(0.1, 0.6, 0.5, 1)' },
-      { transform: 'translate3d(-3px, -6px, 0)', offset: 0.9 },
+      // From over your shoulder, large, down on to the water, and on in ever smaller hops.
+      { transform: `translate3d(${190 + far}px, ${-230 - far}px, 0) scale(3)`, opacity: 0, easing: 'cubic-bezier(0.5, 0, 0.9, 0.7)' },
+      { transform: `translate3d(${150 + far}px, ${-160 - far}px, 0) scale(2.6)`, opacity: 1, offset: 0.12, easing: 'cubic-bezier(0.5, 0, 0.9, 0.7)' },
+      { transform: `translate3d(${78 + far}px, -20px, 0) scale(1.5)`, offset: 0.38, easing: 'cubic-bezier(0.1, 0.6, 0.5, 1)' },
+      { transform: `translate3d(${42 + far / 2}px, -66px, 0) scale(1.55)`, offset: 0.56, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+      { transform: 'translate3d(14px, 0, 0) scale(1.1)', offset: 0.76, easing: 'cubic-bezier(0.1, 0.6, 0.5, 1)' },
+      { transform: 'translate3d(4px, -10px, 0) scale(1.05)', offset: 0.88, easing: 'ease-in' },
       { transform: 'none' },
     ], { duration: TUMBLE })
+    splash.current.animate([{ transform: 'scale(0.2)', opacity: 0.95 }, { transform: 'scale(1)', opacity: 0 }], { duration: 620, delay: TUMBLE * 0.76, easing: 'cubic-bezier(0.1, 0.7, 0.4, 1)' })
   }, [fell]) // eslint-disable-line react-hooks/exhaustive-deps -- only a new roll throws them
   return (
-    <span className="g-die" ref={box}>
+    <span className="g-die-place"><i className="g-splash" ref={splash} /><span className="g-die" ref={box}>
       <span className="g-tilt"><span className="g-cube" ref={cube} style={{ transform: rest }}>
         {Object.entries(FACES).map(([n, turn]) => (
           <span key={n} className="g-face" style={{ transform: `${turn} translateZ(var(--half))` }}>
@@ -35,7 +38,7 @@ function Cube({ value, fell, from }) {
           </span>
         ))}
       </span></span>
-    </span>
+    </span></span>
   )
 }
 
