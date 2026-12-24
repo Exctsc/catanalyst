@@ -11,6 +11,20 @@
 
 ---
 
+## The look (2026-12-24)
+
+- `components/land.js` draws each terrain as flat facets in a few colours, seeded by the tile's place, so a board always looks the
+  same. `BoardArt.jsx` has the pieces, ships, sea and beach; `HexBoard.jsx` puts them together and animates only what is new
+  (`useFresh`, on while `live`). No filters, no blur, shapes merged by colour: a phone has to scrub it at 60 frames a second.
+- `Dice.jsx` CSS cubes; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx` the replay's strip (data in `game/timeline.js`);
+  `Compare.jsx` both boards and the fork chart; `Hero.jsx` the home screen's board.
+- What a scrub step does not change must stay the same object: `Land`, `Port`, `Road`, the houses and the log are memoised, and
+  the log and the sounds wait while the handle is held.
+- `game/verdict.js` runs in a worker. `game/winline.js` is the search; `tests/win-oracle.mjs` is the slow one it is checked against.
+- Fonts: Alegreya Sans and Alegreya (SIL Open Font License, `src/fonts/OFL.txt`), served from here.
+
+---
+
 ## What it is
 
 A training tool for competitive Catan players: build any board, set up any position, control the
@@ -407,6 +421,17 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Comparison and Real turn are off in online games**: they show every hand.
 
 ## Assumptions
+
+**Trust and look run (2026-12-24, second branch)**
+- **Tony asked for a restyle**, so "No restyling of existing screens" in `CLAUDE.md` does not hold for this branch. The file itself is
+  left alone: whether the rule comes back is his call.
+- **A missed win is shown from the last point of that turn where it was still there**, not from the roll, and the turn
+  with the fewest moves comes first, not the earliest. That is the mistake a player can learn from.
+- **A lost hand counts as a mistake only if they ended the turn with more than seven cards and could have got under that**
+  by building or trading with the bank. Cards that came after their turn were not theirs to spend.
+- **Trades with other players are never assumed.** A win that needed one is not named.
+- **The timeline shows hidden victory point cards**, as the replay does: the game is over.
+- **Over 150 turns the strip shows rounds in two shades** instead of players' colours, which would be too thin to tell apart.
 
 **Rival study run (2026-12-24)**
 - **You can only win on your own turn** (official rule). A player who reaches 10 on someone else's turn,

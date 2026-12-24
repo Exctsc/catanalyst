@@ -42,20 +42,22 @@ have had analysis boards for decades. Catan players have screenshots.
 
 - **What if, on the same dice**: open any moment of a finished game, play a different move, and
   the rest of the game's real rolls keep coming. The sidebar scores the new line against the
-  real game, and "See both boards" puts the two side by side with the new pieces ringed. It also counts how
+  real game, and "See both boards" puts the two side by side: what only one game has glows there and is an
+  empty place in the other, and a chart runs as one line up to the changed move and as two from there. It also counts how
   many turns since then were the real ones, since a gap after many turns by hand proves little. One press plays
   everyone's real moves up to your next turn; a move that no longer fits is left out and named.
   Pick "New dice" instead to see the same spot with fresh luck.
 
   ![The real game and the what if, side by side](docs/2026-12-24/shots/new-compare.jpg)
 
-- **What cost the game?** Pick a player and see the first win they let go, if there was one, how the winner got there, whether the robber on another hex would
-  have stopped them (every hex is tried on the same dice), how close the last turn came to
-  winning, and what held them back: resources they never produced,
-  how late they first grew, what the dice gave against the average, what the robber took. Then the turns
-  that ended with a city or settlement still possible (bank trades included), the cards lost to a 7, and where
-  Longest Road or Largest Army went. One press opens that turn in the replay. It lists facts and
-  leaves the verdict to you.
+- **What cost the game?** Pick a player and see the win they let go, if there was one: the turn, the moves in
+  pictures, the spot on the board, and what they did instead. It looks through every build, bank trade and card
+  they held on every one of their turns, however many builds the win takes, and it is checked against a slow
+  search of every possibility on thousands of positions. Where it can not be certain it says "not sure", and a chance comes with
+  the count behind it ("5 of the 14 dev cards they had not seen are victory points"). "Play it out" plays the win on the board.
+  Then how the game ended, whether the robber elsewhere would have stopped it, and the turns to look at again.
+  Luck and the board (dice against the average, the robber, land they never had) are kept apart from mistakes.
+  It does not judge trades with other players, or when to go after the leader.
 - **Links that hold a moment**: Share copies a link to the whole game, opened at the exact move
   on screen. Whoever opens it can step through it or try their own move. The game is packed into
   the link itself (under 1,000 characters for a typical game), so nothing is uploaded. A link from
@@ -101,8 +103,8 @@ have had analysis boards for decades. Catan players have screenshots.
   again to clear; click an edge for a road). From any moment, place or remove pieces for any player, set hands, dev
   cards and knights, move the robber, and pick whose turn it is. Then resume normal rules
   from that position.
-- **Replay**: step through every action with the last and next move named, or jump to any turn.
-  On a phone the controls sit under the board.
+- **Replay**: the whole game as a strip, with everyone's points over the turns. Pull the handle through it, press
+  play, or use the keys: ← and → a move at a time, with Shift a turn at a time, Space to play and pause.
 - **Save, load, export**: games autosave in the browser; export a game as `.json` (seed +
   board + actions) to move it to another browser or send it to someone, and open it there.
   Imports are fully replayed and validated.
@@ -110,10 +112,10 @@ have had analysis boards for decades. Catan players have screenshots.
   expected cards per roll, a histogram of rolled totals against the 2d6 expectation,
   and an income breakdown (rolls, setup, trades, dev cards, steals; losses to the robber,
   discards and Monopoly).
-- Hand-drawn board art (SVG, no image files): an island with a sand beach on a sea that fills the board area,
-  bevelled tiles with an illustration per terrain (pines, sheep, wheat, bricks, peaks, cactus),
-  houses for settlements, a house-and-hall for cities, a pawn for the robber, and harbour
-  medallions (the resource's picture, or an anchor for 3:1) on wooden piers.
+- Original board art (SVG, no image files): the board as a relief map on a sea chart. Every tile is a small landscape
+  lit from the same side, no two of a kind alike; depth lines run round the island, and harbours are moored
+  ships with their goods on the sail. Dice tumble, pieces are set down, the robber jumps, and a roll lights up
+  the land that pays. With Reduce Motion on, all of it simply appears.
 - Zoom and pan (wheel, trackpad pinch, touch, or the − / + / Fit buttons), the board opening
   fitted to the window, synthesized sound effects with a mute
   toggle, and an action log.
