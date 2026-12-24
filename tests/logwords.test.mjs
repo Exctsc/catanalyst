@@ -19,6 +19,7 @@ check('a steal', is('Player 4 stole a card from Player 1', { kind: 'steal', from
 check('a trade with the bank', is('Player 3 traded 3 wood for 1 brick with the bank', { kind: 'trade', give: { wood: 3 }, get: { brick: 1 }, with: null }));
 check('a trade between players, as the one who accepts sees it', is('Bo accepted: 1 wood, 2 ore for 1 sheep with Ann', { kind: 'trade', give: { sheep: 1 }, get: { wood: 1, ore: 2 }, with: 'Ann' }));
 check('a new turn', is("Turn 2: Player 1's turn", { kind: 'turn', turn: 2, name: 'Player 1' }) && is("Player 2's turn", { kind: 'turn', turn: null, name: 'Player 2' }));
+check('whose place it is in the setup', is("Player 2's turn to place", { kind: 'turn', turn: null, name: 'Player 2' }) && is('Setup: Player 1, place a settlement', { kind: 'turn', turn: 0, name: 'Player 1' }));
 check('dev cards', is('Player 1 bought a development card', { kind: 'dev' }) && is('Player 4 played a Knight', { kind: 'knight' }) && is('Player 2 played Monopoly on ore and collected 5', { kind: 'monopoly', resource: 'ore', n: 5 })
   && is('Player 4 played Year of Plenty and took 1 ore, 1 wheat', { kind: 'plenty', cards: { ore: 1, wheat: 1 } }) && is('Player 4 played Road Building', { kind: 'roads' }));
 check('a lost hand', is('Player 1 discarded 4 wheat, 1 brick', { kind: 'lose', cards: { wheat: 4, brick: 1 } }));
@@ -32,7 +33,7 @@ for (let seed = 1; seed <= 20; seed++) {
   const g = playGame({ seed });
   for (const e of replay(g.options, g.actions).states.at(-1).log) if (logRow(e.text).kind === 'text') odd.add(e.text.replace(/\d+/g, '#'));
 }
-const known = /^(Setup|Player # must discard|Player # has no|Player # is moving|The bank is short|Player #'s turn to place)/;
+const known = /^(Setup complete|Player # must discard|Player # has no|Player # is moving|The bank is short)/;
 check('in whole games only side remarks stay sentences', [...odd].every(t => known.test(t)));
 
 console.log(`\n${pass} passed, ${fail} failed`);

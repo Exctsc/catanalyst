@@ -20,6 +20,14 @@
   `Compare.jsx` both boards and the fork chart; `Hero.jsx` the home screen's board.
 - What a scrub step does not change must stay the same object: `Land`, `Port`, `Road`, the houses and the log are memoised, and
   the log and the sounds wait while the handle is held.
+- **The light follows the leader.** `hour(state)` in `game/events.js` goes from morning (0) to dusk (4, at nine points on view); night (5)
+  falls only while a win is counted. `HexBoard` lays one flat colour over the sea and one over the land; pieces and numbers stay clear of it.
+- **What just happened is staged.** `game/events.js` works out which cards moved, whose points to count and in what order (tested);
+  `Flights.jsx` flies the cards, `Won.jsx` and `Count` in `HexBoard.jsx` count a win, `GameLog.jsx` + `game/logWords.js` show the log in pictures.
+- **Anything that keeps moving sits on a sheet of its own** (`Sea`, `Lanterns`: transform and opacity only). An animation inside the board's own
+  svg draws the whole board again every frame, so those are short, and the change of light goes in nine steps.
+- `Hero.jsx` replays turn 75 of a game the test bots played: what happened, and the same position with one more road.
+- `Analysis.jsx`: pips, rolls and where the cards came from. The header's other buttons are in one menu (`#more`, a popover).
 - `game/verdict.js` runs in a worker. `game/winline.js` is the search; `tests/win-oracle.mjs` is the slow one it is checked against.
 - Fonts: Alegreya Sans and Alegreya (SIL Open Font License, `src/fonts/OFL.txt`), served from here.
 

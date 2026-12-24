@@ -7,7 +7,9 @@ const ROWS = [
   [/ rolled (\d) \+ (\d) = (\d+)$/, m => ({ kind: 'roll', dice: { die1: +m[1], die2: +m[2] }, total: +m[3] })],
   [/ rolled (\d+)$/, m => ({ kind: 'roll', dice: null, total: +m[1] })],
   [/^Turn (\d+): (.+)'s turn$/, m => ({ kind: 'turn', turn: +m[1], name: m[2] })],
-  [/^(.+)'s turn$/, m => ({ kind: 'turn', turn: null, name: m[1] })],
+  // Turn 0 is the setup.
+  [/^Setup: (.+), place a settlement$/, m => ({ kind: 'turn', turn: 0, name: m[1] })],
+  [/^(.+)'s turn(?: to place)?$/, m => ({ kind: 'turn', turn: null, name: m[1] })],
   [new RegExp(` (?:collected|received starting resources:) ${CARDS}$`), m => ({ kind: 'gain', cards: cardsIn(m[1]) })],
   [new RegExp(` discarded ${CARDS}$`), m => ({ kind: 'lose', cards: cardsIn(m[1]) })],
   [new RegExp(` traded ${CARDS} for ${CARDS} with the bank$`), m => ({ kind: 'trade', give: cardsIn(m[1]), get: cardsIn(m[2]), with: null })],

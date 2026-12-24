@@ -23,7 +23,7 @@ const Road = ({ colour }) => <svg className="g-log-piece" viewBox="-18 -14 36 28
 function Row({ row, colour, players }) {
   const seat = name => players.find(p => p.name === name)?.colour ?? '#8aa0ad'
   switch (row.kind) {
-    case 'turn': return <><House colour={seat(row.name)} /><b>{row.name}</b>{row.turn !== null && <span className="g-log-turn">Turn {row.turn}</span>}</>
+    case 'turn': return <><House colour={seat(row.name)} /><b>{row.name}</b>{row.turn !== null && <span className="g-log-turn">{row.turn === 0 ? 'Setup' : `Turn ${row.turn}`}</span>}</>
     case 'roll': return <>{row.dice && <DicePair dice={row.dice} size={25} />}<b className={row.total === 7 ? 'g-log-seven' : undefined}>{row.total}</b></>
     case 'gain': return <><House colour={colour} /><Cards cards={row.cards} /></>
     case 'lose': return <><House colour={colour} /><span className="g-log-out">−</span><Cards cards={row.cards} /></>
