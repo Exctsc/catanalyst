@@ -65,10 +65,10 @@ export function TerrainArt({ terrain, x, y, scale = 1 }) {
 // The sea, shallower towards the land in many small steps, then the wet sand, the beach and the
 // island's own height. `d`: the shore; `sand`: the ground between the tiles.
 const mix = (a, b, t) => `#${[1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
-const DEEP = '#133d57', SHOAL = '#3f9fae', STEPS = 9;
-const DEPTHS = Array.from({ length: STEPS }, (_, i) => [212 * (1 - i / STEPS) ** 1.25 + 34, mix(DEEP, SHOAL, ((i + 1) / STEPS) ** 1.35)]);
+const DEEP = '#133d57', SHOAL = '#3f9fae', STEPS = 11;
+const DEPTHS = Array.from({ length: STEPS }, (_, i) => [230 * (1 - i / STEPS) ** 1.3 + 34, mix(DEEP, SHOAL, ((i + 1) / STEPS) ** 1.8)]);
 export const SeaBed = memo(function SeaBed({ d }) {
-  return <g pointerEvents="none" strokeLinejoin="round">{DEPTHS.map(([width, colour]) => <path key={width} d={d} fill={colour} stroke={colour} strokeWidth={width} />)}</g>;
+  return <g pointerEvents="none" strokeLinejoin="round"><path d="M-3000,-3000H3000V3000H-3000Z" fill={DEEP} />{DEPTHS.map(([width, colour]) => <path key={width} d={d} fill={colour} stroke={colour} strokeWidth={width} />)}</g>;
 });
 export const Beach = memo(function Beach({ d }) {
   return (

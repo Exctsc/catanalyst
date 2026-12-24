@@ -1,6 +1,6 @@
 // The replay's strip, the part of the board shown for a line, and the drawn land.
 import { replay, replayStops, playerTurns } from '../src/game/engine.js';
-import { race, stretches, rest } from '../src/game/timeline.js';
+import { race, stretches, rest, milestones } from '../src/game/timeline.js';
 import { viewOf } from '../src/game/viewOf.js';
 import { landscape } from '../src/components/land.js';
 import { vpCardCount } from '../src/game/gameActions.js';
@@ -28,6 +28,18 @@ check('the race for points says what each state says', points);
 check('and only where the points change', short);
 check('the turns lie end to end over the whole game', joined);
 check('each stretch belongs to the player whose turn it was', whose);
+// What stands on the lines: every house and city built, and every time a title changes hands.
+let built = true, titles = true, setup = true;
+for (let seed = 1; seed <= 12; seed++) {
+  const g = playGame({ seed }), { states } = replay(g.options, g.actions), stops = replayStops(g.actions), at = stops.map(i => states[i]), signs = milestones(at);
+  const count = (kind, i) => signs.filter(m => m.kind === kind && m.player === i).length, last = at.at(-1);
+  built &&= last.players.every((p, i) => count('city', i) === p.cities.length && count('house', i) === p.settlements.length + p.cities.length - 2);
+  titles &&= ['longestRoad', 'largestArmy'].every(key => signs.filter(m => m.kind === (key === 'longestRoad' ? 'road' : 'army')).every(m => at[m.stop][key] === m.player && at[m.stop - 1][key] !== m.player) && (last[key] === null || signs.some(m => m.player === last[key] && m.kind === (key === 'longestRoad' ? 'road' : 'army'))));
+  setup &&= signs.every(m => at[m.stop].phase !== 'setup' && m.vp === at[m.stop].players[m.player].victoryPoints + vpCardCount(at[m.stop].players[m.player]));
+}
+check('every house and city built after the setup has its sign', built);
+check('and every new holder of a title', titles);
+check('each sign stands at the points its player then had', setup);
 check('every kind of move rests long enough to be seen, and none too long', ['roll', 'endTurn', 'placeRoad', 'something new', undefined].every(type => { const ms = rest(type && { type }); return ms >= 200 && ms <= 1500; }));
 
 // The part of the board for a line of moves.

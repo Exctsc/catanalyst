@@ -59,17 +59,19 @@ const Entry = memo(function Entry({ entry, later, players, onPick }) {
 const PART = 24
 
 // `shown`: how many entries have happened; the rest are still to come. `onPick`: go to a move, null when that is not possible.
-export default function GameLog({ log, shown, players, onPick }) {
+// `open`: whether the menu it is in on a phone has been opened; closed, it costs nothing and catches up later.
+export default function GameLog({ log, shown, players, onPick, open }) {
   const box = useRef(null), pick = useRef(onPick)
   useEffect(() => { pick.current = onPick })
   useEffect(() => {
+    if (!open && window.matchMedia('(max-width: 720px)').matches) return
     const list = box.current, now = list?.querySelectorAll('.g-log-entry')[shown - 1]
     if (!now) return
     // Once more when the parts it passes have been measured.
     const go = () => { list.scrollTop = shown === log.length ? list.scrollHeight : list.scrollTop + now.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2 }
     go(); const again = requestAnimationFrame(go)
     return () => cancelAnimationFrame(again)
-  }, [log.length, shown])
+  }, [log.length, shown, open])
   return (
     <div className="g-log" ref={box}>
       <Pictures />

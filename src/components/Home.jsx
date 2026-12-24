@@ -2,7 +2,7 @@ import { useState } from 'react'
 import DiceSetup from './DiceSetup'
 import TwistPicker from './TwistPicker'
 import FilePicker from './FilePicker'
-import HexBoard from './HexBoard'
+import HexBoard, { Hex } from './HexBoard'
 import Hero from './Hero'
 import Pills from './Pills'
 import Icon from './Icons'
@@ -17,6 +17,15 @@ const Numbers = ({ of }) => (
   </svg>
 )
 const BOARDS = [[true, 'Balanced', 'no touching 6/8 or equal numbers', <Numbers key="b" of={[6, 3, 8]} />], [false, 'Random', null, <Numbers key="r" of={[8, 6, 6]} />]]
+// The three ways to bring a board: a photo of one, one being drawn, one out of a file.
+const Three = ({ last = true }) => [[-23, -14, 'mountains', 5], [23, -14, 'pasture', 10], ...(last ? [[0, 26, 'hills', 8]] : [])].map(([x, y, terrain, number]) => <Hex key={terrain} x={x} y={y} size={26} terrain={terrain} number={number} />)
+const PENCIL = <g transform="translate(21,31) rotate(38)"><path d="M-7,-46H7V-6L0,10L-7,-6Z" fill="#ffcf5e" stroke="#14202a" strokeWidth={3} strokeLinejoin="round" /><path d="M-7,-46H7V-36H-7Z" fill="#e2553d" /><path d="M-3.4,2L0,10L3.4,2Z" fill="#14202a" /></g>
+const BRING = {
+  photo: <g transform="rotate(-5)"><rect x={-58} y={-46} width={116} height={106} rx={7} fill="#fbf5e6" /><rect x={-51} y={-39} width={102} height={86} rx={3} fill="#1d6377" /><g transform="translate(0,-2) scale(0.83)"><Three /></g></g>,
+  editor: <><Three last={false} /><path d="M0,0L22.5,13V39L0,52L-22.5,39V13Z" fill="none" stroke="#fbf5e6" strokeWidth={3} strokeDasharray="7 5" strokeLinejoin="round" />{PENCIL}</>,
+  file: <><path d="M-54,-30q0,-7 7,-7h27l10,11h57q7,0 7,7v72q0,7 -7,7h-94q-7,0 -7,-7z" fill="#a8752a" /><g transform="translate(0,-16) scale(0.86)"><Three /></g><path d="M-60,17q-1,-8 7,-8h106q8,0 7,8l-6,36q-1,7 -8,7h-92q-7,0 -8,-7z" fill="#e6b05a" /></>,
+}
+const Bring = ({ kind }) => <svg viewBox="-66 -54 132 118" aria-hidden="true">{BRING[kind]}</svg>
 const where = ({ state }) => (state.winner !== null ? `${state.players[state.winner].name} won` : state.phase === 'setup' ? 'Setup' : `Turn ${state.turn}`)
 const SHOWN = 3 // saved games listed before "Show all"
 const NAME_KEY = 'catanalyst.name'
@@ -102,9 +111,9 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
             <section className="g-home-part">
               <h2>Bring a board</h2>
               <div className="g-home-tools">
-                <FilePicker label={<><Icon name="search" size={34} /> From a screenshot</>} accept="image/*" onFile={onScreenshot} />
-                <button className="g-btn" onClick={onEditor}><Icon name="pencil" size={34} /> Board editor</button>
-                <FilePicker label={<><Icon name="expand" size={34} /> Open a game file</>} accept=".json,application/json" onFile={async file => onImport(await file.text())} />
+                <FilePicker label={<><Bring kind="photo" /> From a screenshot</>} accept="image/*" onFile={onScreenshot} />
+                <button className="g-btn" onClick={onEditor}><Bring kind="editor" /> Board editor</button>
+                <FilePicker label={<><Bring kind="file" /> Open a game file</>} accept=".json,application/json" onFile={async file => onImport(await file.text())} />
               </div>
             </section>
           </div>

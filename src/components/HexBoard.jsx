@@ -142,7 +142,7 @@ function useFresh(pieces, robber, live) {
 }
 
 // The island as it lies there: it only changes when the board itself does, and when the sun has moved on.
-const Tiles = memo(function Tiles({ board, hidden, dealt, clip, opacity, hour, selectedHex, onHexClick }) {
+const Tiles = memo(function Tiles({ board, hidden, dealt, clip, opacity, hour, selectedHex }) {
   const covered = new Set(hidden?.kind === 'pips' ? hidden.hexes : []), scene = scenes(board.tiles), flat = opacity !== 1;
   return (
     <>
@@ -150,10 +150,9 @@ const Tiles = memo(function Tiles({ board, hidden, dealt, clip, opacity, hour, s
       {HEX_CENTERS.map(({ cx, cy }, i) => {
         const terrain = board.tiles[i], tile = { terrain, seed: i, kind: scene[i], bare: board.numbers[i] === null && !covered.has(i), clip };
         return (
-          <g key={i} data-hex={i} transform={`translate(${cx},${cy})`} onClick={onHexClick ? () => onHexClick(i) : undefined} style={onHexClick ? { cursor: 'pointer' } : undefined}>
+          <g key={i} transform={`translate(${cx},${cy})`}>
             <g {...(dealt === 'hexes' ? deal(i) : {})}>{flat ? <Tile {...tile} opacity={opacity} /> : <Slab {...tile} hour={hour} />}</g>
             {!flat && terrain === HIDDEN_TILE && <Unknown y={-24 - RISE[terrain]} />}
-            {onHexClick && !flat && <path d={HEX_PATH} fill="transparent" />}
             {selectedHex === i && <path d={HEX_PATH} fill="none" stroke="#fff" strokeWidth={4.5} strokeLinejoin="round" />}
           </g>
         );
@@ -373,7 +372,21 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
   // Rendered at its natural size with no max-width fitting: scaling is the
   // job of the enclosing BoardViewport's transform, and letting CSS shrink the
   // SVG as well would fight the zoom level the user picked.
-  const sea = <><SeaBed d={COAST} /><Light d="M-3000,-3000H3000V3000H-3000Z" light={ON_SEA[hour]} /></>;
+  const land = (<>
+    {art && <Beach d={COAST} />}
+    {/* Board editor tracing: a screenshot drawn under the hexes, in board units. */}
+    {underlay && (
+      <image href={underlay.href} x={underlay.x} y={underlay.y} width={underlay.width} height={underlay.height} preserveAspectRatio="none" pointerEvents="none" />
+    )}
+    <Tiles board={board} hidden={hidden} dealt={dealt} clip={clip} opacity={hexOpacity} hour={hour} selectedHex={selectedHex} />
+    <g className="g-ports" opacity={hour === 5 ? 0.7 : 1}>
+      {board.ports.map((port, i) => (
+        <Port key={i} port={port} selected={selectedPort === i} onClick={onPortClick ? () => onPortClick(i) : undefined} />
+      ))}
+    </g>
+    {art && <Light d={ISLAND} light={ON_LAND[hour]} sun={LOW_SUN[hour]} glow={glow} />}
+    {art && <Numbers tiles={board.tiles} numbers={board.numbers} hidden={hidden} dealt={dealt} />}
+  </>);
   const moving = water && art && !view; // the water lies between the sea bed and the island
   // Roads and houses, those that `which` says yes to.
   const pieceArt = which => (<>
@@ -402,6 +415,8 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
   return (<>
     {moving && <svg className="g-sea-bed" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} aria-hidden="true"><SeaBed d={COAST} /><Light d="M-3000,-3000H3000V3000H-3000Z" light={ON_SEA[hour]} /></svg>}
     {moving && <div className="g-water" aria-hidden="true"><i /><i /></div>}
+    {/* The land is a sheet of its own as well: moves only draw the pieces again. */}
+    {moving && <svg className="g-land" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} style={sun} aria-hidden="true"><defs><TileClip id={clip} /><LowSun id={glow} /></defs>{land}</svg>}
     <svg
       className="g-island"
       width={VB_W}
@@ -412,21 +427,10 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {...(places.length ? { tabIndex: 0, role: 'application', 'aria-label': 'The board: arrow keys choose a place, Enter presses it', onKeyDown: handleKey, onFocus: () => !now && setCursor(places[0]) } : {})}
       style={{ ...sun, display: 'block', overflow: view ? 'hidden' : 'visible', userSelect: 'none', WebkitUserSelect: 'none' }}
     >
-      <defs><TileClip id={clip} /><LowSun id={glow} /></defs>
-      {art && !moving && sea}
-      {art && <Beach d={COAST} />}
-      {/* Board editor tracing: a screenshot drawn under the hexes, in board units. */}
-      {underlay && (
-        <image href={underlay.href} x={underlay.x} y={underlay.y} width={underlay.width} height={underlay.height} preserveAspectRatio="none" pointerEvents="none" />
-      )}
-      <Tiles board={board} hidden={hidden} dealt={dealt} clip={clip} opacity={hexOpacity} hour={hour} selectedHex={selectedHex} onHexClick={onHexClick} />
-      <g className="g-ports" opacity={hour === 5 ? 0.7 : 1}>
-        {board.ports.map((port, i) => (
-          <Port key={i} port={port} selected={selectedPort === i} onClick={onPortClick ? () => onPortClick(i) : undefined} />
-        ))}
-      </g>
-      {art && <Light d={ISLAND} light={ON_LAND[hour]} sun={LOW_SUN[hour]} glow={glow} />}
-      {art && <Numbers tiles={board.tiles} numbers={board.numbers} hidden={hidden} dealt={dealt} />}
+      {!moving && <defs><TileClip id={clip} /><LowSun id={glow} /></defs>}
+      {!moving && art && <><SeaBed d={COAST} /><Light d="M-3000,-3000H3000V3000H-3000Z" light={ON_SEA[hour]} /></>}
+      {!moving && land}
+      {onHexClick && HEX_CENTERS.map(({ cx, cy }, i) => <path key={`hex ${i}`} data-hex={i} d={HEX_PATH} transform={`translate(${cx},${cy})`} fill="transparent" onClick={() => onHexClick(i)} style={{ cursor: 'pointer' }} />)}
       {/* The robber's tile lies in the dark. */}
       {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={SLAB_PATH} transform={`translate(${HEX_CENTERS[robberHex].cx},${HEX_CENTERS[robberHex].cy - RISE[board.tiles[robberHex]]})`} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
       {roll && <Lift key={roll.key} board={board} total={roll.total} robberHex={robberHex} clip={clip} hour={hour} />}
@@ -526,7 +530,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {pays && <Pays key={pays.key} list={pays.list} />}
       {/* Whom the robber may take a card from: a press on their house. */}
       {targets.map(({ vertex, label, colour, onPick }) => (
-        <g key={vertex} className="g-target" role="button" aria-label={label} transform={`translate(${VERTICES[vertex].x},${VERTICES[vertex].y})`} onClick={onPick}>
+        <g key={vertex} className="g-target" role="button" aria-label={label} transform={`translate(${VERTICES[vertex].x},${VERTICES[vertex].y})`} onClick={e => { e.stopPropagation(); onPick(); }}>
           <title>{label}</title>
           <circle className="g-target-ring" r={24} fill="none" stroke="#fff" strokeWidth={4} />
           <g className="g-target-card" transform="translate(0,-37)">

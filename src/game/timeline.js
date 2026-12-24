@@ -21,3 +21,21 @@ export const stretches = (starts, total) => starts.map((t, i) => ({ from: t.inde
 // How long to rest on a move when the replay plays by itself, in ms: as long as it takes to see it.
 const REST = { roll: 1150, endTurn: 260, discard: 500, moveRobber: 850, steal: 600, placeSettlement: 900, placeRoad: 620, upgradeToCity: 950, buyDevCard: 600 };
 export const rest = action => REST[action?.type] ?? 700;
+
+// The signs on the lines, after the setup: { stop, player, kind, vp } for every house and city built and for
+// each new holder of Longest Road or Largest Army.
+export function milestones(states) {
+  const found = [];
+  states.forEach((s, stop) => {
+    const was = states[stop - 1];
+    if (!was || was.phase === 'setup') return;
+    const add = (player, kind) => found.push({ stop, player, kind, vp: points(s.players[player]) });
+    s.players.forEach((p, i) => {
+      if (p.cities.length > was.players[i].cities.length) add(i, 'city');
+      else if (p.settlements.length > was.players[i].settlements.length) add(i, 'house');
+    });
+    if (s.longestRoad !== null && s.longestRoad !== was.longestRoad) add(s.longestRoad, 'road');
+    if (s.largestArmy !== null && s.largestArmy !== was.largestArmy) add(s.largestArmy, 'army');
+  });
+  return found;
+}

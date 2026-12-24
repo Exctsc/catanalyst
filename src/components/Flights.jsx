@@ -21,7 +21,7 @@ export default function Flights({ board, news, open }) {
   const box = useRef(null)
   const cards = news?.cards ?? []
   useLayoutEffect(() => {
-    const svg = board.current?.querySelector('svg'), still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const svg = board.current?.querySelector('.g-island'), still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!cards.length || !svg) return
     const toScreen = ({ x, y }) => new DOMPoint(x, y).matrixTransform(svg.getScreenCTM())
     const flights = [...box.current.children].map((el, i) => {
@@ -41,7 +41,7 @@ export default function Flights({ board, news, open }) {
         { transform: at({ x: over.x, y: over.y - 46 }, 'scale(1.18) rotate(-5deg)'), opacity: 1, offset: 0.3 },
         { transform: at({ x: over.x, y: over.y - 52 }, 'scale(1.12) rotate(3deg)'), opacity: 1, offset: 0.52, easing: 'cubic-bezier(0.55, 0, 0.8, 0.45)' },
         { transform: at(end, 'scale(0.45) rotate(0deg)'), opacity: 0.9 },
-      ], { duration: from ? 1100 : 1250, delay: from ? 60 : 760 + i * 75, fill: 'backwards' })
+      ], { duration: 1100, delay: from ? 60 : 1000 + i * 75, fill: 'backwards' } /* the tiles rise first */)
       run.onfinish = got
       return run
     })

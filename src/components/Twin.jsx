@@ -20,7 +20,7 @@ export default function Twin({ parted, real, line, marks = [], className = '', c
         <section key={kind} className={`g-twin-side g-twin-${kind}`} aria-label={side.title}>
           <div className="g-isle" aria-hidden={side.quiet}><HexBoard water {...side.board} /></div>
           <header>
-            <h2 className="g-twin-name">{side.points !== undefined && <b key={side.points}>{side.points}</b>}<span>{side.title}</span></h2>
+            <h2 className={`g-twin-name${side.points === undefined ? ' g-twin-bare' : ''}`}>{side.points !== undefined && <b key={side.points}>{side.points}</b>}<span>{side.title}</span></h2>
             {side.text && <p className="g-twin-text">{side.text}</p>}
           </header>
           {side.below}
