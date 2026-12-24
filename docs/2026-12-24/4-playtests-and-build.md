@@ -211,7 +211,7 @@ hand; the app did not tell them.** So we built what they did by hand:
 
 | They said | Now (not tried again by them) |
 |---|---|
-| It missed the mistake that mattered: where the robber stood on the last turn | **"Player 3 won with a city. 3 ore for it came when Player 2 rolled 4. On the same dice, the robber on one other hex would have stopped it. But Player 3 could then buy a dev card, and the next one was a victory point."** Press it: that hex is ringed, and you can try it |
+| It missed the mistake that mattered: where the robber stood on the last turn | **"Player 3 won with a city. 3 ore for it came when Player 2 rolled 4. On the same dice, the robber on one other hex would have stopped the city. Player 3 could still win, by buying a dev card."** Press it: that hex is ringed, and you can try it |
 | "Not possible here, so left out: Player 3's city." But Player 3 could trade 3 sheep for the ore, and still won | If one or two trades at the bank still pay for a real settlement or city, they are made, and it says so. In this game Player 3 now wins there too |
 | "1 wheat and 3 ore short of winning" was never within reach | Only said for one or two cards |
 | "Ended with 9 cards, then a 7 took 5" does not add up | "Ended with 9 cards, had 10 when a 7 came, and lost 5" |
@@ -247,6 +247,23 @@ A sixth AI tester had never played Catan. Would they use it? **"Maybe, to play p
 | A friend's link ended on "Back to the game". Which game? | "Play on from here" |
 
 **Left as it is:** words like pip, hex, VP and 4:1 are not explained, and the first page speaks to serious players, because that is who it is for. A shared link now says that somebody shared it, with their note if they wrote one.
+
+### A second beginner, with a friend's game file
+
+Another fresh AI tester, who had played three times at a kitchen table. Open it again tomorrow? **"Yes, but only to pick apart real games. No for playing a game,
+since there's nobody to play against."** They found why they lost in 2 presses, and tried another move in about 13.
+
+| They said | Now |
+|---|---|
+| A new game: "I'm suddenly playing all four colours, with no word about it" | The first line says "You play every colour, or pass it round" |
+| "I can't ask my friend my question": where the browser won't copy the link itself, there was no way to add one | "💬 Add a note" is there too |
+| The friend's page said "press What if", and no button is called that | "Try another move: it does not change theirs" |
+| The robber line, read three times: "still don't know what I should have done" | Shorter. **It still tells what happened, not what to do** |
+| "Settlem..." on the build button | "Settlement" |
+
+**Left as it is:** nobody to play against (no computer players, by the project's rules), the tables of decimals under the panel, small boards in Compare on a phone,
+corners close together for a thumb, and a zoom hint that covers the top of the board until you close it. They loaded the file directly, so finding the open button is untested.
+The fixes were tried by us on a phone-sized browser, not by them again.
 
 ## Not checked
 

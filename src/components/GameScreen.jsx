@@ -948,7 +948,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   // One line telling the player what to do next.
   let prompt = null
   if (showActions) {
-    if (isSetup) prompt = `Place a ${gameState.setup.expecting}: choose a glowing ${gameState.setup.expecting === 'road' ? 'edge' : 'corner'}`
+    if (isSetup) prompt = `${game.actions.length === 0 && !online ? 'You play every colour, or pass it round. ' : ''}Place a ${gameState.setup.expecting}: choose a glowing ${gameState.setup.expecting === 'road' ? 'edge' : 'corner'}`
     else if (preRoll && justDealt) prompt = `${game.options.twist === 'pips' ? 'The numbers' : 'The hexes'} have landed. Roll the dice to start`
     else if (preRoll) prompt = 'Roll the dice to start your turn'
     else if (mode === 'road') prompt = 'Choose a glowing edge to build a road'
@@ -1064,13 +1064,14 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           )}
           {greeting && !sandbox && (
             <div className="g-toast g-copy-link g-greeting" role="status">
-              <span>{startNote ? `💬 ${startNote}` : 'Someone shared this game with you. Play on or press What if: it does not change theirs.'}</span>
+              <span>{startNote ? `💬 ${startNote}` : 'Someone shared this game with you. Try another move: it does not change theirs.'}</span>
               <button className="g-panel-close" onClick={() => setGreeting(false)} aria-label="Close">×</button>
             </div>
           )}
           {copyLink && (
             <div className="g-toast g-copy-link">
               <label>Copy this link<input type="text" readOnly value={copyLink} autoFocus onFocus={e => e.target.select()} /></label>
+              <button className="g-btn" onClick={() => { setCopyLink(null); setNoting(true) }}>💬 Add a note</button>
               <button className="g-panel-close" onClick={() => setCopyLink(null)} aria-label="Close">×</button>
             </div>
           )}

@@ -1111,9 +1111,9 @@ a.g-btn {
   .g-prompt { font-size: 13.5px; text-align: center; }
   .g-real-turn { margin: 0 3px 5px; padding: 8px 10px; font-size: 14px; }
   .g-tiles { gap: 4px; }
-  .g-tile { flex: 1 1 0; width: auto; min-width: 0; padding: 4px 1px 3px; border-radius: 8px; }
+  .g-tile { flex: 1 1 0; width: auto; min-width: 0; padding: 4px 0 3px; border-radius: 8px; }
   .g-tile svg { width: 30px; height: 30px; }
-  .g-tile-label { font-size: 10px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .g-tile-label { font-size: 10px; letter-spacing: -0.03em; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .g-tile-badge { top: 1px; right: 1px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 15px; }
 
   /* Pop-up panels span the screen and scroll if tall. */

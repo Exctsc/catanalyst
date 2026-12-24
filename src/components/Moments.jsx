@@ -62,12 +62,12 @@ function hexesOf({ robber, winner }, players) {
 }
 
 // What another place for the robber would have done, on the loser's last turn.
-function robberWords({ knight, hexes, draw, lucky, none }, me, name) {
-  const on = list => `${knight ? `${me} still had a knight: on` : 'On'} the same dice, the robber on ${list.length === 1 ? 'one other hex' : `any of ${list.length} other hexes`} would have stopped it`
-  if (hexes.length) return `${on(hexes)} that turn`
-  if (draw.length) return `${on(draw)}. But ${name} could then buy a dev card, and the next one was a victory point`
-  if (lucky.length) return `${on(lucky)}, but only by stealing the right card`
-  return none && !knight ? 'On the same dice, no other hex for the robber would have stopped it' : null
+function robberWords({ knight, hexes, draw, lucky, none }, how, me, name) {
+  const on = list => `${knight ? `${me} still had a knight: on` : 'On'} the same dice, the robber on ${list.length === 1 ? 'one other hex' : `any of ${list.length} other hexes`} would have stopped `
+  if (hexes.length) return `${on(hexes)}it that turn`
+  if (draw.length) return `${on(draw)}${how === 'city' || how === 'settlement' ? `the ${how}` : 'that'}. ${name} could still win, by buying a dev card`
+  if (lucky.length) return `${on(lucky)}it, but only by stealing the right card`
+  return none && !knight ? 'On the same dice, no other spot for the robber would have stopped it' : null
 }
 
 const WON = { city: 'with a city', settlement: 'with a settlement', road: 'with Longest Road', army: 'with Largest Army', card: 'with a victory point card' }
@@ -78,7 +78,7 @@ function finishWords({ winner, how, came, robber }, players, who) {
     how ? `${name} won ${WON[how]}` : `${name} had the points when their turn came`,
     [
       came && `${cardsFor} for it came when ${came.roller === winner ? 'they' : players[came.roller].name} rolled ${came.total}.`,
-      robber && robberWords(robber, players[who].name, name),
+      robber && robberWords(robber, how, players[who].name, name),
     ].filter(Boolean).join(' '),
   ]
 }
@@ -118,7 +118,7 @@ function reasonWords(r, who, players, from) {
   return [
     <span key="p" className="g-moment-lost">🥷<b>−{r.stolen + r.blocked}</b></span>,
     [r.stolen && `${cards(r.stolen)} stolen`, r.blocked && `${r.stolen ? r.blocked : cards(r.blocked)} blocked by the robber`].filter(Boolean).join(', '),
-    r.most ? 'Nobody lost more' : 'Someone else lost more',
+    r.most ? 'Nobody lost more' : 'Another player lost more to it',
   ]
 }
 
