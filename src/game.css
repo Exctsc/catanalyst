@@ -744,7 +744,6 @@ a.g-btn {
 }
 .g-trade-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .g-trade-actions .g-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 9px; font-size: 18px; }
-.g-trade-hint { font-size: 17px; color: var(--g-text-dim); }
 .g-offer { display: flex; align-items: center; gap: 12px; }
 
 .g-rcards, .g-hand { display: flex; gap: 8px; }

@@ -141,7 +141,7 @@ export function TradePanel({ state, onBank, onOffer, onClose }) {
           disabled={typeof plan === 'string'}
           onClick={() => { if (onBank(plan)) clear() }}
         >
-          With the bank
+          {picked && typeof plan === 'string' ? `The bank: ${plan}` : 'With the bank'}
         </button>
         {opponents.map(p => (
           <button key={p.i} className="g-btn" disabled={!total(give) || !total(get)} onClick={() => onOffer(p.i, give, get)}>
@@ -149,7 +149,6 @@ export function TradePanel({ state, onBank, onOffer, onClose }) {
           </button>
         ))}
       </div>
-      {picked && typeof plan === 'string' && <div className="g-trade-hint">The bank: {plan}</div>}
     </div>
   )
 }
