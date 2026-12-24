@@ -1,5 +1,5 @@
 // Both games side by side: the same dice, one move changed, and where they part.
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { boardPieces } from '../game/gameState'
 import { piecesOnlyIn } from '../game/whatif'
 import HexBoard from './HexBoard'
@@ -73,6 +73,16 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
   const [who, setWho] = useState(cmp.mover)
   const step = cmp.steps[at], go = next => setAt({ at: next, live: Math.abs(next - at) === 1 })
   const real = step.rows.map(r => r.real), line = step.rows.map(r => r.line)
+  const onKey = useEffectEvent(e => {
+    if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+    if (e.target.matches?.('input')) return // the handle moves itself
+    if (e.key === 'ArrowLeft' && at > 0) go(at - 1)
+    if (e.key === 'ArrowRight' && at < cmp.rolled) go(at + 1)
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   return (
     <div className="g-both g-compare" role="dialog" aria-label="Compare both games">
       {note && <p className="g-note"><Icon name="note" /> {note}</p>}
