@@ -331,7 +331,8 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   that can't be read is left in storage, not dropped.
 - **Storage slot** (`openLibrary`): games now live under `catanalyst.games.v2`. The site before this branch
   rewrites all of `catanalyst.games` on every save, so a tab still running it would have wiped newer games.
-  The old slot is read on every load (new games, and moves added since) and never written, so going back
+  The old slot is read on every load (new games, and moves added since) and left alone, unless the browser has no
+  room for both copies. So going back
   a version loses nothing. **Use a new slot again if a later version stores something this one would drop.**
 - **Undo** drops the last action. Undoing the editor's "Done" opens the editor again (`leftEditing`), since
   the edits are still there but not settled. It is off online and in the replay, and a what-if line can't undo past
