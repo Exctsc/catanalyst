@@ -10,6 +10,7 @@ const NARROW = '(max-width: 720px)'
 
 // The turns to look at again, by what happened there.
 const SIGN = { discard: 'cards', road: 'road', army: 'army' }
+const SAYS = { city: 'a city was possible', settlement: 'a settlement was possible', discard: 'half a hand lost to a 7', road: 'Longest Road lost', army: 'Largest Army lost' }
 
 // Drawn once: only the handle and the shade behind it know where the replay stands.
 const Signs = memo(function Signs({ signs, colours }) {
@@ -25,21 +26,25 @@ const Signs = memo(function Signs({ signs, colours }) {
     </div>
   )
 })
-// The moments to look at again, under the lanes. Those too close to tell apart share a pin that says how many.
-const Moments = memo(function Moments({ moments, stops, colours }) {
+// The moments to look at again, under the lanes: a press goes there. Those too close to tell apart share a pin
+// that says how many, and further presses go through them.
+const Moments = memo(function Moments({ moments, stops, players }) {
   const total = stops.length - 1, near = total * (window.matchMedia(NARROW).matches ? 0.075 : 0.026)
-  return together(moments.map(m => ({ ...m, stop: stops.findLastIndex(s => s <= m.index) })), near).map(pins => (
-    <span key={pins[0].index} className="g-strip-moment" style={{ left: `${(pins[0].stop / total) * 100}%`, '--who': colours[pins[0].player] }}>
-      {pins.length > 1 ? <b>{pins.length}</b> : <Icon name={SIGN[pins[0].kinds[0].kind] ?? 'hammer'} size={15} />}
-    </span>
-  ))
+  return together(moments.map(m => ({ ...m, stop: stops.findLastIndex(s => s <= m.index) })), near).map(pins => {
+    const says = pins.map(m => `${players[m.player].name}: ${SAYS[m.kinds[0].kind]}`).join('. ')
+    return (
+      <button key={pins[0].index} className="g-strip-moment" data-stops={pins.map(m => m.stop).join(' ')} style={{ left: `${(pins[0].stop / total) * 100}%`, '--who': players[pins[0].player].colour }} title={says} aria-label={says}>
+        {pins.length > 1 ? <b>{pins.length}</b> : <Icon name={SIGN[pins[0].kinds[0].kind] ?? 'hammer'} size={15} />}
+      </button>
+    )
+  })
 })
 
 export default function Timeline({ at, total, starts, states, stops, actions, moments, players, onSeek, onDrag, held }) {
   const [playing, setPlaying] = useState(false)
   const [mark, setMark] = useState(null) // the turn under the mouse
   const x = stop => (total ? (stop / total) * 1000 : 0)
-  const colours = useMemo(() => states[0].players.map(p => p.colour), [states])
+  const colours = useMemo(() => states[0].players.map(p => p.colour), [states]), named = states[0].players
   const turns = useMemo(() => stretches(starts, total), [starts, total])
   const [lines, areas, signs] = useMemo(() => {
     const last = states.at(-1), at = stops.map(i => states[i]), lines = race(at)
@@ -52,6 +57,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
   const now = turns.findLast(t => t.from <= at) ?? turns[0]
   const name = t => (t.player === null ? 'Setup' : `Turn ${t.turn} · ${players[t.player].name}`)
   const go = stop => { setPlaying(false); onSeek(stop) }
+  const toMoment = e => { const pin = e.target.closest('[data-stops]')?.dataset.stops.split(' ').map(Number); if (pin) go(pin.find(stop => stop > at) ?? pin[0]) }
   const back = () => go((now.from < at ? now : turns.findLast(t => t.from < now.from) ?? now).from)
   const forward = () => go(turns.find(t => t.from > at)?.from ?? total)
 
@@ -101,7 +107,6 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
         </svg>
         <Signs signs={signs} colours={colours} />
         <span className="g-strip-later" style={here} />
-        <Moments moments={moments} stops={stops} colours={colours} />
         <span className="g-strip-head" style={here}><i /></span>
         <span className="g-strip-label" style={{ ...here, background: now.player === null ? '#8ba3b0' : players[now.player].colour }}>{name(now)}</span>
         {shown && shown !== now && <span className="g-strip-hover" style={{ '--at': (shown.from + shown.to) / 2 / total }}>{name(shown)}</span>}
@@ -110,6 +115,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
           onChange={e => go(+e.target.value)}
           onPointerDown={() => onDrag(true)} onPointerUp={() => onDrag(false)} onPointerCancel={() => onDrag(false)}
         />
+        <div className="g-strip-moments" onClick={toMoment}><Moments moments={moments} stops={stops} players={named} /></div>
         </div>
       </div>
     </div>
