@@ -354,8 +354,8 @@
   gap: 5px;
 }
 .g-log-entry {
-  font-size: 14.5px;
-  line-height: 1.35;
+  font-size: 17px;
+  line-height: 1.25;
   padding: 4px 8px;
   border-radius: 5px;
   background: var(--g-panel-2);
@@ -560,6 +560,7 @@
 /* ---------- Home: the board at sea, then where to go ---------- */
 .g-home { flex: 1 1 auto; overflow: hidden auto; }
 .g-hero { position: relative; display: flex; align-items: center; min-height: min(80vh, 720px); overflow: hidden; background: var(--g-sea); }
+.g-hero-words > .g-row { justify-self: start; }
 .g-hero-words { position: relative; z-index: 2; flex: 0 0 auto; width: min(40%, 460px); margin-left: max(5vw, calc(50vw - 600px)); display: grid; gap: 22px; }
 .g-hero h1 { margin: 0; font-family: var(--g-serif); font-size: clamp(58px, 7.4vw, 104px); font-weight: 800; letter-spacing: -0.02em; line-height: 0.95; color: #fff7e2; }
 .g-hero p { margin: 0; font-size: clamp(24px, 2.2vw, 31px); font-weight: 500; line-height: 1.25; color: #cfe3ea; }
@@ -877,15 +878,15 @@ a.g-btn {
 }
 
 .g-actionbar { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.g-prompt { font-size: 15px; font-weight: 600; color: var(--g-accent); }
+.g-prompt { font-size: 19px; font-weight: 700; color: var(--g-accent); }
 .g-tiles { display: flex; gap: 8px; }
 .g-tile {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 70px;
-  padding: 6px 2px 5px;
+  width: 84px;
+  padding: 7px 2px 6px;
   border-radius: 10px;
   border: 2px solid var(--g-border);
   background: var(--g-panel-2);
@@ -901,7 +902,7 @@ a.g-btn {
 .g-tile-primary { border-color: var(--g-accent); background: var(--g-lit); }
 .g-tile-primary.g-tile-off { border-color: var(--g-border); background: var(--g-panel-2); }
 .g-tile-primary:hover:not(.g-tile-off) { background: #45472f; }
-.g-tile-label { font-size: 12px; font-weight: 600; margin-top: 2px; white-space: nowrap; }
+.g-tile-label { font-size: 15px; font-weight: 700; line-height: 1.1; margin-top: 2px; white-space: nowrap; }
 .g-tile-badge {
   position: absolute;
   top: 3px;
@@ -911,7 +912,8 @@ a.g-btn {
   border-radius: 9px;
   background: var(--g-bg);
   color: var(--g-text);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 700;
   font-weight: 700;
   line-height: 18px;
 }
@@ -1084,13 +1086,13 @@ a.g-btn {
   .g-devhand { order: 4; }
   .g-actionbar { order: 5; }
   .g-actionbar { flex: 1 1 100%; align-items: stretch; gap: 4px; }
-  .g-prompt { font-size: 13.5px; text-align: center; }
+  .g-prompt { font-size: 17px; text-align: center; }
   .g-real-turn { margin: 0 3px 5px; padding: 8px 10px; font-size: 14px; }
   .g-tiles { gap: 4px; }
   .g-tile { flex: 1 1 0; width: auto; min-width: 0; padding: 4px 0 3px; border-radius: 8px; }
   .g-tile svg { width: 30px; height: 30px; }
-  .g-tile-label { font-size: 10px; letter-spacing: -0.03em; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .g-tile-badge { top: 1px; right: 1px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 15px; }
+  .g-tile-label { font-size: 12.5px; letter-spacing: -0.02em; word-spacing: 0; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .g-tile-badge { top: 1px; right: 1px; min-width: 16px; padding: 0 4px; font-size: 12px; line-height: 16px; }
 
   /* Pop-up panels span the screen and scroll if tall. */
   .g-tray-float { left: 6px; right: 6px; max-width: none; align-items: stretch; }
@@ -1477,6 +1479,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-telling .g-board-top { top: 64px; }
   .g-told { padding: 6px 12px; font-size: 18px; justify-content: space-between; }
   .g-hero { flex-direction: column; align-items: stretch; min-height: 0; padding-top: 34px; }
+  .g-hero-board { z-index: 3; }
   .g-hero-words { width: auto; margin: 0 20px; gap: 14px; }
   .g-hero h1 { font-size: 62px; }
   .g-hero p { font-size: 23px; }

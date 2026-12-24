@@ -47,7 +47,7 @@ export function Hex({ x, y, size, terrain, number = null, numberHidden = false, 
   );
 }
 
-function Port({ port, selected, onClick }) {
+const Port = memo(function Port({ port, selected, onClick }) {
   const [A, B] = port.vertices.map(v => VERTICES[v]);
   const name = port.type === 'generic' ? '3:1 harbour (any resource)' : `2:1 ${port.type} harbour`;
   return (
@@ -58,7 +58,7 @@ function Port({ port, selected, onClick }) {
       <PortArt x={port.x} y={port.y} type={port.type} selected={selected} />
     </g>
   );
-}
+});
 
 // Click-target sizes. The drawn corner is small, which at fit-to-frame zoom is far smaller
 // than a mouse can reliably hit, so the thing the browser hit-tests is decoupled from the
@@ -110,7 +110,7 @@ function RoadSlot({ edgeIndex, glow = false }) {
   );
 }
 
-function Road({ edgeIndex, colour, clickable, fresh }) {
+const Road = memo(function Road({ edgeIndex, colour, clickable, fresh }) {
   const line = edgeEndpoints(edgeIndex, 0.74);
   return (
     <g data-edge={edgeIndex} style={clickable ? { cursor: 'pointer' } : undefined}>
@@ -118,7 +118,7 @@ function Road({ edgeIndex, colour, clickable, fresh }) {
       {clickable && <line {...line} stroke="transparent" strokeWidth={HIT_STROKE} strokeLinecap="round" />}
     </g>
   );
-}
+});
 
 // The pieces that came with the last move, to set them down with a little motion: one or two
 // at most, so that jumping through a replay or loading a position moves nothing.
@@ -179,6 +179,11 @@ const VB_MIN_Y = BOARD_MIN_Y;
 
 // `live`: pieces are set down, and the robber jumps, as the moves come in. `roll`: { total, key }
 // for the roll that just fell, to show what it brought. `halos`: pieces to set in gold, as `marks`; `ghosts`: places to mark as empty.
+// Every corner, as one shape: a building stands over its own.
+const Corners = memo(function Corners() {
+  return <path d={VERTICES.map(({ x, y }) => `M${x - 3.1},${y}a3.1,3.1 0 1 0 6.2,0a3.1,3.1 0 1 0 -6.2,0`).join('')} fill="#fbf2dd" stroke="#17242c" strokeWidth={1.2} strokeOpacity={0.7} pointerEvents="none" />;
+});
+
 export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, marks = [], selectedHex = null, selectedPort = null, live = false, roll = null, halos = [], ghosts = [], view = null, children = null }) {
   const clip = useId();
   const settlementMap = new Map(placements.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
@@ -254,9 +259,10 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
         if (!edges || (glowEdges && !glowEdges.has(edgeIndex))) return null;
         return <RoadSlot key={edgeIndex} edgeIndex={edgeIndex} glow={!!glowEdges} />;
       })}
+      <Corners />
       {VERTICES.map(({ x, y }, i) => {
         const cityColour = cityMap.get(i), colour = cityColour ?? settlementMap.get(i);
-        if (!colour) return <circle key={i} cx={x} cy={y} r={3.1} fill="#fbf2dd" stroke="#17242c" strokeWidth={1.2} strokeOpacity={0.7} pointerEvents="none" />;
+        if (!colour) return null;
         const set = fresh.has(`${cityColour ? 'c' : 's'}${i}`), Building = cityColour ? City : Settlement;
         return (
           <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`}>

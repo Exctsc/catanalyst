@@ -44,10 +44,10 @@ const RESOURCE_COLOR = {
 // transition (roll → income, build → turn handoff) so the sounds don't collide.
 const CUE_SPACING_MS = 220
 
-function useGameSounds(gameState) {
+function useGameSounds(gameState, quiet) {
   const previousRef = useRef(gameState)
   useEffect(() => {
-    const cues = soundsForTransition(previousRef.current, gameState)
+    const cues = quiet ? [] : soundsForTransition(previousRef.current, gameState)
     previousRef.current = gameState
     const timers = []
     cues.forEach((cue, i) => {
@@ -55,7 +55,7 @@ function useGameSounds(gameState) {
       else timers.push(setTimeout(() => playSound(cue), i * CUE_SPACING_MS))
     })
     return () => timers.forEach(clearTimeout)
-  }, [gameState])
+  }, [gameState, quiet])
 }
 
 // The roll that fell with the very last move: { total, key }, null after any other.
@@ -622,7 +622,6 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const stops = useMemo(() => replayStops(game.actions), [game.actions])
   const stopOf = index => stops.findLastIndex(s => s <= index)
   const replayStop = replaying ? stopOf(replayAt) : null
-  const [dragging, setDragging] = useState(false) // the handle of the timeline is held
   const seek = stop => setReplayAt(stops[Math.max(0, Math.min(stops.length - 1, stop))])
   const replayStarts = useMemo(() => (replayStates ? playerTurns(replayStates, stops).map(t => ({ ...t, index: stops.indexOf(t.index) })) : []), [replayStates, stops])
   // While replaying, everything below renders the historical position read-only.
@@ -683,7 +682,11 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const [trayTurn, setTrayTurn] = useState(null) // whose turn last opened the tray
   const [yop, setYop] = useState(EMPTY_HAND)
 
-  useGameSounds(gameState)
+  const [dragging, setDragging] = useState(false) // the handle of the timeline is held
+  // The log follows once the handle is let go: scrolling it along would cost every step a layout.
+  const [logShown, setLogShown] = useState(gameState.log.length)
+  if (!dragging && logShown !== gameState.log.length) setLogShown(gameState.log.length)
+  useGameSounds(gameState, dragging)
   const rolled = useRolled(gameState, replaying ? replayAt : game.actions.length, dragging)
 
   const currentPlayer = gameState.players[gameState.currentPlayerIndex]
@@ -992,6 +995,12 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     return () => window.removeEventListener('keydown', onReplayKey)
   }, [])
 
+  // Kept as it is while the replay moves on: only what it shows can change it.
+  const canPick = !guest && !sandbox
+  const logPane = useMemo(
+    () => <GameLog log={game.state.log} shown={logShown} players={game.state.players} onPick={canPick ? openLogLine : null} />,
+    [game.state.log, logShown, game.state.players, canPick, allStates], // eslint-disable-line react-hooks/exhaustive-deps -- openLogLine only reads these
+  )
   const replayPanel = replaying && (
     <ReplayPanel
       last={moveText(replayStates, game.actions, replayAt - 1)}
@@ -1180,7 +1189,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
                 </button>
               )}
             </div>
-            {tab === 'log' && <GameLog log={game.state.log} shown={gameState.log.length} players={gameState.players} onPick={guest || sandbox ? null : openLogLine} />}
+            {tab === 'log' && logPane}
             {tab === 'analysis' && history && (
               <>
                 {!online && !sandbox && <Moments game={game} states={allStates} moments={moments} players={game.state.players} onOpen={openReplay} />}

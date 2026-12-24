@@ -276,7 +276,7 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
 
       {hint && showHint && (
         <div className="g-board-hint" role="note">
-          <span>Scroll or pinch to zoom, drag to move the board, or use the buttons below.</span>
+          <span>Pinch or scroll to zoom, drag to move</span>
           <button className="g-board-hint-close" onClick={dismissHint} aria-label="Dismiss hint">×</button>
         </div>
       )}

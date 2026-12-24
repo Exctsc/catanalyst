@@ -84,7 +84,7 @@ function House({ x, y, w, h, roof, colour }) {
 }
 
 // A settlement: one little house in the owner's colour.
-export function Settlement({ x, y, colour }) {
+export const Settlement = memo(function Settlement({ x, y, colour }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
       <path d="M-9,7.4L10,7.4L15,11L-3,11Z" fill="#08131b" opacity={0.38} />
@@ -93,10 +93,10 @@ export function Settlement({ x, y, colour }) {
       <rect x={-6.8} y={2} width={3.6} height={6} fill={INK} opacity={0.8} />
     </g>
   );
-}
+});
 
 // A city: a tower with a flag over two houses, half as big again.
-export function City({ x, y, colour }) {
+export const City = memo(function City({ x, y, colour }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
       <path d="M-14,9.4L15,9.4L21,13.4L-7,13.4Z" fill="#08131b" opacity={0.38} />
@@ -109,10 +109,10 @@ export function City({ x, y, colour }) {
       <rect x={-1.8} y={3.4} width={3.6} height={6.6} fill={INK} opacity={0.8} />
     </g>
   );
-}
+});
 
 // The robber: a hooded figure with a sack.
-export function Robber({ x, y }) {
+export const Robber = memo(function Robber({ x, y }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
       <ellipse cx={3.5} cy={14.5} rx={14} ry={3.6} fill="#08131b" opacity={0.45} />
@@ -123,7 +123,7 @@ export function Robber({ x, y }) {
       <path d="M5.4,13.6C4.4,8.6 6.6,5.4 9.6,4.6L10.6,2.6L13,2.8L12.8,5C15.6,6.8 16.6,10 15.6,13.6Z" fill="#a9793f" stroke="#f3ead6" strokeWidth={1.2} strokeLinejoin="round" />
     </g>
   );
-}
+});
 
 const RESOURCE_TERRAIN = { brick: 'hills', wood: 'forest', ore: 'mountains', wheat: 'fields', sheep: 'pasture' };
 
