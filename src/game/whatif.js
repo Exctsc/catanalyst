@@ -134,7 +134,9 @@ export function playReal(line, actions) {
     const answer = actions[i].type === 'proposeTrade' && actions[i + 1]?.type === 'acceptTrade' ? actions[i + 1] : null;
     const why = refused(game.state, actions[i]) ?? (answer && refused(dispatch(game.state, actions[i]), answer));
     if (!why) { game = applyAction(game, actions[i]); done.push(actions[i]); continue; }
-    if (waiting(game.state) && actions.slice(i + 1).every(a => refused(game.state, a))) return { game, done, skipped, stuck: choice(game.state) };
+    // Only another answer to the same question will do: a road paid for later is no free road.
+    const answers = actions.slice(i + 1), over = answers.findIndex(a => !CHOICES.includes(a.type));
+    if (waiting(game.state) && (game.state.roadBuilding || answers.slice(0, over < 0 ? undefined : over).every(a => refused(game.state, a)))) return { game, done, skipped, stuck: choice(game.state) };
     skipped.push({ action: actions[i], why });
     if (answer) skipped.push({ action: actions[++i], why });
   }

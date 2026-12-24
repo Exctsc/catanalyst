@@ -832,7 +832,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   function playOn({ game: next, done, skipped, stuck }) {
     setGame(next, done)
     setPresses(list => [...list, { from: game.actions.length, to: next.actions.length }])
-    setNotice({ at: next.actions, text: [leftOut(skipped, next.state.players), stuck && `${stuck}. Then the real turn goes on.`].filter(Boolean).join(' ') })
+    setNotice({ at: next.actions, text: [leftOut(skipped, next.state.players), stuck && `${stuck}. Then the real moves go on.`].filter(Boolean).join(' ') })
     setMessage(null)
     setTradeOpen(false)
     setBuildMode(null)
@@ -1328,13 +1328,13 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             )}
           </div>
 
-          {(showActions || prompt || realTurn || noRealTurn) && (
+          {(showActions || prompt || realTurn || noRealTurn || told) && (
             <div className="g-actionbar">
-              {(prompt || realTurn || noRealTurn) && (
+              {(prompt || realTurn || noRealTurn || told) && (
                 <div className="g-prompt">
                   {realTurn && <button className="g-btn g-real-turn" onClick={() => playOn(playReal(game, cmp.turn.actions))} title="Play this turn the way it went in the real game">⏩ {currentPlayer.name}'s real turn</button>}
                   {realTurn && <button className="g-btn g-real-turn" onClick={() => playOn(playRound(parentGame, parentAt, game, cmp.mover))} title={`Play every turn the way it went in the real game, up to ${gameState.players[cmp.mover].name}'s next one`}>⏭ To {gameState.players[cmp.mover].name}'s next turn</button>}
-                  {told ? <span className="g-no-real-turn">{told}</span> : noRealTurn && <span className="g-no-real-turn">{noRealTurn}. Then the real turn can go on.</span>}
+                  {told ? <span className="g-no-real-turn">{told}</span> : noRealTurn && <span className="g-no-real-turn">{noRealTurn}. Then the real moves go on.</span>}
                   {asked && showActions ? <span className="g-asked">{aboutTile(asked)}</span> : prompt}
                 </div>
               )}

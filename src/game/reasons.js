@@ -4,6 +4,7 @@ import { VERTEX_TO_HEXES, TILE_TO_RESOURCE } from './gameRules.js';
 import { RESOURCES, playerPips, expectedPerRoll } from './analysis.js';
 import { vpCardCount } from './gameActions.js';
 import { legalSpots, BUILD_COSTS } from './engine.js';
+import { tradesFor } from './moments.js';
 
 const total = cards => Object.values(cards).reduce((a, b) => a + b, 0);
 const points = p => p.victoryPoints + vpCardCount(p); // hidden cards too: the game is over
@@ -23,24 +24,27 @@ const pointsOf = (s, i) => ({
   road: s.longestRoad === i ? 1 : 0, army: s.largestArmy === i ? 1 : 0, cards: vpCardCount(s.players[i]),
 });
 
-// The building worth the last point that was closest at the end of a player's last turn:
-// { build, missing: { resource: n }, turn, index }; null if there was no place for one.
+// The building worth the last point that was closest at the end of a player's last turn,
+// if they stood on nine then: { build, trades, missing: { resource: n }, turn, index }.
+// `trades`: the bank trades that would have paid for it, else null with what was `missing`.
+// Null if there was no place for one.
 function lastPoint(states, actions, player, start) {
   const index = actions.findLastIndex((a, i) => i >= start && a.type === 'endTurn' && states[i].currentPlayerIndex === player);
-  if (index < 0) return null;
+  if (index < 0 || points(states[index].players[player]) !== 9) return null;
   const state = states[index], hand = state.players[player].resources;
   const able = { ...state, players: state.players.map((p, i) => (i === player ? { ...p, resources: Object.fromEntries(RESOURCES.map(r => [r, 9])) } : p)) };
   const options = ['city', 'settlement'].filter(build => legalSpots(able, build).length).map(build => ({
-    build, missing: Object.fromEntries(Object.entries(BUILD_COSTS[build]).filter(([r, n]) => hand[r] < n).map(([r, n]) => [r, n - hand[r]])), turn: state.turn, index,
+    build, trades: tradesFor(state, player, BUILD_COSTS[build]), turn: state.turn, index,
+    missing: Object.fromEntries(Object.entries(BUILD_COSTS[build]).filter(([r, n]) => hand[r] < n).map(([r, n]) => [r, n - hand[r]])),
   }));
-  return options.sort((a, b) => total(a.missing) - total(b.missing))[0] ?? null;
+  return options.sort((a, b) => (a.trades ? a.trades.length : 9) - (b.trades ? b.trades.length : 9) || total(a.missing) - total(b.missing))[0] ?? null;
 }
 
 // [{ kind, ... }], in this order, each only when there is something to say:
 //   end      { winner, mine, theirs, turn, index }  both players' points, and the move the winner went ahead
 //            for good with (null if they were ahead from the start)
-//   short    { build, missing, turn, index }  on nine points: the cards a city or settlement still needed when
-//            their last turn ended
+//   missed   { build, trades, turn, index }  the tenth point was there on their last turn, after these bank trades
+//   short    { build, missing, turn, index }  or else the cards it still needed when that turn ended
 //   missing  { resources, until, index }  no pips on these at the start, until that turn (null: never).
 //            `index` is their second settlement, null if the position was set up by hand
 //   slow     { turn, best: { player, turn } }  first new settlement or city (null: none), against the quickest
@@ -56,8 +60,8 @@ export function reasons(states, actions, player) {
   if (winner !== null) {
     const level = states.findLastIndex((s, i) => i >= start && points(s.players[winner]) <= points(s.players[player]));
     out.push({ kind: 'end', winner, mine: pointsOf(last, player), theirs: pointsOf(last, winner), turn: level < 0 ? null : states[level].turn, index: level < 0 ? null : level });
-    const short = points(last.players[player]) === 9 && lastPoint(states, actions, player, start);
-    if (short && total(short.missing)) out.push({ kind: 'short', ...short });
+    const { trades, missing, ...near } = lastPoint(states, actions, player, start) ?? {};
+    if (near.build) out.push(trades ? { kind: 'missed', ...near, trades } : { kind: 'short', ...near, missing });
   }
 
   const pipsAt = since.map(s => playerPips(s)[player]), waits = new Map();

@@ -8,7 +8,7 @@ const canPay = (player, cost) => Object.entries(cost).every(([r, n]) => player.r
 
 // The one or two bank trades that would have paid for it from cards it doesn't need:
 // [] if the hand pays already, null if there are none. [{ give, n, get }]
-function tradesFor(state, player, cost) {
+export function tradesFor(state, player, cost) {
   const trades = [];
   let s = state;
   while (!canPay(s.players[player], cost)) {

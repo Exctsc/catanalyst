@@ -1,6 +1,7 @@
 // What held a player back: facts about a game, each checked against a second way of counting.
 import { replay, newGame, applyAction, dispatch, legalSpots, BUILD_COSTS } from '../src/game/engine.js';
 import { reasons, countedFrom } from '../src/game/reasons.js';
+import { tradesFor } from '../src/game/moments.js';
 import { playerPips } from '../src/game/analysis.js';
 import { VERTEX_TO_HEXES, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { playGame } from './bot.mjs';
@@ -77,12 +78,19 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   check('the winner has nobody to compare with', none);
 
   // One point short: with just the cards it names, the last turn would have won it.
-  let short = 0, enough = true, needed = true, only9 = true;
+  let short = 0, enough = true, needed = true, only9 = true, missed = 0, really = true, honestly = true;
   for (let seed = 1; seed <= 90; seed++) {
     const g = playGame({ seed, diceMode: 'balanced' }), { states } = replay(g.options, g.actions);
+    for (let player = 0; player < 4; player++) for (const s of kindOf(reasons(states, g.actions, player), 'missed')) {
+      missed++;
+      const paid = s.trades.reduce((x, d) => dispatch(x, { type: 'bankTrade', player, give: d.give, receive: d.get }), states[s.index]);
+      really &&= legalSpots(paid, s.build).some(vertex => dispatch(paid, { type: s.build === 'city' ? 'upgradeToCity' : 'placeSettlement', player, vertex }).winner === player);
+    }
     for (let player = 0; player < 4; player++) for (const s of kindOf(reasons(states, g.actions, player), 'short')) {
+      // No trade at the bank would have done it, or it was not short.
+      honestly &&= !tradesFor(states[s.index], player, BUILD_COSTS[s.build]);
       short++;
-      only9 &&= points(g.state, player) === 9 && g.state.winner !== player;
+      only9 &&= points(states[s.index], player) === 9 && g.state.winner !== player;
       const at = states[s.index], cost = BUILD_COSTS[s.build], add = r => at.players[player].resources[r] + (s.missing[r] ?? 0);
       const paid = give => ({ ...at, players: at.players.map((p, i) => (i === player ? { ...p, resources: Object.fromEntries(Object.keys(p.resources).map(r => [r, give(r)])) } : p)) });
       enough &&= g.actions[s.index].type === 'endTurn' && at.currentPlayerIndex === player && Object.entries(cost).every(([r, n]) => add(r) >= n)
@@ -91,8 +99,10 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
     }
   }
   check(`one point short: those cards would have won it on the last turn (${short})`, short > 3 && enough);
+  check('and no trade at the bank would have brought them', honestly);
+  check(`a win that was there on the last turn is named (${missed})`, missed > 1 && really);
   check('and no card it names was there already', needed);
-  check('only for someone on nine points', only9);
+  check('only for someone on nine points when that turn ended', only9);
 }
 
 // A set position: one player without brick, wood or sheep.

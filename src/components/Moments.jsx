@@ -48,6 +48,11 @@ function reasonWords(r, who, players, from) {
     `${players[r.winner].name} won, ${r.theirs.vp} to ${r.mine.vp}`,
     <span key="m"><Points of={r.mine} player={players[who]} /><Points of={r.theirs} player={players[r.winner]} />{r.index === null ? 'They were ahead from the start' : `They went ahead for good on turn ${r.turn}`}</span>,
   ]
+  if (r.kind === 'missed') return [
+    <span key="p" className="g-moment-lost">🏆</span>,
+    `Could have won on turn ${r.turn}`,
+    `${r.trades.length ? `After trading ${r.trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')} with the bank` : 'With the cards they held'}, a ${r.build} was the tenth point`,
+  ]
   if (r.kind === 'short') return [
     <span key="p" className="g-minis">{Object.entries(r.missing).map(([res, n]) => <MiniCard key={res} card={res} count={`−${n}`} />)}</span>,
     `${Object.entries(r.missing).map(([res, n]) => `${n} ${res}`).join(' and ')} short of winning`,
@@ -66,7 +71,7 @@ function reasonWords(r, who, players, from) {
   if (r.kind === 'dice') return [
     <span key="p" className="g-moment-lost">🎲</span>,
     `${cards(r.got)} from the dice`,
-    `That is ${against(r.got - r.expected)}${r.winner ? `. ${players[r.winner.player].name} got ${against(r.winner.got - r.winner.expected).replace(' than their numbers bring on average', '').replace('as many as their numbers bring on average', 'the average')}` : ''}`,
+    `That is ${against(r.got - r.expected)}${r.winner ? `. ${players[r.winner.player].name} got ${against(r.winner.got - r.winner.expected).replace('their numbers', 'theirs')}` : ''}`,
   ]
   return [
     <span key="p" className="g-moment-lost">🥷<b>−{r.stolen + r.blocked}</b></span>,

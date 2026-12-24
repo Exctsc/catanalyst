@@ -100,7 +100,8 @@ function setRobber(state, { hex }) {
 
 export const TURN_MAX = 200;
 
-function setTurn(state, { player, rolled, turn = state.turn }) {
+function setTurn(state, { player, rolled, turn: wanted }) {
+  const turn = wanted ?? state.turn;
   if (!isIndex(player, state.players.length)) return 'Invalid player';
   if (!Number.isInteger(turn) || turn < (state.turn === 0 ? 0 : 1) || turn > TURN_MAX) return `A turn is 1 to ${TURN_MAX}`;
   return {
@@ -108,7 +109,8 @@ function setTurn(state, { player, rolled, turn = state.turn }) {
     currentPlayerIndex: player,
     turn,
     dice: rolled ? (state.dice ?? SANDBOX_ROLLED) : null,
-    devCardPlayedThisTurn: false,
+    // Still the same turn if only its number changed.
+    devCardPlayedThisTurn: wanted !== undefined && player === state.currentPlayerIndex && rolled === (state.dice !== null) && state.devCardPlayedThisTurn,
   };
 }
 

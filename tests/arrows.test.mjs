@@ -24,6 +24,9 @@ const two = draw(one, off(a, 1, 1), off(a, 2, -1));
 check('a press rings the spot', two.length === 2 && near(two[1].at, a));
 check('the same arrow again takes it away', draw(two, a, b).length === 1 && draw(two, a, b)[0].at !== undefined);
 check('the same ring again takes it away', draw(two, a, a).length === 1 && draw(two, a, a)[0].from !== undefined);
+check('a finger that trembles on open sea makes a ring', draw([], { x: -300, y: -200 }, { x: -296, y: -203 })[0].at !== undefined);
+check('and takes the same ring away', draw(draw([], { x: -300, y: -200 }, { x: -296, y: -203 }), { x: -303, y: -198 }, { x: -301, y: -199 }).length === 0);
+check('a short arrow between two corners is still an arrow', draw([], VERTICES[EDGES[0][0]], VERTICES[EDGES[0][1]])[0].from !== undefined);
 check('the other way round is another arrow', draw(one, b, a).length === 2);
 check('what was drawn before is left alone', one.length === 1);
 

@@ -15,13 +15,16 @@ export function snap({ x, y }) {
   return spot ? { x: spot.x, y: spot.y } : { x, y };
 }
 
-const same = (p, q) => (!p && !q) || (Boolean(p && q) && Math.hypot(p.x - q.x, p.y - q.y) < 1);
+const same = (p, q) => Boolean(p && q) && Math.hypot(p.x - q.x, p.y - q.y) < 1;
+
+const HAND = 0.2 * SIZE; // a press that moves less than this is a finger trembling
+const near = (p, q, far) => Math.hypot(p.x - q.x, p.y - q.y) < far;
 
 // The drawing after a press at `down` let go at `up`: an arrow, or a ring if it never
 // left the spot. Drawing the same thing again takes it away.
 export function draw(drawing, down, up) {
-  const from = snap(down), to = snap(up), mark = same(from, to) ? { at: from } : { from, to };
-  const rest = drawing.filter(m => !(same(m.at, mark.at) && same(m.from, mark.from) && same(m.to, mark.to)));
+  const from = snap(down), to = snap(up), mark = near(down, up, HAND) || same(from, to) ? { at: from } : { from, to };
+  const rest = drawing.filter(m => !(mark.at ? m.at && near(m.at, mark.at, HAND) : same(m.from, mark.from) && same(m.to, mark.to)));
   return rest.length < drawing.length ? rest : [...drawing, mark];
 }
 

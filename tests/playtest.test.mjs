@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createGame, RULES, COLOURS } from '../src/game/gameState.js';
 import { dispatch, newGame, applyAction, undo, replayStops, leftEditing } from '../src/game/engine.js';
 import { collectResources } from '../src/game/gameActions.js';
-import { handProblem, devProblem, editProblem, draftEdits, clickEdit, positionWarnings } from '../src/game/sandbox.js';
+import { sandboxEdit, handProblem, devProblem, editProblem, draftEdits, clickEdit, positionWarnings } from '../src/game/sandbox.js';
 import { exportGame, importGame, parseLibrary, serializeLibrary } from '../src/game/saveFile.js';
 import { VERTICES, VERTEX_ADJACENCY, VERTEX_TO_HEXES, EDGES, HEX_TO_VERTICES, DEFAULT_BOARD, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { whatIf } from '../src/game/whatif.js';
@@ -228,6 +228,14 @@ check('rolling again after undo gives the same roll', isDeepStrictEqual(applyAct
   check('a position set up by hand says so in the log', set.state.log[0].text === 'Position set up by hand' && set.state.log.length === 2 && set.state.log.every((l, i) => l.id === i));
   check('and which turn it is', set.state.log[1].text === 'Position edited: Player 3 to act on turn 15');
   check('a game under way keeps the start of its log', edit(set, { op: 'resume' }).state.log[0].text === 'Position set up by hand' && newGame({ seed: 1 }).state.log[0].text.startsWith('Setup:'));
+}
+
+// Setting only the turn number does not hand back the turn's one dev card.
+{
+  const g = newGame({ seed: 1 }), used = { ...g.state, phase: 'play', setup: null, devCardPlayedThisTurn: true, dice: { die1: 3, die2: 4, total: 7 } };
+  const set = edit => sandboxEdit(used, { op: 'setTurn', ...edit });
+  check('another turn number: the dev card stays played', set({ player: 0, rolled: true, turn: 9 }).devCardPlayedThisTurn === true);
+  check('another player, or before the roll: a fresh turn', !set({ player: 1, rolled: true, turn: 9 }).devCardPlayedThisTurn && !set({ player: 0, rolled: false, turn: 9 }).devCardPlayedThisTurn && !set({ player: 0, rolled: true }).devCardPlayedThisTurn);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

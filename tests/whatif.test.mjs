@@ -1,7 +1,7 @@
 // "What if?": branch from any move of a finished game, keep its exact dice,
 // and compare the two lines at the same roll.
 import { isDeepStrictEqual } from 'node:util';
-import { replay, newGame, applyAction, dispatch, branchGame } from '../src/game/engine.js';
+import { replay, newGame, applyAction, dispatch, branchGame, legalSpots } from '../src/game/engine.js';
 import { whatIf, freshBranch, rollsAfter, compareLines, piecesOnlyIn, moveText, playReal, playRound, leftOut } from '../src/game/whatif.js';
 import { serializeLibrary, parseLibrary, exportGame, importGame } from '../src/game/saveFile.js';
 import { actorOf } from '../src/game/online.js';
@@ -351,6 +351,40 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
     check('what was left out, in words', leftOut(one.skipped, one.game.state.players) === "Not possible here, so left out: Player 1's trade.");
     check('nothing left out, nothing said', leftOut([], one.game.state.players) === null && leftOut([{ action: { type: 'steal', player: 0, victim: 1 }, why: 'x' }], one.game.state.players) === null);
     check('a long list is cut short', leftOut(['placeRoad', 'upgradeToCity', 'buyDevCard', 'playKnight', 'placeRoad'].map(type => ({ action: { type, player: 2 }, why: 'x' })), one.game.state.players) === "Not possible here, so left out: Player 3's road, Player 3's city, Player 3's dev card and 1 more.");
+  }
+  // A free road that is taken: its owner chooses another. The paid road after it stays paid.
+  {
+    const none = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 }, ed = edit => ({ type: 'sandbox', edit });
+    const base = run(playGame({ seed: 5, diceMode: 'scripted', diceQueue: Array(20).fill({ total: 2 }) }, 16), [
+      ed({ op: 'setDevCards', player: 1, counts: { roadBuilding: 1 } }), ed({ op: 'setHand', player: 1, resources: { ...none, brick: 1, wood: 1 } }), ed({ op: 'setHand', player: 0, resources: { ...none, brick: 1, wood: 1 } }),
+      ed({ op: 'setTurn', player: 0, rolled: true }), ed({ op: 'resume' }),
+    ]);
+    const cutAt = base.actions.length, build = (player, edge) => ({ type: 'placeRoad', player, edge });
+    const card = run(base, [{ type: 'endTurn' }, { type: 'roll' }, { type: 'playRoadBuilding', player: 1 }]);
+    const theirs = legalSpots(card.state, 'road'), a = theirs.find(e => legalSpots(base.state, 'road').includes(e)), b = theirs.find(e => e !== a);
+    const free = run(card, [build(1, a), build(1, b)]), c = legalSpots(free.state, 'road')[0];
+    const realGame = run(free, [build(1, c), { type: 'endTurn' }]);
+    const taken = run(whatIf(realGame, cutAt), [build(0, a), { type: 'endTurn' }]);
+    const r = playRound(realGame, cutAt, taken, 0);
+    check(`real turns: a free road that is taken is asked for (${r.stuck})`, r.stuck === 'Player 2 places a free road' && r.game.state.roadBuilding.remaining === 2);
+    const other = legalSpots(r.game.state, 'road').find(e => e !== b && e !== c);
+    const on = playRound(realGame, cutAt, run(r.game, [build(1, other)]), 0), me = on.game.state.players[1];
+    check('real turns: then the second free road and the paid one follow', on.stuck === null && on.skipped.length === 0 && me.roads.length === realGame.state.players[1].roads.length && me.resources.brick === 0 && me.resources.wood === 0);
+  }
+  // The robber already stands there: the real 7 asks for another hex, and a later knight's move is not taken for it.
+  {
+    let found = 0, right = true;
+    for (let seed = 1; seed <= 12; seed++) {
+      const g = playGame({ seed, diceMode: 'random' }), { states } = replay(g.options, g.actions);
+      g.actions.forEach((m, i) => {
+        if (m.type !== 'moveRobber') return;
+        const end = g.actions.findIndex((x, k) => k > i && x.type === 'endTurn'), rest = g.actions.slice(i, end < 0 ? undefined : end + 1);
+        const there = { ...g, actions: g.actions.slice(0, i), state: { ...states[i], robberHex: m.hex } };
+        const r = playReal(there, rest);
+        found++; right &&= r.done.length === 0 && r.stuck === `Player ${m.player + 1} moves the robber`;
+      });
+    }
+    check(`real turns: a robber that is there already is moved by hand (${found})`, right && found > 20);
   }
   // Another second settlement: the real road can't follow it, so its owner has to place one.
   {
