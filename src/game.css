@@ -915,6 +915,7 @@ a.g-btn {
 .g-tile:disabled > :not(.g-tile-tip) { opacity: 0.38; }
 .g-tile-active { border-color: var(--g-accent); box-shadow: 0 0 0 3px rgba(217, 164, 65, 0.3); }
 .g-tile-primary { border-color: var(--g-accent); background: #3a3220; }
+.g-tile-primary:disabled { border-color: var(--g-border); background: var(--g-panel-2); }
 .g-tile-primary:hover:not(:disabled) { background: #4a3f26; }
 .g-tile-label { font-size: 12px; font-weight: 600; margin-top: 2px; white-space: nowrap; }
 .g-tile-badge {
@@ -995,7 +996,8 @@ a.g-btn {
 /* ---------- Phones ---------- */
 /* Desktop never shows the phone-only controls. */
 .g-header-actions { display: flex; align-items: center; gap: 10px; }
-.g-menu-btn, .g-menu-head, .g-menu-actions, .g-tray-toggle, .g-menu-backdrop { display: none; }
+.g-menu-btn, .g-menu-head, .g-menu-actions, .g-tray-toggle, .g-menu-backdrop, .g-phone-only, .g-scores { display: none; }
+.g-btn.g-btn-danger, .g-btn.g-btn-danger:hover { background: #a33a14; border-color: #a33a14; color: #fff; }
 
 @media (max-width: 720px) {
   /* Header: brand icon, whose turn, status, and a menu button. */
@@ -1005,6 +1007,23 @@ a.g-btn {
   .g-header .g-phase, .g-header-actions { display: none; }
   .g-header-right { gap: 8px; min-width: 0; }
   .g-header .g-status { font-size: 13px; padding: 4px 8px; max-width: 42vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-desk-only { display: none; }
+  .g-phone-only { display: block; }
+  .g-scores { display: flex; flex-shrink: 0; background: var(--g-panel); }
+  .g-scores span { flex: 1 1 0; padding: 4px 2px 5px; border-bottom: 4px solid; text-align: center; font-size: 13px; color: var(--g-text-dim); }
+  .g-scores b { font-size: 17px; color: var(--g-text); }
+  .g-scores i { font-style: normal; }
+  .g-scores .g-score-now { background: #3a3220; }
+  /* Replay on a phone: controls under the board, hand and buttons out of the way. */
+  .g-replaying .g-hand, .g-replaying .g-tray-toggle, .g-replaying .g-undo-dice { display: none; }
+  .g-replay-tray { flex: 1 1 100%; min-width: 0; }
+  .g-replay-tray .g-side-section { padding: 4px 2px; gap: 8px; border: 0; }
+  .g-replay-head strong { display: none; }
+  .g-replay-tray .g-row .g-btn { flex: 1 1 0; }
+  .g-replay-tray .g-moves { flex-direction: row; }
+  .g-replay-tray .g-moves span { flex: 1 1 0; padding: 6px 8px; font-size: 13.5px; }
+  .g-replay-tray .g-pick { padding: 8px 6px; }
+  .g-replay-tray .g-pick > span { display: none; }
   .g-menu-btn { display: inline-flex; padding: 6px 12px; font-size: 18px; line-height: 1; }
 
   /* Board takes the screen; the sidebar becomes a slide-out menu. */
@@ -1104,6 +1123,15 @@ a.g-btn {
   .g-game-row { flex-wrap: wrap; }
   .g-game-name { flex-basis: 100%; }
 }
+
+/* ---------- Share links ---------- */
+.g-toast-ok { background: rgba(30, 110, 60, 0.95); }
+.g-copy-link { background: var(--g-panel); border: 1px solid var(--g-border); display: flex; align-items: flex-start; gap: 8px; }
+.g-copy-link label { display: flex; flex-direction: column; gap: 6px; }
+.g-copy-link input { width: min(420px, 70vw); font-size: 15px; padding: 8px; }
+.g-replay-end .g-btn { flex: 1 1 0; }
+.g-replay-head { justify-content: space-between; }
+.g-replay-head select { padding: 6px 8px; font-size: 15px; border-radius: 6px; background: var(--g-panel-2); color: var(--g-text); border: 1px solid var(--g-border); }
 
 /* ---------- Flip modes ---------- */
 .g-twists svg { width: 100%; max-width: 130px; height: auto; }

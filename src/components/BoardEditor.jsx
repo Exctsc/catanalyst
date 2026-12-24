@@ -57,7 +57,7 @@ function TracePanel({ trace, onLoad, onRealign, onRemove }) {
       {trace.step === 'done' && trace.unread > 0 && (
         <span className="g-errors">{trace.unread} number{trace.unread > 1 ? 's' : ''} could not be read: click {trace.unread > 1 ? 'those hexes' : 'that hex'} to set {trace.unread > 1 ? 'them' : 'it'}.</span>
       )}
-      {trace.step !== 'done' && <span className="g-dim">Zoom with the wheel or the + button if the hexes are small.</span>}
+      {trace.step !== 'done' && <span className="g-dim">Zoom in with + if the hexes are small.</span>}
       <div className="g-row">
         {trace.step === 'done' && <button className="g-btn" onClick={onRealign}>Line up again</button>}
         <button className="g-btn" onClick={onRemove}>Remove image</button>

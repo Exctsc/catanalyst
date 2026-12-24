@@ -127,10 +127,11 @@ export function bankTradePlan(state, give, get) {
   const player = state.currentPlayerIndex;
   const types = Object.keys(give).filter(r => give[r] > 0);
   const wanted = Object.keys(get).flatMap(r => Array(get[r] > 0 ? get[r] : 0).fill(r));
-  if (types.length !== 1 || wanted.length === 0) return 'give one kind of card and pick what you get';
+  if (types.length !== 1) return types.length ? 'give one kind of card at a time' : 'pick the cards you give';
   const [res] = types;
   const rate = A.portRate(state, player, res);
-  if (give[res] % rate) return `the bank trades ${res} at ${rate}:1`;
+  if (give[res] % rate) return `it wants ${rate} ${res} for 1 card. Add ${rate - (give[res] % rate)} more ${res}`;
+  if (wanted.length === 0) return 'now pick what you get';
   if (give[res] / rate !== wanted.length) return `${give[res]} ${res} buys ${give[res] / rate} card${give[res] / rate === 1 ? '' : 's'}`;
   if (wanted.includes(res)) return 'pick a different resource to get';
   return wanted.map(receive => ({ type: 'bankTrade', player, give: res, receive }));

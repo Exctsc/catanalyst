@@ -5,6 +5,7 @@ import FilePicker from './FilePicker'
 import { diceOptions } from '../game/dice'
 import { cleanRoomCode } from '../net/peer'
 
+const SHOWN = 3 // saved games listed before "Show all"
 const NAME_KEY = 'catanalyst.name'
 const savedName = () => { try { return window.localStorage.getItem(NAME_KEY) ?? '' } catch { return '' } }
 
@@ -17,6 +18,8 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
     onJoin(code, name.trim() || 'Guest')
   }
   const [balanced, setBalanced] = useState(true)
+  const [showAll, setShowAll] = useState(false)
+  const [deleting, setDeleting] = useState(null) // id of the game whose Delete was pressed once
   const [twist, setTwist] = useState(null)
   const [dice, setDice] = useState({ diceMode: 'balanced', script: '' })
   const options = diceOptions(dice)
@@ -26,11 +29,31 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
         <div className="g-home-card">
           <h1>⬡ Catanalyst</h1>
           <p>
-            Catanalyst is a training tool for competitive Catan players who want to study positions,
-            not just play them. Build any board, set up any position, control the dice, and replay or
-            branch any game on one shared screen.
+            The study board for serious Catan players. Rebuild any position, change one move, and play
+            it again on the same dice.
           </p>
           {error && <ul className="g-errors"><li>{error}</li></ul>}
+
+          {games.length > 0 && (
+            <section className="g-side-section">
+              <strong>Your games</strong>
+              {(showAll ? games : games.slice(0, SHOWN)).map(({ id, name, game }) => (
+                <div key={id} className="g-row g-game-row">
+                  <span className="g-game-name">
+                    {name}
+                    <span className="g-dim"> · {game.state.winner !== null ? `${game.state.players[game.state.winner].name} won` : game.state.phase === 'setup' ? 'setup' : `turn ${game.state.turn}`}</span>
+                  </span>
+                  <span className="g-row g-game-buttons">
+                    <button className="g-btn g-btn-primary" onClick={() => onResume(id)}>Resume</button>
+                    {deleting === id
+                      ? <button className="g-btn g-btn-danger" onClick={() => { setDeleting(null); onDelete(id) }} onBlur={() => setDeleting(null)} autoFocus>Delete it?</button>
+                      : <button className="g-btn" onClick={() => setDeleting(id)} aria-label={`Delete ${name}`}>Delete</button>}
+                  </span>
+                </div>
+              ))}
+              {!showAll && games.length > SHOWN && <button className="g-link" onClick={() => setShowAll(true)}>Show all {games.length}</button>}
+            </section>
+          )}
 
           <section className="g-side-section">
             <strong>New game</strong>
@@ -72,24 +95,6 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
             </span>
             <FilePicker label="Choose screenshot" accept="image/*" onFile={onScreenshot} />
           </section>
-
-          {games.length > 0 && (
-            <section className="g-side-section">
-              <strong>Your games</strong>
-              {games.map(({ id, name, game }) => (
-                <div key={id} className="g-row g-game-row">
-                  <span className="g-game-name">
-                    {name}
-                    <span className="g-dim"> · {game.state.winner !== null ? `${game.state.players[game.state.winner].name} won` : game.state.phase === 'setup' ? 'setup' : `turn ${game.state.turn}`}</span>
-                  </span>
-                  <span className="g-row g-game-buttons">
-                    <button className="g-btn" onClick={() => onResume(id)}>Resume</button>
-                    <button className="g-btn" onClick={() => onDelete(id)} aria-label={`Delete ${name}`}>Delete</button>
-                  </span>
-                </div>
-              ))}
-            </section>
-          )}
 
           <section className="g-side-section">
             <strong>Board editor</strong>

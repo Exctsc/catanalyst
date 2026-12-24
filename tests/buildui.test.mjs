@@ -47,12 +47,14 @@ for (const [kind, cost] of Object.entries(BUILD_COSTS)) {
 
 // Bank trades picked on cards
 const bank = withHand({ brick: 8, wood: 2 });
+const EMPTY_GET = { ...EMPTY };
 const plan = bankTradePlan(bank, { ...EMPTY, brick: 8 }, { ...EMPTY, ore: 1, wheat: 1 });
 check('8 brick buys 2 cards as two 4:1 trades', isDeepStrictEqual(plan.map(a => [a.give, a.receive]), [['brick', 'ore'], ['brick', 'wheat']]));
 let after = bank;
 for (const a of plan) after = dispatch(after, a);
 check('…and the trades apply', after.players[me].resources.brick === 0 && after.players[me].resources.ore === 1 && after.players[me].resources.wheat === 1);
 check('wrong amount is explained', typeof bankTradePlan(bank, { ...EMPTY, brick: 3 }, { ...EMPTY, ore: 1 }) === 'string');
+check('wrong amount says how many more to add', bankTradePlan(bank, { ...EMPTY, brick: 1 }, EMPTY_GET).includes('3 more brick') && bankTradePlan(bank, { ...EMPTY, brick: 3 }, { ...EMPTY, ore: 1 }).includes('1 more brick'));
 check('too many cards asked is explained', typeof bankTradePlan(bank, { ...EMPTY, brick: 4 }, { ...EMPTY, ore: 2 }) === 'string');
 check('two kinds given is not a bank trade', typeof bankTradePlan(bank, { ...EMPTY, brick: 4, wood: 2 }, { ...EMPTY, ore: 1 }) === 'string');
 check('getting what you give is refused', typeof bankTradePlan(bank, { ...EMPTY, brick: 4 }, { ...EMPTY, brick: 1 }) === 'string');

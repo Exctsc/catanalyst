@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useEffectEvent, useRef } from 'react'
 import { newGame } from './game/engine'
 import { whatIf, freshBranch } from './game/whatif'
 import { createRng, randomSeed } from './game/rng'
 import { generateBoard } from './game/boardGen'
 import { decodeBoard } from './game/boardCode'
 import { exportGame, importGame, serializeLibrary, parseLibrary, STORAGE_KEY } from './game/saveFile'
+import { encodeShare, decodeShare, shareLink, readShareHash } from './game/shareLink'
 import { createRoom, hostAct, hostReceive, hostLeave, hostReclaim, guestReceive, emptyView } from './game/online'
 import { hostRoom, joinRoom, cleanRoomCode } from './net/peer'
 import Home from './components/Home'
@@ -83,6 +84,40 @@ export default function App() {
     setScreen('game')
   }
 
+  // A #game=<code> link holds a whole game and the moment to open it at. The
+  // code is taken out of the address, so a reload goes on with the saved copy.
+  const [openAt, setOpenAt] = useState(null) // { id, at } for a game opened from a link
+  const openShared = useEffectEvent(shared => {
+    stopHosting()
+    leaveGuest()
+    if (typeof shared === 'string') { setImportError(shared); setScreen('home'); return }
+    const { name, game, at } = shared
+    // The same link twice opens the same saved game, unless it was played on.
+    const same = games.find(g => !g.parent && JSON.stringify([g.game.options, g.game.actions]) === JSON.stringify([game.options, game.actions]))
+    const id = same?.id ?? `${Date.now()}-${games.length}`
+    if (!same) setGames(list => [{ id, name, game }, ...list])
+    setCurrentId(id)
+    setOpenAt({ id, at })
+    setScreen('game')
+  })
+  useEffect(() => {
+    const read = async () => {
+      const code = readShareHash(window.location.hash)
+      if (code === null) return
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      openShared(await decodeShare(code))
+    }
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+
+  // The link that opens the current game after `at` moves, or null if it is too long.
+  async function shareCurrent(at) {
+    const code = await encodeShare({ name: current.name, game: current.game, at })
+    return code && shareLink(code, window.location.origin + window.location.pathname)
+  }
+
   function startGame({ board, diceMode, diceQueue, twist }) {
     const title = { pips: 'Flip the pips', hexes: 'Flip the hexes' }[twist] ?? 'Game'
     addGame(`${title} · ${stamp()}`, newGame({ seed: randomSeed(), board, diceMode, diceQueue, ...(twist ? { twist } : {}) }))
@@ -158,6 +193,7 @@ export default function App() {
   function goHome() {
     stopHosting()
     leaveGuest()
+    setOpenAt(null)
     setScreen('home')
   }
 
@@ -229,7 +265,9 @@ export default function App() {
     const origin = current.parent && games.find(g => g.id === current.parent.id)
     return (
       <GameScreen
-        key={current.id} game={current.game} setGame={setGame} online={online}
+        key={openAt?.id === current.id ? `${current.id} at ${openAt.at}` : current.id}
+        startAt={openAt?.id === current.id ? openAt.at : null}
+        game={current.game} setGame={setGame} online={online} onShare={shareCurrent}
         parent={current.parent ? { game: origin?.game, at: current.parent.at } : null}
         onWhatIf={(at, fresh) => branch(current, at, fresh)}
         onRetry={() => origin && branch(origin, current.parent.at, false)}

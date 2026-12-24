@@ -24,9 +24,10 @@ function hintSeen() {
  * (Recomputing the SVG viewBox instead would work too, but anything that
  * translated screen→board coordinates by hand would be a bug farm.)
  *
- * `contentWidth`/`contentHeight` are the board's unscaled pixel size.
+ * `contentWidth`/`contentHeight` are the board's unscaled pixel size. `hint`
+ * false keeps the zoom hint off a board someone is only looking at.
  */
-export default function BoardViewport({ contentWidth, contentHeight, children }) {
+export default function BoardViewport({ contentWidth, contentHeight, hint = true, children }) {
   const frameRef = useRef(null);
   const [view, setView] = useState(() => ({ zoom: 1, x: 0, y: 0 }));
   const [grabbing, setGrabbing] = useState(false);
@@ -268,7 +269,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
         </div>
       </div>
 
-      {showHint && (
+      {hint && showHint && (
         <div className="g-board-hint" role="note">
           <span>Scroll or pinch to zoom, drag to move the board, or use the buttons below.</span>
           <button className="g-board-hint-close" onClick={dismissHint} aria-label="Dismiss hint">×</button>

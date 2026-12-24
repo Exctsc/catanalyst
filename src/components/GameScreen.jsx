@@ -219,12 +219,17 @@ function SandboxPanel({ state, sandbox, setSandbox, onEdit, onDone }) {
 
 // Replay controls: step through every recorded action, jump to a turn, or
 // branch a new game from the position on screen.
-function ReplayPanel({ at, total, starts, last, next, dice, onSeek, onWhatIf, onExit }) {
+function ReplayPanel({ at, total, starts, last, next, dice, onSeek, onWhatIf, onShare, onExit }) {
   const currentTurn = [...starts].reverse().find(t => t.index <= at)
   return (
     <div className="g-side-section">
-      <strong>Replay</strong>
-      <span className="g-dim">Action {at} of {total}</span>
+      <div className="g-row g-replay-head">
+        <strong>Replay</strong>
+        <select value={currentTurn?.index ?? 0} onChange={e => onSeek(+e.target.value)} aria-label="Jump to a turn">
+          {starts.map(t => <option key={t.turn} value={t.index}>{t.turn === 0 ? 'Setup' : `Turn ${t.turn}`}</option>)}
+        </select>
+        <span className="g-dim">{at} of {total}</span>
+      </div>
       <div className="g-row">
         <button className="g-btn" onClick={() => onSeek(0)} disabled={at === 0} aria-label="First action">⏮</button>
         <button className="g-btn" onClick={() => onSeek(at - 1)} disabled={at === 0} aria-label="Step back">◀</button>
@@ -236,13 +241,11 @@ function ReplayPanel({ at, total, starts, last, next, dice, onSeek, onWhatIf, on
         {last && <span><b>Just now</b>{last}</span>}
         {next && <span><b>Next</b>{next}</span>}
       </div>
-      <label className="g-field">Jump to
-        <select value={currentTurn?.index ?? 0} onChange={e => onSeek(+e.target.value)}>
-          {starts.map(t => <option key={t.turn} value={t.index}>{t.turn === 0 ? 'Setup' : `Turn ${t.turn}`}</option>)}
-        </select>
-      </label>
       <WhatIfButtons dice={dice} onSame={() => onWhatIf(false)} onFresh={() => onWhatIf(true)} />
-      <button className="g-btn" onClick={onExit}>Back to live game</button>
+      <div className="g-row g-replay-end">
+        <button className="g-btn" onClick={onShare}>🔗 Share link</button>
+        <button className="g-btn" onClick={onExit}>Close replay</button>
+      </div>
     </div>
   )
 }
@@ -507,14 +510,22 @@ function GameLog({ log, players }) {
 
 // The play screen. `game` is the engine record { options, actions, state };
 // every change is handed back through setGame.
-export default function GameScreen({ game, setGame, online = null, parent = null, onHostOnline, onHome, onWhatIf, onRetry, onOpenParent, onExport }) {
+export default function GameScreen({ game, setGame, online = null, parent = null, onHostOnline, onHome, onWhatIf, onRetry, onOpenParent, onExport, onShare, startAt = null }) {
   // Which seats this screen plays: all of them offline; online, the host plays
   // untaken seats and a guest the seats they took.
   const owns = i => !online || online.seats[i] === (online.role === 'host' ? null : online.myId)
   const guest = online?.role === 'guest'
   const [sandbox, setSandbox] = useState(null) // null | { player, tool }
-  const [replayAt, setReplayAt] = useState(null) // null = live, else action index on screen
+  // null = live, else action index on screen. A shared link opens at its moment.
+  const [replayAt, setReplayAt] = useState(startAt !== null && startAt < game.actions.length ? startAt : null)
   const replaying = replayAt !== null
+  const [copyLink, setCopyLink] = useState(null) // a share link the browser would not copy
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 4000)
+    return () => clearTimeout(timer)
+  }, [copied])
   const replayStates = useMemo(
     () => (replaying ? replay(game.options, game.actions).states : null),
     [replaying, game.options, game.actions],
@@ -682,10 +693,10 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   let status = null
   let statusAlert = false
   if (replaying) {
-    status = `Replay: action ${replayAt} of ${game.actions.length}`
+    status = 'Replay'
     statusAlert = true
   } else if (sandbox) {
-    status = 'Sandbox: editing position'
+    status = 'Editing the position'
     statusAlert = true
   } else if (robber?.stage === 'discard') {
     const p = gameState.players[robber.pending[0]]
@@ -767,11 +778,44 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     if (!owns(waitingOn)) prompt = `Waiting for ${gameState.players[waitingOn].name} (${ownerLabel(waitingOn)})…`
   }
 
+  // Copy a link that opens this game at the moment on screen. Where the browser
+  // won't let a page copy, the link is shown to copy by hand.
+  async function share() {
+    setMenuOpen(false)
+    const link = await onShare(replaying ? replayAt : game.actions.length)
+    if (!link) { setMessage('This game is too long for a link. Use Export instead.'); return }
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+    } catch {
+      setCopyLink(link)
+    }
+  }
+
+  const replayPanel = replaying && (
+    <ReplayPanel
+      at={replayAt}
+      total={game.actions.length}
+      starts={replayStarts}
+      onSeek={i => setReplayAt(Math.max(0, Math.min(game.actions.length, i)))}
+      last={moveText(replayStates, game.actions, replayAt - 1)}
+      next={moveText(replayStates, game.actions, replayAt)}
+      dice={gameState.dice?.die1 ? gameState.dice : null}
+      onWhatIf={fresh => {
+        const error = onWhatIf(replayAt, fresh)
+        if (error) setMessage(error)
+      }}
+      onShare={share}
+      onExit={() => setReplayAt(null)}
+    />
+  )
+
   const gameButtons = !sandbox && !replaying && !guest && (
     <>
       {!online && <button className="g-btn g-btn-primary" onClick={() => { setMenuOpen(false); onHostOnline() }}>Play online</button>}
+      <button className="g-btn" onClick={share}>Share</button>
       <button className="g-btn" onClick={onExport}>Export</button>
-      <button className="g-btn" onClick={() => { setReplayAt(game.actions.length); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
+      <button className="g-btn" onClick={() => { setMenuOpen(false); setReplayAt(game.actions.length); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
         Replay
       </button>
       <button className="g-btn" onClick={() => { setSandbox({ player: gameState.currentPlayerIndex, tool: 'settlement' }); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
@@ -781,7 +825,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   )
 
   return (
-    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}`}>
+    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying ? ' g-replaying' : ''}`}>
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home" aria-label="Home">⬡<span className="g-brand-text"> Catanalyst</span></button>
         <span className="g-turn" style={{ color: currentPlayer.colour }}>{currentPlayer.name}'s turn</span>
@@ -796,10 +840,26 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         </div>
       </header>
 
+      {/* Phones: the player list is in the menu, so keep the score in view here. */}
+      <div className="g-scores" aria-label="Score">
+        {gameState.players.map((p, i) => (
+          <span key={p.id} className={i === gameState.currentPlayerIndex ? 'g-score-now' : undefined} style={{ borderColor: p.colour }} title={p.name}>
+            <b>{p.victoryPoints}</b> VP <i>🃏 {RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}</i>
+          </span>
+        ))}
+      </div>
+
       <div className="g-body">
         <main className="g-center">
+          {copied && <div className="g-toast g-toast-ok" role="status">Link copied. It opens the game at this exact moment</div>}
+          {copyLink && (
+            <div className="g-toast g-copy-link">
+              <label>Copy this link<input type="text" readOnly value={copyLink} autoFocus onFocus={e => e.target.select()} /></label>
+              <button className="g-panel-close" onClick={() => setCopyLink(null)} aria-label="Close">×</button>
+            </div>
+          )}
           {(message || online?.notice) && <div className="g-toast">{message || online.notice}</div>}
-          <BoardViewport contentWidth={BOARD_WIDTH} contentHeight={BOARD_HEIGHT}>
+          <BoardViewport contentWidth={BOARD_WIDTH} contentHeight={BOARD_HEIGHT} hint={!replaying}>
             <HexBoard
               board={gameState.board}
               hidden={gameState.hidden}
@@ -849,22 +909,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             <WhatIfPanel cmp={cmp} onCompare={() => { setMenuOpen(false); setComparing(true) }} onRetry={onRetry} onParent={onOpenParent} />
           )}
           {online && <OnlinePanel online={online} players={gameState.players} />}
-          {replaying && (
-            <ReplayPanel
-              at={replayAt}
-              total={game.actions.length}
-              starts={replayStarts}
-              onSeek={i => setReplayAt(Math.max(0, Math.min(game.actions.length, i)))}
-              last={moveText(replayStates, game.actions, replayAt - 1)}
-              next={moveText(replayStates, game.actions, replayAt)}
-              dice={gameState.dice?.die1 ? gameState.dice : null}
-              onWhatIf={fresh => {
-                const error = onWhatIf(replayAt, fresh)
-                if (error) setMessage(error)
-              }}
-              onExit={() => setReplayAt(null)}
-            />
-          )}
+          {replaying && <div className="g-desk-only">{replayPanel}</div>}
           {sandbox && (
             <SandboxPanel
               key={sandbox.player}
@@ -981,6 +1026,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               <div className="g-offer">
                 <span className="g-dim">gives</span><Bundle cards={offer.give} /><span className="g-dim">for</span><Bundle cards={offer.get} />
               </div>
+              {owns(offer.to) && (
+                <div className="g-offer"><span className="g-dim">{gameState.players[offer.to].name} holds</span><Bundle cards={gameState.players[offer.to].resources} /></div>
+              )}
               <div className="g-trade-actions">
                 {owns(offer.to) && (
                   <>
@@ -1006,6 +1054,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             />
           )}
         </div>
+
+        {/* Phones: replay controls sit under the board, not over it in the menu. */}
+        {replaying && <div className="g-phone-only g-replay-tray">{replayPanel}</div>}
 
         <div className="g-hand">
           {viewer && RESOURCES.map(r => <ResourceCard key={r} resource={r} count={viewer.resources[r]} />)}
