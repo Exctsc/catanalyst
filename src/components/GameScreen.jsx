@@ -1053,7 +1053,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
       <div className="g-body">
         <main className="g-center">
-          {rings && <div className="g-toast g-toast-ok" role="status">{rings.text}</div>}
+          {rings && <div className="g-toast g-toast-ok" role="status">{rings.text} {rings.play && <button className="g-btn" onClick={() => { const error = onWhatIf(replayAt, false, rings.play); if (error) setMessage(error) }}>▶ Play it out</button>}</div>}
           {copied && <div className="g-toast g-toast-ok" role="status">{copied} <button className="g-btn" onClick={() => { setCopied(null); setNoting(true) }}>💬 Add a note</button></div>}
           {noting && (
             <form className="g-toast g-copy-link" onSubmit={e => { e.preventDefault(); copyLinkWith(e.target.elements.note.value) }}>

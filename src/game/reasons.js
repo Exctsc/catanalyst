@@ -14,7 +14,7 @@ const size = p => p.settlements.length + 2 * p.cities.length;
 // Where a settlement or city was put or taken by hand it is another position, so all
 // is counted from the last such edit on. Other edits (names, cards) leave the facts true.
 const lastSetUp = actions => actions.findLastIndex(a => a.type === 'sandbox' && a.edit.op === 'setBuilding');
-const startOf = (states, actions) => states.findIndex((s, i) => i > lastSetUp(actions) && s.phase === 'play');
+export const startOf = (states, actions) => states.findIndex((s, i) => i > lastSetUp(actions) && s.phase === 'play');
 
 // The turn it counts from if that is not the start of the game, else null.
 export const countedFrom = (states, actions) => (lastSetUp(actions) < 0 ? null : states[startOf(states, actions)]?.turn ?? null);

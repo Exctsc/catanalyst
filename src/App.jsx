@@ -286,9 +286,10 @@ export default function App() {
   }
 
   // Cut a new line from `entry` after `at` actions, on the same dice or new ones.
-  // Returns an error message if it can't.
-  function branch(entry, at, fresh) {
-    const game = fresh ? freshBranch(entry.game, at, randomSeed()) : whatIf(entry.game, at)
+  // `moves` are played on it at once. Returns an error message if it can't.
+  function branch(entry, at, fresh, moves = []) {
+    const cut = fresh ? freshBranch(entry.game, at, randomSeed()) : whatIf(entry.game, at)
+    const game = moves.reduce((g, a) => (typeof g === 'string' ? g : applyAction(g, a)), cut)
     if (typeof game === 'string') return game
     const where = game.state.phase === 'setup' ? 'setup' : `turn ${game.state.turn}`
     stopHosting()
@@ -347,7 +348,7 @@ export default function App() {
         startEditing={editFirst?.id === current.id} picture={editFirst?.id === current.id ? editFirst.picture : null}
         game={current.game} setGame={setGame} online={online} onShare={shareCurrent}
         parent={current.parent ? { game: origin?.game, at: current.parent.at } : null}
-        onWhatIf={(at, fresh) => branch(current, at, fresh)}
+        onWhatIf={(at, fresh, moves) => branch(current, at, fresh, moves)}
         onRetry={() => origin && branch(origin, current.parent.at, false)}
         onOpenParent={() => { if (origin) { stopHosting(); setEditFirst(null); setCurrentId(origin.id) } }}
         onHostOnline={startHosting} onHome={goHome} onExport={handleExport}

@@ -13,28 +13,31 @@ const EDGES_AT = VERTICES.map((_, v) => EDGES.flatMap((e, i) => (e.includes(v) ?
 const total = list => list.reduce((a, b) => a + b, 0);
 const TOO_MANY = Symbol('too many lines');
 
-// Can this hand pay all of it, trading what is left over at these rates?
-function pays(hand, cost, rates) {
-  let short = 0, trades = 0;
+// Can this hand pay all of it, trading what is left over at these rates? `wild`: cards that may be anything.
+// The number of trades it takes, Infinity if they are not enough.
+function tradesNeeded(hand, cost, rates, wild = 0) {
+  let short = -wild, trades = 0;
   for (let r = 0; r < 5; r++) {
     const d = hand[r] - cost[r];
     if (d < 0) short -= d; else trades += Math.floor(d / rates[r]);
   }
-  return trades >= short;
+  return trades >= short ? Math.max(0, short) : Infinity;
 }
 
-// Every hand left after paying `cost`, with the trades made just for it: [{ hand, bank, trades }].
-// Trading only when a build needs it loses nothing: a port can only make it cheaper later.
-function payments(hand, bank, cost, rates, trades = []) {
+// Every hand left after paying `cost`, with the trades made just for it: [{ hand, bank, trades, picks }].
+// Trading only when a build needs it loses nothing: a port can only make it cheaper later. So
+// it is with `wild` cards still to pick (Year of Plenty): each is picked when something needs it.
+function payments(hand, bank, cost, rates, wild = 0, trades = [], picks = []) {
   const get = hand.findIndex((n, r) => n < cost[r]);
-  if (get < 0) return [{ hand: hand.map((n, r) => n - cost[r]), bank: bank.map((n, r) => n + cost[r]), trades }];
+  if (get < 0) return [{ hand: hand.map((n, r) => n - cost[r]), bank: bank.map((n, r) => n + cost[r]), trades, picks }];
   if (bank[get] < 1) return [];
-  const out = new Map();
-  for (let give = 0; give < 5; give++) {
-    if (hand[give] - cost[give] < rates[give]) continue;
-    const paid = payments(hand.map((n, r) => (r === give ? n - rates[r] : r === get ? n + 1 : n)), bank.map((n, r) => (r === give ? n + rates[r] : r === get ? n - 1 : n)), cost, rates, [...trades, [give, get]]);
-    for (const p of paid) if (!out.has(p.hand.join())) out.set(p.hand.join(), p);
-  }
+  const out = new Map(), key = p => `${p.hand}|${p.picks.length}`;
+  const go = (give, rate) => {
+    const paid = payments(hand.map((n, r) => (r === get ? n + 1 : r === give ? n - rate : n)), bank.map((n, r) => (r === get ? n - 1 : r === give ? n + rate : n)), cost, rates, give < 0 ? wild - 1 : wild, give < 0 ? trades : [...trades, [give, get]], give < 0 ? [...picks, get] : picks);
+    for (const p of paid) if (!out.has(key(p))) out.set(key(p), p);
+  };
+  if (wild) go(-1, 0);
+  for (let give = 0; give < 5; give++) if (hand[give] - cost[give] >= rates[give]) go(give, rates[give]);
   return [...out.values()];
 }
 
@@ -46,7 +49,7 @@ function atLeast(need, n, good, all) {
   return odds;
 }
 
-function searcher(state, limit) {
+function searcher(state, limit, work = null) {
   const me = state.currentPlayerIndex, player = state.players[me], others = state.players;
   const owner = new Int8Array(VERTICES.length).fill(-1), taken = new Uint8Array(EDGES.length);
   state.players.forEach((p, i) => {
@@ -60,7 +63,7 @@ function searcher(state, limit) {
     hand: RES.map(r => player.resources[r]), bank: RES.map(r => state.bank[r]), roads: player.roads.map(r => r.edgeIndex).sort((a, b) => a - b),
     spots: player.settlements.map(b => b.intersectionIndex).sort((a, b) => a - b), cities: player.cities.map(b => b.intersectionIndex),
     lengths: others.map((_, i) => longestRoadLength(state, i)), holder: state.longestRoad, army: state.largestArmy, free: state.roadBuilding?.remaining ?? 0,
-    rates: RES.map(r => portRate(state, me, r)), steps: 0, from: null, acts: [],
+    rates: RES.map(r => portRate(state, me, r)), wild: 0, picks: [], steps: 0, from: null, acts: [],
   };
   const points = n => n.spots.length + 2 * n.cities.length + (n.holder === me ? 2 : 0) + (n.army === me ? 2 : 0) + hidden;
   const empty = (n, v) => owner[v] < 0 && !n.spots.includes(v); // a city stands on one of theirs already in `owner` or `cities`
@@ -90,27 +93,84 @@ function searcher(state, limit) {
     return Infinity;
   }
 
-  // Whether ten points are still possible from here at all, counting generously. `cards`:
-  // with dev cards that turn out to be points.
-  function hope(n, rolled, cards) {
+  const their = new Uint8Array(VERTICES.length).map((_, v) => (owner[v] >= 0 && owner[v] !== me ? 1 : 0)); // no road goes on through these
+  const own = new Uint8Array(EDGES.length), used = new Uint8Array(EDGES.length);
+
+  // The longest road made of these edges.
+  function longest(roads) {
+    own.fill(0);
+    for (const e of roads) own[e] = 1;
+    const walk = v => {
+      let best = 0;
+      for (const e of EDGES_AT[v]) {
+        if (!own[e] || used[e]) continue;
+        const w = EDGES[e][0] === v ? EDGES[e][1] : EDGES[e][0];
+        used[e] = 1;
+        best = Math.max(best, 1 + (their[w] ? 0 : walk(w)));
+        used[e] = 0;
+      }
+      return best;
+    };
+    let best = 0;
+    for (const v of new Set(roads.flatMap(e => EDGES[e]))) best = Math.max(best, walk(v));
+    return best;
+  }
+
+  // The fewest new roads that could give them a road of `goal`, from nine on just nine: the
+  // way over their own roads and free edges that needs the fewest. One road saves one at most.
+  const fewest = new Map();
+  function roadsForLength(n, goal) {
+    const key = `${goal}|${n.roads}`;
+    if (fewest.has(key)) return fewest.get(key);
+    let before = n.from;
+    while (before && before.roads === n.roads) before = before.from;
+    let roads = Math.max(0, goal - n.roads.length, before ? roadsForLength(before, goal) - (n.roads.length - before.roads.length) : 0), steps = 0;
+    own.fill(0);
+    for (const e of n.roads) own[e] = 1;
+    const walk = (v, length, spare) => {
+      if (length >= goal) return true;
+      if (their[v] && length) return false;
+      if (steps++ > 20000) return true; // too tangled: as if it could be done
+      for (const e of EDGES_AT[v]) {
+        if (used[e] || (!own[e] && (taken[e] || !spare))) continue;
+        used[e] = 1;
+        const found = walk(EDGES[e][0] === v ? EDGES[e][1] : EDGES[e][0], length + 1, own[e] ? spare : spare - 1);
+        used[e] = 0;
+        if (found) return true;
+      }
+      return false;
+    };
+    while (roads < 9 && !VERTICES.some((_, v) => walk(v, 0, roads))) roads++;
+    fewest.set(key, roads);
+    return roads;
+  }
+
+  // The fewest presses that could still make ten points from here, counting generously: Infinity
+  // when there is no hope. `cards`: with dev cards that turn out to be points.
+  function toGo(n, rolled, cards) {
     const need = 10 - points(n);
-    if (need <= 0) return true;
-    const far = rolled ? roadsToSpot(n) : Infinity, cheap = n.rates.map(() => 2);
-    const their = Math.max(0, ...n.lengths.filter((_, i) => i !== me)), goal = Math.max(5, their + 1) - n.roads.length;
+    // With a card they hold for next turn, the most it could add.
+    if (n.made) { const [next, ...more] = ends(n, true); return 1 + toGo({ ...next, ...Object.assign({}, ...more) }, true, false); }
+    if (need <= 0) return 0;
+    const far = rolled ? roadsToSpot(n) : Infinity;
+    // A new settlement can sit on a port that is still free.
+    const ports = new Set([...portAt].filter(([v]) => open(n, v)).map(([, type]) => type)), cheap = n.rates.map((rate, r) => (ports.has(RES[r]) ? 2 : ports.has('generic') ? Math.min(rate, 3) : rate));
+    const goal = Math.max(5, 1 + Math.max(0, ...n.lengths.filter((_, i) => i !== me)));
+    let best = Infinity;
     for (const way of n.holder === me ? [0] : [0, 1]) {
       const rest = Math.max(0, need - 2 * way);
       for (let c = 0; c <= (rolled ? Math.min(rest, PIECE_LIMITS.cities - n.cities.length) : 0); c++) for (let d = 0; d <= (cards && rolled ? rest - c : 0); d++) {
         const s = rest - c - d;
         if ((s && far === Infinity) || c > n.spots.length + s) continue;
         // A settlement can also cut the longest road of someone else.
-        const roads = Math.max(way ? (s ? 5 - n.roads.length : Math.max(1, goal)) : 0, s ? far : 0);
-        if (n.roads.length + roads > PIECE_LIMITS.roads) continue;
+        const roads = Math.max(way ? (s ? roadsForLength(n, 5) : Math.max(1, roadsForLength(n, goal))) : 0, s ? far : 0);
+        if (n.roads.length + roads > PIECE_LIMITS.roads || roads + s + c + d >= best) continue;
         const paid = Math.max(0, roads - n.free);
         if (paid && !rolled) continue;
-        if (pays(n.hand, COST.road.map((x, r) => x * paid + COST.settlement[r] * s + COST.city[r] * c + COST.card[r] * d), s ? cheap : n.rates)) return true;
+        best = Math.min(best, roads + s + c + d + tradesNeeded(n.hand, COST.road.map((x, r) => x * paid + COST.settlement[r] * s + COST.city[r] * c + COST.card[r] * d), s ? cheap : n.rates, n.wild));
       }
     }
-    return false;
+    return best;
   }
 
   const asPlayers = n => state.players.map((p, i) => (i === me ? { roads: n.roads.map(edgeIndex => ({ edgeIndex })), settlements: n.spots.map(intersectionIndex => ({ intersectionIndex })), cities: n.cities.map(intersectionIndex => ({ intersectionIndex })) } : p));
@@ -118,8 +178,8 @@ function searcher(state, limit) {
   const swap = ([give, get]) => ({ type: 'bankTrade', player: me, give: RES[give], receive: RES[get] });
 
   function built(n, kind, act, more, unpaid) {
-    const paid = unpaid ? [{ hand: n.hand, bank: n.bank, trades: [] }] : payments(n.hand, n.bank, COST[kind], n.rates);
-    return paid.map(({ hand, bank, trades }) => step(n, { ...more, hand, bank }, [...trades.map(swap), { ...act, player: me }]));
+    const paid = unpaid ? [{ hand: n.hand, bank: n.bank, trades: [], picks: [] }] : payments(n.hand, n.bank, COST[kind], n.rates, n.wild);
+    return paid.map(({ hand, bank, trades, picks }) => step(n, { ...more, hand, bank, wild: n.wild - picks.length, picks: [...n.picks, ...picks] }, [...trades.map(swap), { ...act, player: me }]));
   }
 
   function* nexts(n, rolled) {
@@ -141,16 +201,33 @@ function searcher(state, limit) {
       const ends = new Set([...n.roads.flatMap(e => EDGES[e]).filter(v => passable(n, v)), ...n.spots, ...n.cities]);
       for (const edge of new Set([...ends].flatMap(v => EDGES_AT[v]))) {
         if (!free(n, edge)) continue;
-        const roads = [...n.roads, edge].sort((a, b) => a - b), length = longestRoadLength({ players: asPlayers({ ...n, roads }) }, me);
+        const roads = [...n.roads, edge].sort((a, b) => a - b), length = longest(roads);
         const lengths = n.lengths.map((l, i) => (i === me ? length : l));
         yield* built(n, 'road', { type: 'placeRoad', edge }, { roads, lengths, holder: roadHolder(lengths, n.holder), free: Math.max(0, n.free - 1) }, n.free > 0);
       }
     }
+    if (n.made) yield* ends(n);
     // The bank can run out of what Year of Plenty should bring until something is paid back.
     if (n.late) yield* plenty(n);
   }
 
+  // The turn ends here, and the next one starts with what these corners bring until then, and
+  // perhaps with a card they hold.
+  const held = t => player.devCards.some(c => c.type === t);
+  const knight = held('knight') && player.knightsPlayed >= 2 && others.every((p, i) => i === me || p.knightsPlayed <= player.knightsPlayed);
+  function* ends(n, rough) {
+    const hand = n.hand.map((x, r) => x + total(n.spots.map(v => n.made[v][r])) + 2 * total(n.cities.map(v => n.made[v][r])));
+    const next = step(n, { hand, bank: n.bank.map(() => 19), made: null, ended: n }, [{ type: 'endTurn' }]);
+    yield next;
+    if (held('roadBuilding')) yield rough ? { free: 2 } : step(next, { free: 2 }, [{ type: 'playRoadBuilding', player: me }]);
+    if (held('yearOfPlenty')) { if (rough) yield { wild: 2 }; else yield* plenty(next); }
+    if (knight && n.army !== me) yield rough ? { army: me } : step(next, { army: me }, [{ type: 'playKnight', player: me }]);
+  }
+
+  // Year of Plenty: two cards picked as they are needed, or each pair tried if the bank is short.
+  const PLENTY = { type: 'playYearOfPlenty', player: me };
   function* plenty(n) {
+    if (n.bank.every(x => x > 1)) { yield step(n, { wild: 2 }, [PLENTY]); return; }
     for (let a = 0; a < 5; a++) for (let b = a; b < 5; b++) {
       const hand = [...n.hand], bank = [...n.bank];
       for (const r of [a, b]) if (bank[r] > 0) { bank[r]--; hand[r]++; }
@@ -158,27 +235,41 @@ function searcher(state, limit) {
     }
   }
 
-  const lineTo = n => (n.from ? [...lineTo(n.from), ...n.acts] : []);
+  const movesTo = n => (n.from ? [...movesTo(n.from), ...n.acts] : []);
+  const lineTo = n => movesTo(n).map(a => (a === PLENTY ? { ...a, picks: [...n.picks, 0, 0].slice(0, 2).map(r => RES[r]) } : a));
 
   // The win with the fewest presses from any of these positions, null if there is none, or
-  // TOO_MANY. `each` sees every position on the way.
-  function shortest(starts, rolled, each) {
-    const waiting = [], seen = new Set();
-    const add = n => { if (each || hope(n, rolled, false) || n.late) (waiting[n.steps] ??= []).push(n); };
+  // TOO_MANY. `each` sees every position on the way. `check` has a say in a win that takes two turns.
+  function shortest(starts, rolled, each, check) {
+    // Nearest to a win first: the presses made and the fewest still to make.
+    const waiting = [], seen = new Set(), bad = new Set(); // ways to end the turn that `check` said no to
+    const add = n => { const all = n.steps + (n.late ? 0 : toGo(n, rolled, Boolean(each))); if (all < Infinity) (waiting[all] ??= []).push(n); };
     starts.forEach(add);
-    for (let d = 0; d < waiting.length; d++) for (const n of waiting[d] ?? []) {
-      if (points(n) >= 10) return n;
-      const key = `${n.hand}|${n.roads}|${n.spots}|${n.cities}|${n.free}|${n.holder}|${n.late}|${n.bank.map(b => Math.min(b, 6))}`;
+    for (let d = 0; d < waiting.length; d++) for (let next; (next = waiting[d]?.pop());) {
+      const n = next;
+      if (n.ended && bad.has(n.ended)) continue;
+      if (points(n) >= 10 && !n.made) { if (!n.ended || check(n.ended)) return n; bad.add(n.ended); continue; }
+      const key = `${n.hand}|${n.roads}|${n.spots}|${n.cities}|${n.free}|${n.wild}|${n.holder}|${n.late}|${n.made ? 'now' : ''}|${n.army}|${n.bank.map(b => Math.min(b, 6))}${n.ended ? `|${n.ended.hand}|${n.ended.roads}|${n.ended.spots}|${n.ended.cities}` : ''}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (left-- <= 0) return TOO_MANY;
+      if (left-- <= 0 || (work && work.left-- <= 0)) return TOO_MANY;
       each?.(n);
-      for (const m of nexts(n, rolled)) if (!each || hope(m, rolled, true)) add(m);
+      for (const m of nexts(n, rolled)) add(m);
     }
     return null;
   }
 
-  return { me, player, start, points, step, shortest, plenty, lineTo, hope };
+  return { me, player, start, points, step, shortest, plenty, lineTo };
+}
+
+// Ways to play this turn and win on the next, fewest presses first: `made[vertex]` is what that corner
+// brings until then. `check` hears the moves of this turn, once for each way to end it, and stops
+// the search with anything but false, which is the answer. Null if nothing passed.
+export function twoTurns(state, made, check, work) {
+  const find = searcher(state, Infinity, work);
+  let answer = null;
+  find.shortest([{ ...find.start, made }], true, undefined, end => (answer = check(find.lineTo(end)) || null));
+  return answer;
 }
 
 // null: no way to win this turn, all of them looked at. Otherwise
@@ -189,9 +280,10 @@ function searcher(state, limit) {
 //                                       `was`: whether it would have come, with the real luck of this game
 //   { odds: null }                      not sure: too many lines to look at them all
 // `real`: with the luck this game really had, so a chance counts only if it would have come.
-export function bestWin(state, { limit = 6000, real = false } = {}) {
+// `chances`: whether to look for those at all. `work`: { left }, positions several searches share.
+export function bestWin(state, { limit = 6000, real = false, chances = true, work = null } = {}) {
   if (state.phase !== 'play' || state.winner !== null || state.hidden) return null;
-  const find = searcher(state, limit), { me, player, start, points, step } = find;
+  const find = searcher(state, limit, work), { me, player, start, points, step } = find;
   const rolled = state.dice !== null, playable = t => !state.devCardPlayedThisTurn && !state.roadBuilding && !state.robber && player.devCards.some(c => c.type === t && !c.newlyBought);
   const held = total(start.hand);
   // Nothing that costs four cards or more, and no award, brings it to ten.
@@ -231,14 +323,17 @@ export function bestWin(state, { limit = 6000, real = false } = {}) {
   if (win && win !== TOO_MANY) { const sure = done(find.lineTo(win)); if (sure) return sure; }
   if (win === TOO_MANY) unsure = true;
 
-  if (rolled && playable('monopoly')) {
-    const taken = RES.map(r => total(state.players.map((p, i) => (i === me ? 0 : p.resources[r]))));
-    const w = find.shortest(RES.flatMap((r, i) => (taken[i] ? [step(start, { hand: start.hand.map((n, k) => (k === i ? n + taken[k] : n)) }, [{ type: 'playMonopoly', player: me, resource: r }])] : [])), rolled);
+  const taken = RES.map(r => total(state.players.map((p, i) => (i === me ? 0 : p.resources[r]))));
+  const monopolies = rolled && playable('monopoly') ? RES.flatMap((r, i) => (taken[i] ? [step(start, { hand: start.hand.map((n, k) => (k === i ? n + taken[k] : n)) }, [{ type: 'playMonopoly', player: me, resource: r }])] : [])) : [];
+  if (monopolies.length) {
+    const w = find.shortest(monopolies, rolled);
     if (w && w !== TOO_MANY) { const line = find.lineTo(w), sure = done(line, { counted: { resource: line[0].resource, n: taken[RES.indexOf(line[0].resource)] } }); if (sure) return sure; }
     if (w === TOO_MANY) unsure = true;
   }
 
-  // No sure win. The best chance: a stolen card, or dev cards.
+  // No sure win. The best chance: a stolen card, or dev cards. The search for one is short:
+  // it is called the best one found, not the best there is.
+  if (!chances && !robber) return unsure ? { odds: null } : null;
   let chance = null;
   const better = c => { if (c.odds > (chance?.odds ?? 0) + 1e-9) chance = c; };
   if (robber && rolled) {
@@ -261,23 +356,26 @@ export function bestWin(state, { limit = 6000, real = false } = {}) {
     }
     if (chance?.odds === 1) return play(chance.line) ? chance : { odds: null };
   }
-  if (rolled && !state.robber && !state.roadBuilding && state.devCardDeck.length) {
+  if (chances && rolled && (real || !state.robber) && !state.roadBuilding && state.devCardDeck.length) {
     const unseen = [...state.devCardDeck, ...state.players.flatMap((p, i) => (i === me ? [] : p.devCards.map(c => c.type)))], good = unseen.filter(t => t === 'victoryPoint').length;
-    const w = good ? find.shortest(starts, true, n => {
+    // With the real luck a card stolen or taken can pay for the card that wins.
+    const thefts = !real || !robber ? [] : [...spots.values()].filter(x => x.victim !== null).flatMap(({ victim, hex }) => { const r = stolenFrom(state, robber.knight, hex, victim, me); return r < 0 ? [] : [step(robber.base, { hand: robber.base.hand.map((n, k) => (k === r ? n + 1 : n)) }, [])]; });
+    const w = good && searcher(state, real ? limit : 700).shortest([...starts, ...(real ? [...monopolies, ...thefts] : [])], true, n => {
       const need = 10 - points(n);
       let most = 0;
-      while (most < state.devCardDeck.length && pays(n.hand, COST.card.map(x => x * (most + 1)), n.rates)) most++;
+      while (most < state.devCardDeck.length && tradesNeeded(n.hand, COST.card.map(x => x * (most + 1)), n.rates, n.wild) < Infinity) most++;
       if (most < need || n.free) return;
       if (real) { if (state.devCardDeck.slice(-most).filter(t => t === 'victoryPoint').length >= need) chance = { odds: 1, real }; return; }
       const odds = atLeast(need, most, good, unseen.length);
       if (odds <= (chance?.odds ?? 0) + 1e-9) return;
-      const [paid] = payments(n.hand, n.bank, COST.card.map(x => x * most), n.rates);
-      if (paid) better({ odds, line: [...find.lineTo(n), ...paid.trades.map(([give, get]) => ({ type: 'bankTrade', player: me, give: RES[give], receive: RES[get] })), ...Array(most).fill({ type: 'buyDevCard', player: me })], gamble: { kind: 'card', n: most, need } });
-    }) : null;
-    if (w === TOO_MANY) unsure = true;
+      const [paid] = payments(n.hand, n.bank, COST.card.map(x => x * most), n.rates, n.wild);
+      if (paid) better({ odds, line: [...find.lineTo({ ...n, picks: [...n.picks, ...paid.picks] }), ...paid.trades.map(([give, get]) => ({ type: 'bankTrade', player: me, give: RES[give], receive: RES[get] })), ...Array(most).fill({ type: 'buyDevCard', player: me })], gamble: { kind: 'card', n: most, need } });
+    });
+    if (real && w === TOO_MANY) unsure = true;
   }
   if (real && chance) return chance;
   if (unsure) return { odds: null };
+  if (!chances) return null;
   return chance && { ...chance, was: wins(state, chance.line, me) };
 }
 

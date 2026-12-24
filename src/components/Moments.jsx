@@ -1,8 +1,10 @@
-import { useMemo, useState, useRef } from 'react'
-import { City, Settlement } from './BoardArt'
+import { Fragment, useEffect, useMemo, useState, useRef } from 'react'
+import { City, Settlement, RoadIcon, DevCardIcon, Robber } from './BoardArt'
 import { MiniCard } from './Cards'
-import { reasons, countedFrom } from '../game/reasons'
+import { reasons, countedFrom, startOf } from '../game/reasons'
 import { finish } from '../game/finish'
+import { ownEnds, setUpAt } from '../game/earlier'
+import { lineSteps, lineText, lineMarks, oddsText } from '../game/lineWords'
 
 const byTrading = trades => (trades ? ` by trading ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}` : '')
 const WORDS = {
@@ -58,14 +60,99 @@ function hexesOf({ robber, winner }, players) {
   if (!robber) return null
   const list = robber.hexes.length ? robber.hexes : robber.draw
   if (!list.length || list.length > 9) return null
-  return { marks: list.map(hex => ({ hex })), text: `Ringed: the robber here would have ${robber.hexes.length ? 'stopped' : 'left only a dev card to'} ${players[winner].name}, on the same dice` }
+  return { marks: list.map(hex => ({ hex })), text: `Ringed: the robber here would have ${robber.hexes.length ? 'stopped' : 'left only luck to'} ${players[winner].name}, on the same dice` }
+}
+
+// One step of a line of moves: what to do, as a picture.
+function Step({ step, colour }) {
+  const cards = o => Object.entries(o).filter(([, n]) => n).map(([r, n]) => <MiniCard key={r} card={r} count={n} />)
+  if (step.kind === 'trade') return <><MiniCard card={step.give} count={step.n} /><i className="g-line-for">⇄</i><MiniCard card={step.get} count={step.gets} /></>
+  if (step.kind === 'yearOfPlenty' || step.kind === 'monopoly') return <><span className="g-line-sign">{step.kind === 'monopoly' ? '🎩' : '🎁'}</span>{cards(step.cards)}</>
+  if (step.kind === 'discard') return <><span className="g-line-sign">🗑️</span>{cards(step.cards)}</>
+  if (step.kind === 'knight') return <span className="g-line-sign">⚔️</span>
+  return (
+    <span className="g-line-piece">
+      <svg viewBox="-20 -20 40 40" width={34} height={34}>
+        {step.kind === 'city' && <g transform="scale(1.4)"><City x={0} y={0} colour={colour} /></g>}
+        {step.kind === 'settlement' && <g transform="scale(1.9)"><Settlement x={0} y={0} colour={colour} /></g>}
+        {(step.kind === 'road' || step.kind === 'roadBuilding') && <RoadIcon colour={colour} />}
+        {step.kind === 'card' && <DevCardIcon />}
+        {step.kind === 'rob' && <g transform="scale(1.4)"><Robber x={0} y={0} /></g>}
+      </svg>
+      {(step.n > 1 || step.kind === 'roadBuilding') && <b>×{step.n ?? 2}</b>}
+    </span>
+  )
+}
+
+// A line of moves in pictures, left to right, up to the win it ends in.
+function Line({ state, line, colour, end = '🏆' }) {
+  return (
+    <span className="g-line" aria-hidden="true">
+      {lineSteps(state, line).map((step, i) => <span key={i} className="g-line-step" title={step.words}><Step step={step} colour={colour} /></span>)}
+      {end && <span className="g-line-step g-line-end">{end}</span>}
+    </span>
+  )
+}
+
+// A win they let go, or nearly had: the turn, the moves in pictures and in words.
+function Win({ kind, r, state, player, onOpen }) {
+  const text = lineText(state, r.line)
+  const rings = { marks: lineMarks(r.line), text: kind === 'missed' ? `${text}: ${player.name} wins` : text, play: kind === 'missed' ? r.line : null }
+  return (
+    <button className={`g-moment g-win${kind === 'missed' ? ' g-win-sure' : ''}`} style={{ borderColor: player.colour }} onClick={() => onOpen(r.index, rings)}>
+      <span>
+        <b>{kind === 'missed' ? `Could have won on turn ${r.turn}` : `Not sure: ${oddsText(r.odds)} to win on turn ${r.turn}`}</b>
+        <Line state={state} line={r.line} colour={player.colour} end={kind === 'missed' ? '🏆' : '🎲'} />
+        {text}.
+        {kind === 'missed' && r.counted && ` Only for someone who had counted the ${r.counted.resource}.`}
+        {kind === 'missed' && r.again.length > 0 && ` And again on turn ${r.again.join(', ')}.`}
+        {kind === 'chance' && ` ${chanceWords(r, state)}`}
+      </span>
+      <span className="g-moment-go" aria-hidden="true">›</span>
+    </button>
+  )
+}
+
+// What a chance hung on, and whether it would have come.
+function chanceWords({ gamble, was }, state) {
+  const what = gamble.kind === 'steal' ? `stealing ${gamble.cards.length > 1 ? 'one of ' : ''}${either(gamble.cards)} from ${state.players[gamble.victim].name}`
+    : gamble.need > 1 ? `${gamble.need} victory points among the cards bought` : gamble.n > 1 ? 'a victory point among the cards bought' : 'the card bought being a victory point'
+  return `It hung on ${what}. ${was ? 'In this game it would have been' : 'In this game it would not have been'}.`
+}
+
+// The turn before: only with hindsight, so it says so.
+function Earlier({ early, state, player, onOpen }) {
+  const { line, next, turn, index, moves } = early, first = line.length ? lineText(state, line) : 'Keep the cards'
+  return (
+    <button className="g-moment g-win" style={{ borderColor: player.colour }} onClick={() => onOpen(index, { marks: lineMarks(line), text: `With hindsight: ${first.toLowerCase()} here, and turn ${next.turn} wins`, play: moves })}>
+      <span>
+        <b>With hindsight: turn {turn} played another way wins on turn {next.turn}</b>
+        <Line state={state} line={line} colour={player.colour} end="" />
+        {first}, end the turn. Then the same dice and everyone else’s real moves leave a sure win. Nobody could have known those dice.
+      </span>
+      <span className="g-moment-go" aria-hidden="true">›</span>
+    </button>
+  )
+}
+
+// What was looked through when no sure win was found, so that silence is not mistaken for a verdict.
+function Searched({ turns, unsure, player }) {
+  return (
+    <div className="g-moment" style={{ borderColor: player.colour }}>
+      <span className="g-moment-pictures"><span className="g-moment-lost">🔍</span></span>
+      <span>
+        <b>{unsure.length ? `Not sure about turn ${unsure.join(', ')}` : 'Never had a sure win in one turn'}</b>
+        {unsure.length ? `Too many ways to play ${unsure.length > 1 ? 'them' : 'it'} to try them all. In the other ${turns - unsure.length} turns there was no sure win` : `All ${turns} turns tried, with every build, bank trade and card they held`}. Trades with other players are not counted.
+      </span>
+    </div>
+  )
 }
 
 // What another place for the robber would have done, on the loser's last turn.
 function robberWords({ knight, hexes, draw, lucky, none }, how, me, name) {
   const on = list => `${knight ? `${me} still had a knight: on` : 'On'} the same dice, the robber on ${list.length === 1 ? 'one other hex' : `any of ${list.length} other hexes`} would have stopped `
   if (hexes.length) return `${on(hexes)}it that turn`
-  if (draw.length) return `${on(draw)}${how === 'city' || how === 'settlement' ? `the ${how}` : 'that'}. ${name} could still win, by buying a dev card`
+  if (draw.length) return `${on(draw)}${how === 'city' || how === 'settlement' ? `the ${how}` : 'that'}. ${name} could still win, with a lucky card`
   if (lucky.length) return `${on(lucky)}it, but only by stealing the right card`
   return none && !knight ? 'On the same dice, no other spot for the robber would have stopped it' : null
 }
@@ -89,11 +176,6 @@ function reasonWords(r, who, players, from) {
     null,
     `${players[r.winner].name} won, ${r.theirs.vp} to ${r.mine.vp}`,
     <span key="m"><Points of={r.mine} player={players[who]} /><Points of={r.theirs} player={players[r.winner]} />{r.index === null ? 'They were ahead from the start' : `They went ahead for good on turn ${r.turn}`}</span>,
-  ]
-  if (r.kind === 'missed') return [
-    <span key="p" className="g-moment-lost">🏆</span>,
-    `Could have won on turn ${r.turn}`,
-    `${r.trades.length ? `After trading ${r.trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')} with the bank` : 'With the cards they held'}, ${r.build === 'army' ? 'a knight would have won Largest Army and the game' : r.build === 'road' ? 'a road would have won Longest Road and the game' : `a ${r.build} was the tenth point`}`,
   ]
   if (r.kind === 'short') return [
     <span key="p" className="g-minis">{Object.entries(r.missing).map(([res, n]) => <MiniCard key={res} card={res} count={`−${n}`} />)}</span>,
@@ -134,6 +216,21 @@ export default function Moments({ game, states, moments, players, onOpen }) {
     const all = reasons(states, game.actions, who), won = finish(game, states, who), first = all.filter(r => r.kind === 'end' || r.kind === 'missed')
     return [...first, ...(won ? [{ kind: 'finish', ...won }] : []), ...all.filter(r => !first.includes(r))]
   }, [states, game, who])
+  // One turn further back takes longer: it comes in when it is ready.
+  const [early, setEarly] = useState(null) // { of: why, found }
+  const looks = why.some(r => r.kind === 'searched')
+  useEffect(() => {
+    if (!looks) return
+    // A turn at a time, so the page stays quick meanwhile.
+    const from = startOf(states, game.actions), ends = ownEnds(game, states, who, from), work = { left: 9000 }
+    let timer = setTimeout(function look() {
+      const found = ends.length ? setUpAt(game, states, who, ends.shift(), from, work) : null
+      if (found) setEarly({ of: why, found })
+      else if (ends.length && work.left > 0) timer = setTimeout(look, 0)
+    }, 60)
+    return () => clearTimeout(timer)
+  }, [looks, why, game, states, who])
+  const hindsight = early?.of === why ? early.found : null
   const from = who === null ? null : countedFrom(states, actions)
   return (
     <div className="g-side-section" ref={section}>
@@ -148,6 +245,13 @@ export default function Moments({ game, states, moments, players, onOpen }) {
       </div>
       {from !== null && <span className="g-dim">Counted from turn {from}, where the position was set up by hand.</span>}
       {why.map((r, i) => {
+        if (r.kind === 'missed' || r.kind === 'chance') return <Win key={i} kind={r.kind} r={r} state={states[r.index]} player={players[who]} onOpen={onOpen} />
+        if (r.kind === 'searched') return (
+          <Fragment key={i}>
+            <Searched {...r} player={players[who]} />
+            {hindsight && <Earlier early={hindsight} state={states[hindsight.index]} player={players[who]} onOpen={onOpen} />}
+          </Fragment>
+        )
         const [picture, fact, more] = reasonWords(r, who, players, from)
         const body = <>{picture && <span className="g-moment-pictures">{picture}</span>}<span><b>{fact}</b>{more}</span></>
         return Number.isInteger(r.index)

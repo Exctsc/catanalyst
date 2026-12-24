@@ -1350,3 +1350,17 @@ div.g-moment { cursor: default; }
 @media (max-width: 720px) and (orientation: portrait) {
   .g-both-boards { flex-direction: column; padding: 8px; }
 }
+
+/* A line of moves in pictures: trade, build, build, win. */
+.g-win .g-line { margin: 6px 0; }
+.g-win { background: linear-gradient(100deg, rgba(217, 164, 65, 0.16), var(--g-panel-2) 70%); }
+.g-win-sure { background: linear-gradient(100deg, rgba(217, 164, 65, 0.36), var(--g-panel-2) 85%); }
+.g-win-sure b:first-child { font-size: 18px; }
+.g-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
+.g-line-step { display: inline-flex; align-items: center; gap: 3px; }
+.g-line-step + .g-line-step::before { content: '›'; margin: 0 6px; color: var(--g-accent); font-size: 20px; font-weight: 700; }
+.g-line-for { font-style: normal; color: var(--g-text-dim); }
+.g-line-sign { font-size: 22px; }
+.g-line-piece { display: inline-flex; align-items: center; }
+.g-line-piece svg { display: block; }
+.g-line-end { font-size: 24px; }

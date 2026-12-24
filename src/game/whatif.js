@@ -218,7 +218,7 @@ function turnText(states, actions, i) {
 }
 
 // Players name a corner by the numbers around it: " on 5-9-10".
-function spotName(board, vertex) {
+export function spotName(board, vertex) {
   const around = VERTEX_TO_HEXES[vertex].map(h => board.numbers[h]).filter(n => n !== null).sort((a, b) => a - b);
   return around.length ? ` on ${around.join('-')}` : '';
 }
