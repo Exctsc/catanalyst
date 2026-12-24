@@ -56,18 +56,29 @@ const Entry = memo(function Entry({ entry, later, players, onPick }) {
   )
 }, (a, b) => a.entry === b.entry && a.later === b.later && Boolean(a.onPick) === Boolean(b.onPick) && a.players.every((p, i) => p.colour === b.players[i].colour && p.name === b.players[i].name))
 
+const PART = 24
+
 // `shown`: how many entries have happened; the rest are still to come. `onPick`: go to a move, null when that is not possible.
 export default function GameLog({ log, shown, players, onPick }) {
   const box = useRef(null), pick = useRef(onPick)
   useEffect(() => { pick.current = onPick })
   useEffect(() => {
     const list = box.current, now = list?.querySelectorAll('.g-log-entry')[shown - 1]
-    if (now) list.scrollTop = shown === log.length ? list.scrollHeight : now.offsetTop - list.offsetTop - list.clientHeight / 2
+    if (!now) return
+    // Once more when the parts it passes have been measured.
+    const go = () => { list.scrollTop = shown === log.length ? list.scrollHeight : list.scrollTop + now.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2 }
+    go(); const again = requestAnimationFrame(go)
+    return () => cancelAnimationFrame(again)
   }, [log.length, shown])
   return (
     <div className="g-log" ref={box}>
       <Pictures />
-      {log.map(entry => <Entry key={entry.id} entry={entry} later={entry.id >= shown} players={players} onPick={onPick && (id => pick.current(id))} />)}
+      {/* In parts, so that the ones out of sight cost nothing. */}
+      {Array.from({ length: Math.ceil(log.length / PART) }, (_, part) => (
+        <div key={part} className="g-log-part">
+          {log.slice(part * PART, (part + 1) * PART).map(entry => <Entry key={entry.id} entry={entry} later={entry.id >= shown} players={players} onPick={onPick && (id => pick.current(id))} />)}
+        </div>
+      ))}
     </div>
   )
 }

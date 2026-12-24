@@ -1,7 +1,7 @@
 import { memo, useId, useState } from 'react';
 import { boardTarget } from '../game/targets';
 import {
-  EDGES, VERTICES, HEX_CENTERS, HEX_TO_VERTICES, VERTEX_TO_HEXES, BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y,
+  EDGES, VERTICES, HEX_CENTERS, HEX_TO_VERTICES, VERTEX_TO_HEXES, BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, COAST_RING,
 } from '../game/gameRules.js';
 import { HIDDEN_TILE } from '../game/twist.js';
 import { COUNT } from '../game/events.js';
@@ -11,6 +11,8 @@ import { Tile, TileClip, TerrainArt, SeaAndBeach, Settlement, City, RoadPiece, R
 // HEX_TO_VERTICES lists each hex's corners in angle order, so they trace the outline.
 const OUTLINE = HEX_TO_VERTICES.map(corners => `M${corners.map(v => `${VERTICES[v].x},${VERTICES[v].y}`).join('L')}Z`);
 const ISLAND = OUTLINE.join('');
+// The shore alone: from each coastal edge to the corner it shares with the next.
+const COAST = `M${COAST_RING.map((e, i) => EDGES[e].find(v => EDGES[COAST_RING[(i + 1) % COAST_RING.length]].includes(v))).map(v => `${VERTICES[v].x},${VERTICES[v].y}`).join('L')}Z`;
 const HEX_PATH = 'M0,-50L43.3,-25V25L0,50L-43.3,25V-25Z';
 
 const TOKEN_Y = 9; // the number sits just under the middle of its tile
@@ -193,7 +195,6 @@ const Dust = ({ y = 8, late = '' }) => (
 // A winner's points, counted on the board: every piece lights up in its turn with the sum so far.
 function Count({ steps, colour }) {
   const until = steps.map((_, i) => steps.slice(0, i + 1).reduce((sum, s) => sum + s.points, 0));
-  const homes = steps.filter(s => s.vertex !== undefined).map(s => VERTICES[s.vertex]);
   const middle = edges => { const [a, b] = EDGES[edges[Math.floor(edges.length / 2)]].map(v => VERTICES[v]); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   const spots = steps.flatMap((s, i) => (s.edges || s.vertex !== undefined ? [{ ...s, i, ...(s.edges ? middle(s.edges) : VERTICES[s.vertex]) }] : []));
   const late = i => ({ animationDelay: `${COUNT.start + i * COUNT.step}ms` });
@@ -216,14 +217,6 @@ function Count({ steps, colour }) {
           </g>
         </g>
       ))}
-      {/* Then lanterns go up from the winner's roofs. */}
-      {homes.flatMap(({ x, y }, i) => [0, 1, 2].map(k => (
-        <g key={`${i} ${k}`} transform={`translate(${x + (k - 1) * 9},${y - 12})`}>
-          <g className="g-lantern" style={{ animationDelay: `${COUNT.start + steps.length * COUNT.step + ((i * 7 + k * 5) % 11) * 230}ms`, '--dx': `${((i * 37 + k * 53) % 90) - 45}px` }}>
-            <circle r={9} fill="#ffb33d" opacity={0.28} /><path d="M-3.6,-5h7.2l1.2,7.6h-9.6Z" fill="#ffd873" /><path d="M-3.4,2.6h6.8v1.6h-6.8Z" fill="#a5432a" />
-          </g>
-        </g>
-      )))}
     </g>
   );
 }
@@ -234,6 +227,35 @@ const VB_W = BOARD_WIDTH;
 const VB_H = BOARD_HEIGHT;
 const VB_MIN_X = BOARD_MIN_X;
 const VB_MIN_Y = BOARD_MIN_Y;
+
+// The sea moves: surf runs in to the beach, and light catches the swell between the harbours. Each on a
+// sheet of its own that only slides and fades, so the island is never drawn again for it.
+const SWELL = [[-262, -150], [-190, -232], [6, -252], [204, -232], [272, -146], [292, 40], [262, 160], [190, 236], [60, 262], [-76, 268], [-206, 232], [-296, 44]]; // from the middle
+const Sea = memo(function Sea() {
+  return (
+    <div className="g-sea" aria-hidden="true">
+      {[0, 1].map(i => <svg key={i} className="g-surf" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} style={{ animationDelay: `${i * -4.5}s` }}><path d={COAST} fill="none" stroke="#f2fbf6" strokeWidth={2.4} strokeLinejoin="round" /></svg>)}
+      {SWELL.map(([x, y], i) => (
+        <svg key={i} className="g-swell" viewBox="-20 -7 40 14" style={{ left: `${50 + (x / VB_W) * 100}%`, top: `${50 + (y / VB_H) * 100}%`, animationDelay: `${((i * 5) % 12) * -0.9}s` }}>
+          <path d="M-17,1Q-10,-5 -3,0T11,0M-5,5Q0,1.6 5,4.6T15,4.4" fill="none" stroke="#e6f7f4" strokeWidth={2} strokeLinecap="round" />
+        </svg>
+      ))}
+    </div>
+  );
+});
+
+// Then lanterns go up from the winner's roofs, over the board on a sheet of their own: it would be drawn again for every step they take.
+const Lanterns = ({ steps }) => (
+  <svg className="g-lanterns" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} aria-hidden="true">
+    {steps.filter(s => s.vertex !== undefined).flatMap(({ vertex }, i) => [0, 1, 2].map(k => (
+      <g key={`${i} ${k}`} transform={`translate(${VERTICES[vertex].x + (k - 1) * 9},${VERTICES[vertex].y - 12})`}>
+        <g className="g-lantern" style={{ animationDelay: `${COUNT.start + steps.length * COUNT.step + ((i * 7 + k * 5) % 11) * 150}ms`, '--dx': `${((i * 37 + k * 53) % 90) - 45}px` }}>
+          <circle r={9} fill="#ffb33d" opacity={0.28} /><path d="M-3.6,-5h7.2l1.2,7.6h-9.6Z" fill="#ffd873" /><path d="M-3.4,2.6h6.8v1.6h-6.8Z" fill="#a5432a" />
+        </g>
+      </g>
+    )))}
+  </svg>
+);
 
 // `live`: pieces are set down, and the robber jumps, as the moves come in. `roll`: { total, key }
 // for the roll that just fell, to lift the tiles that pay. `hour`: the light, 0 to 5. `count`: { steps, colour }
@@ -276,7 +298,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
   // Rendered at its natural size with no max-width fitting: scaling is the
   // job of the enclosing BoardViewport's transform, and letting CSS shrink the
   // SVG as well would fight the zoom level the user picked.
-  return (
+  return (<>
     <svg
       width={VB_W}
       height={VB_H}
@@ -304,7 +326,6 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={OUTLINE[robberHex]} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
       {roll && <Lift key={roll.key} board={board} total={roll.total} robberHex={robberHex} clip={clip} />}
       {/* Gold in a dark setting under a piece: only this game has it. */}
-      {halos.length + ghosts.length > 0 && <path d={ISLAND} fill="#0b1c28" fillOpacity={0.09} pointerEvents="none" />}
       {[[11, '#0b1c28', 0.85], [7.5, '#ffb52e', 1], [3, '#fff2c4', 1]].map(([out, colour, opacity]) => (
         <g key={out} className="g-halos" fill={colour} stroke={colour} strokeLinecap="round" opacity={opacity} pointerEvents="none">
           {halos.map(({ vertex, edge, hex }) => {
@@ -417,5 +438,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {count && <Count {...count} />}
       {children}
     </svg>
-  );
+    {art && live && <Sea />}
+    {count && <Lanterns steps={count.steps} />}
+  </>);
 }

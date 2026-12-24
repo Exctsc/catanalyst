@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import HexBoard from './HexBoard'
 import Dice from './Dice'
-import { DEFAULT_BOARD } from '../game/gameRules'
+import { DEFAULT_BOARD, BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 import { countPoints } from '../game/events'
 
 // Turn 75 of a game played by the test bots. Green has eight points. What they did: end the turn. A road wins.
@@ -50,7 +50,7 @@ export default function Hero({ children }) {
   const falls = roll.key && !roll.dice.isRobber ? { key: roll.key, total: roll.dice.total } : null
   const island = { board: DEFAULT_BOARD, robberHex: 0, live: true, roll: falls }
   return (
-    <header className={`g-hero${scene === SETUP ? ' g-hero-one' : ''}`} style={{ '--who': GREEN }}>
+    <header className={`g-hero${scene === SETUP ? ' g-hero-one' : ''}`} style={{ '--who': GREEN, '--board-shape': BOARD_WIDTH / BOARD_HEIGHT }}>
       <div className="g-hero-words">{children}</div>
       <div className={`g-hero-games g-hero-${side}`}>
         <figure className="g-hero-game g-hero-was">

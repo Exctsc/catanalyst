@@ -348,7 +348,8 @@
 
 .g-log { position: relative; flex: 1 1 0; min-height: 260px; overflow-y: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; }
 /* A row a move, in pictures; a new turn is a heading. */
-.g-log-entry { flex-shrink: 0; display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 2px 8px 2px 10px; border: 0; border-radius: 8px; background: none; color: var(--g-text); font: inherit; font-size: 18px; line-height: 1.15; text-align: left; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 34px; }
+.g-log-entry { flex-shrink: 0; display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 2px 8px 2px 10px; border: 0; border-radius: 8px; background: none; color: var(--g-text); font: inherit; font-size: 18px; line-height: 1.15; text-align: left; cursor: pointer; }
+.g-log-part { flex-shrink: 0; display: flex; flex-direction: column; content-visibility: auto; contain-intrinsic-size: auto 800px; }
 .g-log-entry:disabled { cursor: default; color: var(--g-text); }
 .g-log-entry:not(:disabled):hover { background: var(--g-lit); }
 .g-log-entry b { font-weight: 900; }
@@ -563,12 +564,15 @@ span.g-log-turn { margin-left: auto; color: var(--g-text-dim); font-size: 16px; 
 .g-hero .g-btn { padding: 15px 34px 17px; font-size: 25px; border-radius: 14px; }
 .g-hero-games { position: relative; flex: 1 1 0; min-height: 0; display: flex; justify-content: center; }
 .g-hero-game { flex: 1 1 0; min-width: 0; min-height: 0; margin: 0; display: flex; flex-direction: column; align-items: center; transition: transform 1s cubic-bezier(0.5, 0, 0.15, 1); }
-.g-hero-game > div { flex: 1 1 0; min-height: 0; width: 100%; max-width: 760px; }
+.g-hero-game > div { position: relative; flex: 1 1 0; min-height: 0; width: 100%; max-width: 760px; }
 .g-hero-game > div > svg { display: block; width: 100%; height: 100%; }
 /* Each game has its own hour, up to the line between them. */
 .g-hero-was { clip-path: inset(-400px 0 -60px -100vw); }
 .g-hero-if { clip-path: inset(-400px -100vw -60px 0); }
 .g-hero-one .g-hero-was { clip-path: none; }
+/* The moving sea keeps to the board, whatever the room around it. */
+.g-hero-game > div { container-type: size; }
+.g-hero-game .g-sea { margin: auto; width: min(100cqw, calc(100cqh * var(--board-shape))); aspect-ratio: var(--board-shape); height: auto; }
 /* Until they part they are one island. */
 .g-hero-one .g-hero-was { transform: translateX(50%); }
 .g-hero-one .g-hero-if { transform: translateX(-50%); visibility: hidden; }
@@ -810,6 +814,7 @@ a.g-btn {
 }
 .g-panel-close:hover { background: var(--g-panel-2); color: var(--g-text); }
 .g-trade-row { display: flex; align-items: center; gap: 12px; }
+.g-trade-row:has(.g-rcard-badge) { padding-top: 14px; }
 .g-trade-label {
   width: 48px;
   font-size: 20px;
@@ -849,10 +854,12 @@ a.g-btn {
 .g-rcard-name { font-size: 14px; line-height: 1; color: var(--g-text-dim); text-transform: capitalize; }
 .g-rcard-badge {
   position: absolute;
-  top: -7px;
-  left: -6px;
-  padding: 1px 5px;
-  border-radius: 8px;
+  bottom: calc(100% - 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 7px 1px;
+  border-radius: 9px;
+  white-space: nowrap;
   background: var(--g-accent);
   color: #1a1400;
   font-size: 14px;
@@ -1015,7 +1022,7 @@ a.g-btn {
   /* Header: brand icon, whose turn, status, and a menu button. */
   .g-header { gap: 8px; padding: 8px 10px; }
   .g-header .g-brand { font-size: 18px; }
-  .g-header .g-turn { font-size: 15px; white-space: nowrap; }
+  .g-header .g-turn { max-width: 124px; overflow: hidden; text-overflow: ellipsis; font-size: 17px; white-space: nowrap; }
   .g-header .g-phase, .g-header-actions { display: none; }
   .g-header-right { gap: 8px; min-width: 0; }
   .g-header .g-status { font-size: 13px; padding: 4px 8px; max-width: 42vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1363,7 +1370,10 @@ div.g-moment { cursor: default; }
 
 /* ---------- Motion on the board. Only ever as a move comes in, and never in the way of the next. ---------- */
 .g-piece { transform: scale(var(--piece, 1)); }
-.g-light { transition: fill 1.6s, fill-opacity 1.6s; }
+/* In steps too small to see: every one of them draws the island again. */
+.g-light { transition: fill 1.5s steps(9), fill-opacity 1.5s steps(9); }
+.g-scrubbing .g-light { transition: none; }
+.g-scrubbing .g-score-new { animation: none; }
 .g-set, .g-jump, .g-lift, .g-lift-hole, .g-puff, .g-count, .g-count-sum { transform-box: fill-box; transform-origin: 50% 90%; }
 /* A house comes down from above, lands heavily and throws up dust. */
 .g-set { animation: g-set 0.72s backwards; }
@@ -1409,7 +1419,14 @@ div.g-moment { cursor: default; }
 @keyframes g-count { from { transform: scale(0.7); opacity: 0; } 40% { opacity: 1; } }
 .g-count-sum { transform-origin: 50% 50%; animation: g-count-sum 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) backwards; }
 @keyframes g-count-sum { from { transform: translateY(16px) scale(0.1); opacity: 0; } }
-.g-lantern { opacity: 0; animation: g-lantern 5.2s linear; }
+.g-sea { position: absolute; inset: 0; pointer-events: none; }
+.g-surf { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; animation: g-surf 9s linear infinite; }
+@keyframes g-surf { 0% { transform: scale(1.17); opacity: 0; } 35% { opacity: 0.34; } 80% { opacity: 0.5; } 100% { transform: scale(1.062); opacity: 0; } }
+.g-swell { position: absolute; width: 6.4%; margin: -1% 0 0 -3.2%; opacity: 0; animation: g-swell 10.8s ease-in-out infinite; }
+@keyframes g-swell { 0%, 100% { transform: translateX(-34%); opacity: 0; } 22%, 42% { opacity: 0.5; } 64% { transform: translateX(34%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .g-sea { display: none; } }
+.g-lanterns { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; will-change: transform; }
+.g-lantern { opacity: 0; animation: g-lantern 4.6s linear; }
 @keyframes g-lantern { 0% { transform: none; opacity: 0; } 10% { opacity: 1; } 70% { opacity: 0.9; } 100% { transform: translate(var(--dx), -260px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .g-set, .g-jump, .g-darken, .g-laid line, .g-count-veil, .g-count, .g-count-sum { animation: none; }
@@ -1536,9 +1553,10 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-hero-games { flex: none; height: calc(100vw * 0.96 + 58px); }
   .g-hero-was, .g-hero-if { clip-path: none; }
   .g-hero-game { position: absolute; inset: 0; max-width: none; padding-top: 58px; pointer-events: none; }
-  .g-hero-game > div { flex: none; width: 100%; height: auto; }
+  .g-hero-game > div { flex: none; width: 100%; height: auto; aspect-ratio: var(--board-shape); }
   .g-hero-game > div > svg { height: auto; }
   .g-hero-real .g-hero-if > div, .g-hero-line .g-hero-was > div { visibility: hidden; }
+  .g-hero-real .g-hero-if :is(.g-lift, .g-lift-hole, .g-sea), .g-hero-line .g-hero-was :is(.g-lift, .g-lift-hole, .g-sea) { display: none; }
   .g-hero-one .g-hero-was, .g-hero-one .g-hero-if { transform: none; }
   .g-hero-game figcaption { position: absolute; top: 2px; pointer-events: auto; }
   .g-hero-was figcaption { left: 12px; }
@@ -1566,7 +1584,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-board-hint span { white-space: nowrap; }
 
 .g-score-new { display: inline-block; animation: g-score-new 0.9s cubic-bezier(0.2, 1.3, 0.4, 1); }
-@keyframes g-score-new { 0% { transform: none; } 30% { transform: scale(2); color: #fff; } 100% { transform: none; } }
+@keyframes g-score-new { 0% { transform: none; } 30% { transform: scale(2); } 100% { transform: none; } }
 .g-ghost { animation: g-ghost 1s ease-in-out infinite alternate; }
 @keyframes g-ghost { from { opacity: 0.35; } to { opacity: 1; } }
 .g-board-hint { animation: g-hint 6s both; }
@@ -1590,7 +1608,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-an-house { display: block; width: 34px; height: 29px; margin: 0 auto; }
 .g-an-land, .g-an-cards { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; font-size: 19px; }
 .g-an-land thead span { display: grid; place-items: center; height: 32px; border-radius: 7px; }
-.g-an-land thead th:last-child { font-size: 16px; color: var(--g-text-dim); }
+.g-an-land thead th:last-child { font-size: 15px; white-space: nowrap; color: var(--g-text-dim); }
 .g-an-land td > span { position: relative; display: grid; place-items: center; height: 38px; border-radius: 7px; overflow: hidden; background: var(--g-panel-2); }
 .g-an-land td i { position: absolute; left: 0; right: 0; bottom: 0; opacity: 0.6; }
 .g-an-land td b { position: relative; font-weight: 900; text-shadow: 0 1px 3px rgba(3, 12, 18, 0.7); }
@@ -1639,7 +1657,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-scores b { font-size: 25px; font-weight: 900; line-height: 1; }
   .g-scores i { font-size: 16px; }
   /* The dice have their own place in the head, off the board. */
-  .g-dice-spot { position: fixed; left: 172px; top: 15px; bottom: auto; z-index: 13; }
+  .g-dice-spot { position: fixed; left: 192px; top: 15px; bottom: auto; z-index: 13; }
   .g-dice-spot .g-dice { gap: 7px; }
   .g-dice-spot .g-die { --half: 11px; width: 22px; height: 22px; }
   .g-dice-spot .g-die::before { display: none; }

@@ -168,7 +168,7 @@ function ToolPicture({ tool, colour }) {
   return (
     <svg viewBox="-20 -20 40 40" width={44} height={44} aria-hidden="true">
       {tool === 'build' && <><g transform="translate(-6,5) scale(1.5)"><Settlement x={0} y={0} colour={colour} /></g><g transform="translate(12,0) scale(0.8)"><RoadIcon colour={colour} /></g></>}
-      {tool === 'robber' && <g transform="scale(1.5)"><Robber x={0} y={0} /></g>}
+      {tool === 'robber' && <g transform="translate(0,2) scale(1.12)"><Robber x={0} y={0} /></g>}
       {tool === 'picture' && <g strokeLinejoin="round"><rect x={-17} y={-12} width={34} height={25} rx={3} fill="#8fc7e8" stroke="#fff" strokeWidth={2.5} /><path d="M-15,11 L-5,-3 L2,5 L7,0 L15,11 Z" fill="#3c8a4a" /><circle cx={8} cy={-6} r={3} fill="#f4d03f" /></g>}
       {tool === 'remove' && <g strokeLinecap="round" stroke="#e05a4a" strokeWidth={6}><path d="M-10,-10 L10,10 M10,-10 L-10,10" /></g>}
     </svg>
@@ -918,7 +918,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   )
 
   return (
-    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying || sandbox ? ' g-replaying' : ''}`}>
+    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying || sandbox ? ' g-replaying' : ''}${dragging ? ' g-scrubbing' : ''}`}>
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home" aria-label="Home"><Icon name="hex" size={28} /><span className="g-brand-text"> Catanalyst</span></button>
         <span className="g-turn" style={{ color: currentPlayer.colour }}>{currentPlayer.name}'s turn</span>
