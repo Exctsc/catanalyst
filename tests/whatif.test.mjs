@@ -130,6 +130,7 @@ let alt = applyAction(line, { type: 'roll' });
 alt = alt.state.robber ? alt : applyAction(alt, { type: 'endTurn' });
 alt = applyAction(alt, { type: 'roll' });
 const cmp = compareLines(real, mid, alt);
+check('compare: the shared past ends where the lines part', cmp.past.length > 1 && isDeepStrictEqual(cmp.past.at(-1), states[mid].players.map(p => p.victoryPoints + p.devCards.filter(c => c.type === 'victoryPoint').length)) && cmp.past[0].every(vp => vp <= 1));
 check('compare: counts the rolls made on this line', cmp.rolled === 2);
 // Only once the line has done something the real game didn't; see the level checks below.
 let strayed = null; // the same rolls, then a turn ended where the real game went on

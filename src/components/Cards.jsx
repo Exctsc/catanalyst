@@ -5,11 +5,13 @@ import { ResourceIcon } from './BoardArt.jsx'
 import { portRate } from '../game/gameActions'
 import { bankTradePlan } from '../game/engine'
 import { DEV_META, DEV_ORDER } from './devMeta'
+import Icon from './Icons.jsx'
+import { LAND } from './land.js'
 
 const RESOURCES = ['brick', 'wood', 'ore', 'wheat', 'sheep']
 const EMPTY = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 }
 // The board's hex colours, so a card looks like the land it comes from.
-const CARD_BG = { brick: '#C1440E', wood: '#228B22', ore: '#8C8C8C', wheat: '#F4D03F', sheep: '#90EE90' }
+const CARD_BG = { brick: LAND.hills.base, wood: LAND.forest.base, ore: LAND.mountains.dark, wheat: LAND.fields.dark, sheep: LAND.pasture.base }
 const total = b => RESOURCES.reduce((n, r) => n + (b[r] || 0), 0)
 
 // One card. `gain`: how many just came in. With onAdd it is a button (click adds one); onRemove adds a − chip.
@@ -41,18 +43,19 @@ export function MiniCard({ card, count, ring = false }) {
   const dev = DEV_META[card]
   return (
     <span className={`g-mini${ring ? ' g-mini-ring' : ''}`} title={dev?.label ?? card}>
-      <span className="g-mini-art" style={{ background: CARD_BG[card] }}>{dev ? dev.icon : <ResourceIcon resource={card} size={22} />}</span>
+      <span className="g-mini-art" style={{ background: CARD_BG[card] }}>{dev ? <Icon name={dev.icon} size={17} /> : <ResourceIcon resource={card} size={25} />}</span>
       <b>{count}</b>
     </span>
   )
 }
 
 // Everything a player holds, as small cards: { hand, dev } from a comparison row.
+// With `other`, what differs from that game's hand is ringed, and what only it holds is there as a 0.
 export function MiniHand({ row, other }) {
   return (
     <div className="g-minis">
-      {RESOURCES.map(r => <MiniCard key={r} card={r} count={row.hand[r]} ring={row.hand[r] !== other.hand[r]} />)}
-      {DEV_ORDER.filter(t => row.dev[t] || other.dev[t]).map(t => <MiniCard key={t} card={t} count={row.dev[t]} ring={row.dev[t] !== other.dev[t]} />)}
+      {RESOURCES.map(r => <MiniCard key={r} card={r} count={row.hand[r]} ring={Boolean(other) && row.hand[r] !== other.hand[r]} />)}
+      {DEV_ORDER.filter(t => row.dev[t] || other?.dev[t]).map(t => <MiniCard key={t} card={t} count={row.dev[t] ?? 0} ring={Boolean(other) && row.dev[t] !== other.dev[t]} />)}
     </div>
   )
 }

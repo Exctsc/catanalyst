@@ -90,7 +90,7 @@ export const PORTS = [
 // SIZE/spacing constants as the geometry above. Exported from this pure module
 // (rather than computed in HexBoard.jsx) so BoardViewport's zoom/pan limits and
 // the Node tests can use them without importing JSX.
-export const BOARD_PADDING = 65;
+export const BOARD_PADDING = 72;
 export const BOARD_WIDTH = 5 * H_SPACING + 2 * BOARD_PADDING;
 export const BOARD_HEIGHT = 4 * V_SPACING + 2 * SIZE + 2 * BOARD_PADDING;
 export const BOARD_MIN_X = -2.5 * H_SPACING - BOARD_PADDING;

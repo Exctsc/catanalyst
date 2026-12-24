@@ -312,7 +312,7 @@ export default function App() {
       <div className="g-app">
         <div className="g-home">
           <div className="g-home-card">
-            <h1>⬡ Catanalyst</h1>
+            <h1>Catanalyst</h1>
             <section className="g-side-section">
               <strong>Joining room {guest.code}</strong>
               {guest.error

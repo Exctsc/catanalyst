@@ -1,9 +1,6 @@
 import { Fragment, useState } from 'react'
-import { boardPieces } from '../game/gameState'
-import { piecesOnlyIn } from '../game/whatif'
-import HexBoard from './HexBoard'
 import { Die } from './BoardArt'
-import { MiniCard, MiniHand } from './Cards'
+import { MiniCard } from './Cards'
 
 // A pair of dice; no value draws a question mark instead of pips.
 export function DicePair({ dice, size = 26 }) {
@@ -39,7 +36,7 @@ export function WhatIfButtons({ dice, onSame, onFresh }) {
   )
 }
 
-function Change({ real, line }) {
+export function Change({ real, line }) {
   const d = line - real
   if (d === 0) return <i className="g-change">=</i>
   return <i className={`g-change ${d > 0 ? 'g-up' : 'g-down'}`}>{d > 0 ? `+${d}` : `−${-d}`}</i>
@@ -75,7 +72,7 @@ export function WhatIfPanel({ cmp, gone, onCompare, onRetry, onParent }) {
       <strong>What if · {cmp.sameDice ? 'same dice' : 'new dice'}</strong>
       <Split split={cmp.split} />
       <table className="g-table g-whatif-table">
-        <thead><tr><th /><th>Real VP</th><th>VP now</th><th /></tr></thead>
+        <thead><tr><th /><th>Real</th><th>Now</th><th /></tr></thead>
         <tbody>
           {cmp.rows.map(({ real, line, changes }, i) => {
             const p = cmp.lineState.players[i]
@@ -112,53 +109,6 @@ export function WhatIfPanel({ cmp, gone, onCompare, onRetry, onParent }) {
         <button className="g-btn" onClick={onRetry}>Try another move</button>
         <button className="g-btn" onClick={onParent}>Open the real game</button>
       </div>
-    </div>
-  )
-}
-
-// One board with its score and hands. Every piece or card count that the other
-// game doesn't have is ringed.
-function Side({ title, state, rows, against, other, otherRows }) {
-  return (
-    <section className="g-both-side" aria-label={title}>
-      <h2>{title}{state.winner !== null && <span> · 🏆 {state.players[state.winner].name}</span>}</h2>
-      <div className="g-both-board"><HexBoard board={state.board} hidden={state.hidden} robberHex={state.robberHex} marks={piecesOnlyIn(state, other)} {...boardPieces(state)} /></div>
-      <div className="g-both-score">
-        {rows.map((r, i) => (
-          <div key={i} style={{ borderColor: state.players[i].colour }}>
-            <span className="g-both-vp">{r.vp}<small> VP</small>{against && r.vp !== against[i].vp && <Change real={against[i].vp} line={r.vp} />}</span>
-            <span>{state.longestRoad === i && <b title="Longest Road">🛣️ </b>}{state.largestArmy === i && <b title="Largest Army">⚔️ </b>}🃏 {r.cards}</span>
-            <MiniHand row={r} other={otherRows[i]} />
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-// Both games side by side, stepped roll by roll. `shared`: just opened from a link.
-export function CompareBoards({ cmp, shared = false, note = null, onClose }) {
-  const [at, setAt] = useState(cmp.rolled)
-  const step = cmp.steps[at]
-  return (
-    <div className="g-both" role="dialog" aria-label="Compare both games">
-      <header className="g-both-head">
-        <Split split={cmp.split} />
-        <button className="g-btn g-btn-primary" onClick={onClose}>{shared ? 'Play on from here' : 'Back to the game'}</button>
-      </header>
-      {note && <p className="g-note">💬 {note}</p>}
-      <div className="g-both-boards">
-        <Side title="Real game" state={step.real} rows={step.rows.map(r => r.real)} other={step.line} otherRows={step.rows.map(r => r.line)} />
-        <Side title="What if" state={step.line} rows={step.rows.map(r => r.line)} against={step.rows.map(r => r.real)} other={step.real} otherRows={step.rows.map(r => r.real)} />
-      </div>
-      <footer className="g-both-foot">
-        <button className="g-btn" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label="One roll back">◀</button>
-        <input type="range" min={0} max={cmp.rolled} value={at} onChange={e => setAt(+e.target.value)} aria-label="Roll" />
-        <button className="g-btn" disabled={at === cmp.rolled} onClick={() => setAt(at + 1)} aria-label="One roll forward">▶</button>
-        <span className="g-both-roll">
-          {step.dice?.die1 ? <><DicePair dice={step.dice} size={34} /> Roll {at} of {cmp.rolled}</> : 'Before the next roll'}
-        </span>
-      </footer>
     </div>
   )
 }

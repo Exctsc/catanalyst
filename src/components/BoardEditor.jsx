@@ -10,6 +10,7 @@ import DiceSetup from './DiceSetup'
 import TwistPicker from './TwistPicker'
 import { diceOptions } from '../game/dice'
 import HexBoard from './HexBoard'
+import Icon from './Icons'
 import BoardViewport from './BoardViewport'
 import FilePicker from './FilePicker'
 import BoardPalette from './BoardPalette'
@@ -264,7 +265,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
   return (
     <div className="g-app">
       <header className="g-header">
-        <button className="g-brand" onClick={onHome} title="Home">⬡ Catanalyst</button>
+        <button className="g-brand" onClick={onHome} title="Home"><Icon name="hex" size={28} /> Catanalyst</button>
         <span className="g-turn">Board Editor</span>
         <span className="g-phase">Pick a picture, then click the board</span>
       </header>
@@ -305,8 +306,8 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
             <div className="g-side-section">
               <strong>Slide this port along the coast</strong>
               <div className="g-row">
-                <button className="g-btn" onClick={() => movePort(-1)} aria-label="Move port back along the coast">◀ Move</button>
-                <button className="g-btn" onClick={() => movePort(1)} aria-label="Move port on along the coast">Move ▶</button>
+                <button className="g-btn" onClick={() => movePort(-1)} aria-label="Move port back along the coast"><Icon name="back" /> Move</button>
+                <button className="g-btn" onClick={() => movePort(1)} aria-label="Move port on along the coast">Move <Icon name="on" /></button>
               </div>
             </div>
           )}

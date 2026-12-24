@@ -15,11 +15,15 @@ import {
 import { BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 import HexBoard from './HexBoard'
 import BoardViewport from './BoardViewport'
-import { WhatIfButtons, WhatIfPanel, CompareBoards } from './WhatIf'
+import { WhatIfButtons, WhatIfPanel } from './WhatIf'
+import CompareBoards from './Compare'
 import Moments from './Moments'
-import { ResourceCard, CardPicker, Bundle, CostCards, TradePanel } from './Cards'
+import Timeline from './Timeline'
+import Dice from './Dice'
+import Icon from './Icons'
+import { ResourceCard, CardPicker, Bundle, CostCards, MiniHand, TradePanel } from './Cards'
 import {
-  Settlement, City, TradeIcon, DevCardIcon, RoadIcon, DiceIcon, HourglassIcon, Die, Robber,
+  Settlement, City, TradeIcon, DevCardIcon, RoadIcon, DiceIcon, HourglassIcon, Robber,
 } from './BoardArt'
 import {
   playSound, getAudioSettings, subscribeAudioSettings, setAudioMuted, setAudioVolume,
@@ -55,10 +59,10 @@ function useGameSounds(gameState) {
 }
 
 // The roll that fell with the very last move: { total, key }, null after any other.
-function useRolled(gameState, at) {
+function useRolled(gameState, at, still) {
   const [seen, setSeen] = useState({ at, dice: gameState.dice, roll: null })
   if (seen.at !== at) {
-    const { dice } = gameState, fell = at === seen.at + 1 && dice && dice !== seen.dice && dice.total && dice.total !== 7
+    const { dice } = gameState, fell = !still && at === seen.at + 1 && dice?.total && dice !== seen.dice
     setSeen({ at, dice, roll: fell ? { total: dice.total, key: at } : null })
   }
   return seen.roll
@@ -80,7 +84,7 @@ function AudioControls() {
         aria-label={settings.muted ? 'Unmute sound' : 'Mute sound'}
         aria-pressed={settings.muted}
       >
-        {silent ? '🔇' : '🔊'}
+        <Icon name={silent ? 'mute' : 'sound'} size={20} />
       </button>
       <input
         className="g-audio-slider"
@@ -276,34 +280,24 @@ function SandboxPanel({ tracing, onTrace, state, warnings, sandbox, setSandbox, 
   )
 }
 
-// Replay controls: step through every recorded action, jump to a turn, or
-// branch a new game from the position on screen.
-function ReplayPanel({ at, total, starts, moments, players, last, next, dice, onSeek, onWhatIf, onShare, onExit }) {
-  const currentTurn = [...starts].reverse().find(t => t.index <= at)
+// Beside a replay: what just happened, what comes next, and starting another line from here.
+function ReplayPanel({ at, starts, moments, players, last, next, dice, onSeek, onWhatIf, onShare, onExit }) {
+  const currentTurn = starts.findLast(t => t.index <= at)
   const mark = t => { const m = moments.find(x => x.turn === t.turn && x.player === t.player); return m ? ` · ${momentMark(m)}` : '' }
   return (
     <div className="g-side-section">
       <div className="g-row g-replay-head">
-        <strong>Replay</strong>
         <select value={currentTurn?.index ?? 0} onChange={e => onSeek(+e.target.value)} aria-label="Jump to a turn">
           {starts.map((t, i) => <option key={i} value={t.index}>{t.turn === 0 ? 'Setup' : `Turn ${t.turn}: ${players[t.player].name}${mark(t)}`}</option>)}
         </select>
-        <span className="g-dim">{at} of {total}</span>
       </div>
-      <div className="g-row">
-        <button className="g-btn" onClick={() => onSeek(0)} disabled={at === 0} aria-label="First action">⏮</button>
-        <button className="g-btn" onClick={() => onSeek(at - 1)} disabled={at === 0} aria-label="Step back">◀</button>
-        <button className="g-btn" onClick={() => onSeek(at + 1)} disabled={at === total} aria-label="Step forward">▶</button>
-        <button className="g-btn" onClick={() => onSeek(total)} disabled={at === total} aria-label="Last action">⏭</button>
-      </div>
-      <input type="range" min={0} max={total} value={at} onChange={e => onSeek(+e.target.value)} aria-label="Replay position" />
       <div className="g-moves">
         {last && <span><b>Just now</b>{last}</span>}
         {next && <span><b>Next</b>{next}</span>}
       </div>
       <WhatIfButtons dice={dice} onSame={() => onWhatIf(false)} onFresh={() => onWhatIf(true)} />
       <div className="g-row g-replay-end">
-        <button className="g-btn" onClick={onShare}>🔗 Share link</button>
+        <button className="g-btn" onClick={onShare}><Icon name="link" /> Share link</button>
         <button className="g-btn" onClick={onExit}>Close replay</button>
       </div>
     </div>
@@ -467,19 +461,23 @@ function Score({ player, open }) {
   return <>{player.victoryPoints}{inHand > 0 && <small title={`${inHand} more in victory point cards`}>+{inHand}</small>}</>
 }
 
-function PlayerList({ players, open, currentPlayerIndex, largestArmy, longestRoad, ownerLabel }) {
+const devCounts = p => p.devCards.reduce((n, c) => ({ ...n, [c.type]: (n[c.type] ?? 0) + 1 }), {})
+
+// `hands`: everyone's cards under their name, as in a replay.
+function PlayerList({ players, open, hands = false, currentPlayerIndex, largestArmy, longestRoad, ownerLabel }) {
   return (
     <div className="g-players">
       {players.map((p, i) => {
         const cards = RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)
         return (
-          <div key={p.id} className={`g-player${i === currentPlayerIndex ? ' g-player-active' : ''}`}>
-            <span className="g-swatch" style={{ background: p.colour }} />
+          <div key={p.id} className={`g-player${i === currentPlayerIndex ? ' g-player-active' : ''}`} style={{ '--who': p.colour }}>
+            <svg className="g-phouse" viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg>
             <span className="g-pname">{p.name}{ownerLabel && <span className="g-powner"> · {ownerLabel(i)}</span>}</span>
-            {largestArmy === i && <span className="g-badge" title="Largest Army">⚔️</span>}
-            {longestRoad === i && <span className="g-badge" title="Longest Road">🛣️</span>}
-            <span className="g-pstat" title="resource cards">🃏 {cards}</span>
-            <span className="g-pvp" title="victory points"><Score player={p} open={open} /> VP</span>
+            {largestArmy === i && <span className="g-badge"><Icon name="army" label="Largest Army" /></span>}
+            {longestRoad === i && <span className="g-badge"><Icon name="road" label="Longest Road" /></span>}
+            <span className="g-pstat" title="resource cards"><Icon name="cards" /> {cards}</span>
+            <span className="g-pvp" title="victory points"><Score player={p} open={open} /></span>
+            {hands && <MiniHand row={{ hand: p.resources, dev: devCounts(p) }} />}
           </div>
         )
       })}
@@ -506,11 +504,11 @@ function DevHand({ player, canPlay, onPlay }) {
         const tooNew = counts[t] === newlyByType[t]
         return (
           <div key={t} className="g-devcard" title={meta.label}>
-            <span className="g-devcard-icon">{meta.icon}</span>
+            <span className="g-devcard-icon"><Icon name={meta.icon} /></span>
             <span className="g-devcard-count">{counts[t]}</span>
             <span className="g-devcard-label">{meta.label}</span>
             {meta.playable
-              ? <button className="g-devcard-play" disabled={!playableNow} onClick={() => onPlay(t)}>{tooNew ? '⏳ Next turn' : 'Play'}</button>
+              ? <button className="g-devcard-play" disabled={!playableNow} onClick={() => onPlay(t)}>{tooNew ? 'Next turn' : 'Play'}</button>
               : <span className="g-devcard-vp">+VP</span>}
           </div>
         )
@@ -631,6 +629,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const stops = useMemo(() => replayStops(game.actions), [game.actions])
   const stopOf = index => stops.findLastIndex(s => s <= index)
   const replayStop = replaying ? stopOf(replayAt) : null
+  const [dragging, setDragging] = useState(false) // the handle of the timeline is held
   const seek = stop => setReplayAt(stops[Math.max(0, Math.min(stops.length - 1, stop))])
   const replayStarts = useMemo(() => (replayStates ? playerTurns(replayStates, stops).map(t => ({ ...t, index: stops.indexOf(t.index) })) : []), [replayStates, stops])
   // While replaying, everything below renders the historical position read-only.
@@ -692,7 +691,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const [yop, setYop] = useState(EMPTY_HAND)
 
   useGameSounds(gameState)
-  const rolled = useRolled(gameState, replaying ? replayAt : game.actions.length)
+  const rolled = useRolled(gameState, replaying ? replayAt : game.actions.length, dragging)
 
   const currentPlayer = gameState.players[gameState.currentPlayerIndex]
   const isSetup = gameState.phase === 'setup'
@@ -969,7 +968,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   } else if (robber?.stage === 'move' && interactive && !sandbox && myTurn) {
     prompt = `${currentPlayer.name}: choose a hex to move the robber there`
   } else if (guest && !gameState.players.some((_, i) => owns(i))) {
-    prompt = 'Take a seat to play: Online panel, or ☰ Menu on a phone'
+    prompt = 'Take a seat to play: Online panel, or the menu on a phone'
   } else if (online && !sandbox && !replaying && winner === null && !myTurn) {
     const waitingOn = robber?.stage === 'discard' ? robber.pending[0] : gameState.currentPlayerIndex
     if (!owns(waitingOn)) prompt = `Waiting for ${gameState.players[waitingOn].name} (${ownerLabel(waitingOn)})…`
@@ -1003,7 +1002,6 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const replayPanel = replaying && (
     <ReplayPanel
       at={replayStop}
-      total={stops.length - 1}
       starts={replayStarts}
       moments={moments}
       players={gameState.players}
@@ -1038,18 +1036,18 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   return (
     <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying || sandbox ? ' g-replaying' : ''}`}>
       <header className="g-header">
-        <button className="g-brand" onClick={onHome} title="Home" aria-label="Home">⬡<span className="g-brand-text"> Catanalyst</span></button>
+        <button className="g-brand" onClick={onHome} title="Home" aria-label="Home"><Icon name="hex" size={28} /><span className="g-brand-text"> Catanalyst</span></button>
         <span className="g-turn" style={{ color: currentPlayer.colour }}>{currentPlayer.name}'s turn</span>
-        <span className="g-phase">{gameState.hidden ? (gameState.hidden.kind === 'pips' ? 'Setup, numbers hidden' : 'Setup, hexes hidden') : sandbox ? `Editing turn ${gameState.turn}` : isSetup ? 'Setup' : `Turn ${gameState.turn}`} · 🎲 {DICE_LABELS[gameState.diceMode].split(' (')[0]}</span>
+        <span className="g-phase">{gameState.hidden ? (gameState.hidden.kind === 'pips' ? 'Setup, numbers hidden' : 'Setup, hexes hidden') : sandbox ? `Editing turn ${gameState.turn}` : isSetup ? 'Setup' : `Turn ${gameState.turn}`} · {DICE_LABELS[gameState.diceMode].split(' (')[0]} dice</span>
         <div className="g-header-right">
-          {replaying && <button className="g-btn g-btn-primary g-way-out" onClick={() => setReplayAt(null)}>✕ Close replay</button>}
-          {sandbox && !replaying && <button className="g-btn g-btn-primary g-way-out" onClick={finishSandbox}>✓ Done editing</button>}
+          {replaying && <button className="g-btn g-btn-primary g-way-out" onClick={() => setReplayAt(null)}><Icon name="close" size={16} /> Close replay</button>}
+          {sandbox && !replaying && <button className="g-btn g-btn-primary g-way-out" onClick={finishSandbox}><Icon name="check" size={18} /> Done editing</button>}
           {status && !replaying && !sandbox && <span className={`g-status${statusAlert ? ' g-status-alert' : ''}`} title={status}>{status}</span>}
           <span className="g-header-actions">
             {gameButtons}
             <AudioControls />
           </span>
-          <button className="g-btn g-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}>☰</button>
+          <button className="g-btn g-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}><Icon name="menu" size={22} /></button>
         </div>
       </header>
 
@@ -1057,15 +1055,15 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       <div className="g-scores" aria-label="Score">
         {gameState.players.map((p, i) => (
           <span key={p.id} className={i === gameState.currentPlayerIndex ? 'g-score-now' : undefined} style={{ borderColor: p.colour }} title={p.name}>
-            <b><Score player={p} open={openCards} /></b> VP <i>🃏 {RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}</i>
+            <b><Score player={p} open={openCards} /></b> <i><Icon name="cards" /> {RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}</i>
           </span>
         ))}
       </div>
 
       <div className="g-body">
         <main className="g-center">
-          {rings && <div className="g-toast g-toast-ok" role="status">{rings.text} {rings.play && <button className="g-btn" onClick={() => { const error = onWhatIf(replayAt, false, rings.play); if (error) setMessage(error) }}>▶ Play it out</button>}</div>}
-          {copied && <div className="g-toast g-toast-ok" role="status">{copied} <button className="g-btn" onClick={() => { setCopied(null); setNoting(true) }}>💬 Add a note</button></div>}
+          {rings && <div className="g-toast g-toast-ok" role="status">{rings.text} {rings.play && <button className="g-btn" onClick={() => { const error = onWhatIf(replayAt, false, rings.play); if (error) setMessage(error) }}><Icon name="on" size={15} /> Play it out</button>}</div>}
+          {copied && <div className="g-toast g-toast-ok" role="status">{copied} <button className="g-btn" onClick={() => { setCopied(null); setNoting(true) }}><Icon name="note" size={16} /> Add a note</button></div>}
           {noting && (
             <form className="g-toast g-copy-link" onSubmit={e => { e.preventDefault(); copyLinkWith(e.target.elements.note.value) }}>
               <label>What do you want to say to whoever opens it?<input type="text" name="note" maxLength={NOTE_MAX} autoFocus placeholder="Orange to move. What would you build?" /></label>
@@ -1075,14 +1073,14 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           )}
           {greeting && !sandbox && (
             <div className="g-toast g-copy-link g-greeting" role="status">
-              <span>{startNote ? `💬 ${startNote}` : 'Someone shared this game with you. Try another move: it does not change theirs.'}</span>
+              <span>{startNote ? <><Icon name="note" /> {startNote}</> : 'Someone shared this game with you. Try another move: it does not change theirs.'}</span>
               <button className="g-panel-close" onClick={() => setGreeting(false)} aria-label="Close">×</button>
             </div>
           )}
           {copyLink && (
             <div className="g-toast g-copy-link">
               <label>Copy this link<input type="text" readOnly value={copyLink} autoFocus onFocus={e => e.target.select()} /></label>
-              <button className="g-btn" onClick={() => { setCopyLink(null); setNoting(true) }}>💬 Add a note</button>
+              <button className="g-btn" onClick={() => { setCopyLink(null); setNoting(true) }}><Icon name="note" size={16} /> Add a note</button>
               <button className="g-panel-close" onClick={() => setCopyLink(null)} aria-label="Close">×</button>
             </div>
           )}
@@ -1094,8 +1092,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               dealt={justDealt ? game.options.twist : null}
               pipLabels={showPips && gameState.hidden?.kind !== 'pips' ? openIntersectionPips(gameState) : null}
               {...boardPieces(gameState)}
-              live={!sandbox}
-              roll={rolled}
+              live={!sandbox && !dragging}
+              roll={rolled?.total === 7 ? null : rolled}
               marks={sandbox ? [...warnings.flatMap(w => w.marks), ...doubt] : rings?.marks ?? []}
               underlay={sandbox && tracing ? picture : null}
               hexOpacity={sandbox && tracing ? 0.3 : 1}
@@ -1107,18 +1105,25 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               onHexClick={boardInteractive && (sandbox ? sandbox.tool === 'robber' : robber?.stage === 'move') ? handleHexClick : undefined}
             />
           </BoardViewport>
+          {gameState.dice && !sandbox && (
+            <div className="g-dice-spot">
+              {gameState.dice.total === null ? <span className="g-dice">Dice rolled</span>
+                : gameState.dice.die1 ? <Dice dice={gameState.dice} fell={rolled?.key ?? null} />
+                  : <span className="g-dice"><b className="g-dice-total">{gameState.dice.total}</b></span>}
+            </div>
+          )}
           {!sandbox && (
             <div className="g-board-top">
-              {cmp && !replaying && <button className="g-btn" onClick={() => setComparing(true)}>⇄ Compare</button>}
-              {!online && <button className="g-btn" onClick={() => setShowing(true)} title="Big board with everyone's cards. Draw arrows on it and save a picture" aria-label="Big board, to draw on">⛶<span className="g-desk-only"> Big board</span> ✏️</button>}
+              {cmp && !replaying && <button className="g-btn" onClick={() => setComparing(true)}><Icon name="swap" /> Compare</button>}
+              {!online && <button className="g-btn" onClick={() => setShowing(true)} title="Big board with everyone's cards. Draw arrows on it and save a picture" aria-label="Big board, to draw on"><Icon name="expand" /><span className="g-desk-only"> Big board</span></button>}
             </div>
           )}
           {winner && !sandbox && !replaying && !bannerSeen && (
             <div className="g-winner">
-              <div className="g-winner-card" style={{ background: winner.colour }}>
-                🏆 {winner.name} wins!
+              <div className="g-winner-card" style={{ '--who': winner.colour }}>
+                <span className="g-winner-name"><Icon name="trophy" size={52} /> {winner.name} wins!</span>
+                {!online && <button className="g-btn g-btn-primary" onClick={() => { setBannerSeen(true); setTab('analysis'); setMenuOpen(true) }}>What cost the game?</button>}
                 <button className="g-btn" onClick={() => setBannerSeen(true)}>Look at the board</button>
-                {!online && <button className="g-btn" onClick={() => { setBannerSeen(true); setTab('analysis'); setMenuOpen(true) }}>What cost the game?</button>}
               </div>
             </div>
           )}
@@ -1142,6 +1147,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             largestArmy={gameState.largestArmy}
             longestRoad={gameState.longestRoad}
             ownerLabel={ownerLabel}
+            hands={replaying}
           />
           {parent && !online && !sandbox && !replaying && (
             <WhatIfPanel cmp={cmp} gone={!parentGame} onCompare={() => { setMenuOpen(false); setComparing(true) }} onRetry={onRetry} onParent={onOpenParent} />
@@ -1310,6 +1316,12 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         </div>
 
         {/* Phones: replay controls sit under the board, not over it in the menu. */}
+        {replaying && (
+          <Timeline
+            at={replayStop} total={stops.length - 1} starts={replayStarts} states={replayStates} stops={stops} actions={game.actions}
+            moments={moments} players={gameState.players} onSeek={seek} onDrag={setDragging} held={dragging}
+          />
+        )}
         {replaying && <div className="g-phone-only g-replay-tray">{replayPanel}</div>}
         {sandbox && (
           <div className="g-phone-only g-replay-tray g-edit-tray">
@@ -1317,43 +1329,29 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             <Warnings list={warnings} />
             <div className="g-row g-replay-end">
               <button className="g-btn" onClick={() => setMenuOpen(true)}>Cards and turn</button>
-              {canUndo && <button className="g-btn" onClick={handleUndo}>↶ Undo</button>}
+              {canUndo && <button className="g-btn" onClick={handleUndo}><Icon name="undo" /> Undo</button>}
               <button className="g-btn g-btn-primary" onClick={finishSandbox}>Done</button>
             </div>
           </div>
         )}
 
-        <div className="g-hand">
+        {!replaying && <div className="g-hand">
           {viewer && RESOURCES.map(r => <ResourceCard key={gains[r] > 0 ? `${r} ${viewer.resources[r]}` : r} resource={r} count={viewer.resources[r]} gain={gains[r]} />)}
-        </div>
+        </div>}
 
         {!isSetup && !sandbox && !replaying && viewer && <DevHand player={viewer} canPlay={canPlayDev && myTurn} onPlay={handlePlayDev} />}
 
-        <div className="g-actions">
+        {!replaying && <div className="g-actions">
           <div className="g-undo-dice">
-            {canUndo && <button className="g-btn g-undo" onClick={handleUndo}>↶ Undo</button>}
-            {gameState.dice && (
-              <span className="g-dice" title={gameState.dice.total === null ? 'rolled' : `Rolled ${gameState.dice.total}`}>
-                {gameState.dice.total === null ? '🎲 rolled' : (
-                  <>
-                    <svg viewBox="-24 -12 48 24" width={56} height={28} aria-hidden="true">
-                      <Die value={gameState.dice.die1} x={-11} r={10} />
-                      <Die value={gameState.dice.die2} x={11} r={10} />
-                    </svg>
-                    <span>{gameState.dice.total}</span>
-                  </>
-                )}
-                {gameState.dice.isRobber && <span className="g-dice-robber">Robber!</span>}
-              </span>
-            )}
+            {canUndo && <button className="g-btn g-undo" onClick={handleUndo}><Icon name="undo" /> Undo</button>}
           </div>
 
           {(showActions || prompt || realTurn || noRealTurn || told) && (
             <div className="g-actionbar">
               {(prompt || realTurn || noRealTurn || told) && (
                 <div className="g-prompt">
-                  {realTurn && <button className="g-btn g-real-turn" onClick={() => playOn(playReal(game, cmp.turn.actions))} title="Play this turn the way it went in the real game">⏩ {currentPlayer.name}'s real turn</button>}
-                  {realTurn && <button className="g-btn g-real-turn" onClick={() => playOn(playRound(parentGame, parentAt, game, cmp.mover))} title={`Play every turn the way it went in the real game, up to ${gameState.players[cmp.mover].name}'s next one`}>⏭ To {gameState.players[cmp.mover].name}'s next turn</button>}
+                  {realTurn && <button className="g-btn g-real-turn" onClick={() => playOn(playReal(game, cmp.turn.actions))} title="Play this turn the way it went in the real game">{currentPlayer.name}'s real turn</button>}
+                  {realTurn && <button className="g-btn g-real-turn" onClick={() => playOn(playRound(parentGame, parentAt, game, cmp.mover))} title={`Play every turn the way it went in the real game, up to ${gameState.players[cmp.mover].name}'s next one`}>To {gameState.players[cmp.mover].name}'s next turn</button>}
                   {told ? <span className="g-no-real-turn">{told}</span> : noRealTurn && <span className="g-no-real-turn">{noRealTurn}. Then the real moves go on.</span>}
                   {asked && showActions ? <span className="g-asked">{aboutTile(asked)}</span> : prompt}
                 </div>
@@ -1384,7 +1382,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               </div>}
             </div>
           )}
-        </div>
+        </div>}
       </footer>
     </div>
   )

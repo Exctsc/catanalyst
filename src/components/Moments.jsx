@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, useRef } from 'react'
 import { City, Settlement, RoadIcon, DevCardIcon, Robber } from './BoardArt'
 import { MiniCard } from './Cards'
+import Icon from './Icons'
 import { countedFrom } from '../game/reasons'
 import { lineSteps, lineText, lineMarks, oddsText } from '../game/lineWords'
 
@@ -14,8 +15,8 @@ const WORDS = {
 }
 
 function Picture({ kind, n, colour }) {
-  if (kind === 'discard') return <span className="g-moment-lost">🃏<b>−{n}</b></span>
-  if (kind === 'road' || kind === 'army') return <span className="g-moment-lost">{kind === 'road' ? '🛣️' : '⚔️'}<b>−2</b></span>
+  if (kind === 'discard') return <span className="g-moment-lost"><Icon name="cards" /><b>−{n}</b></span>
+  if (kind === 'road' || kind === 'army') return <span className="g-moment-lost"><Icon name={kind === 'road' ? 'road' : 'army'} /><b>−2</b></span>
   return (
     <svg viewBox="-20 -20 40 40" width={34} height={34} aria-hidden="true">
       {kind === 'city' ? <g transform="scale(1.4)"><City x={0} y={0} colour={colour} /></g> : <g transform="scale(1.9)"><Settlement x={0} y={0} colour={colour} /></g>}
@@ -34,9 +35,9 @@ function Points({ of, player }) {
       <b>{of.vp}</b>
       {of.settlements > 0 && <span title="Settlements, 1 point each">{house(Settlement)}×{of.settlements}</span>}
       {of.cities > 0 && <span title="Cities, 2 points each">{house(City)}×{of.cities}</span>}
-      {of.road > 0 && <span title="Longest Road, 2 points">🛣️</span>}
-      {of.army > 0 && <span title="Largest Army, 2 points">⚔️</span>}
-      {of.cards > 0 && <span title="Hidden victory point cards, 1 point each">🏆×{of.cards}</span>}
+      {of.road > 0 && <span title="Longest Road, 2 points"><Icon name="road" /></span>}
+      {of.army > 0 && <span title="Largest Army, 2 points"><Icon name="army" /></span>}
+      {of.cards > 0 && <span title="Hidden victory point cards, 1 point each"><Icon name="trophy" />×{of.cards}</span>}
     </span>
   )
 }
@@ -64,10 +65,10 @@ function hexesOf({ robber, winner }, players) {
 // One step of a line of moves: what to do, as a picture.
 function Step({ step, colour }) {
   const cards = o => Object.entries(o).filter(([, n]) => n).map(([r, n]) => <MiniCard key={r} card={r} count={n} />)
-  if (step.kind === 'trade') return <><MiniCard card={step.give} count={step.n} /><i className="g-line-for">⇄</i><MiniCard card={step.get} count={step.gets} /></>
-  if (step.kind === 'yearOfPlenty' || step.kind === 'monopoly') return <><span className="g-line-sign">{step.kind === 'monopoly' ? '🎩' : '🎁'}</span>{cards(step.cards)}</>
-  if (step.kind === 'discard') return <><span className="g-line-sign">🗑️</span>{cards(step.cards)}</>
-  if (step.kind === 'knight') return <span className="g-line-sign">⚔️</span>
+  if (step.kind === 'trade') return <><MiniCard card={step.give} count={step.n} /><i className="g-line-for"><Icon name="swap" /></i><MiniCard card={step.get} count={step.gets} /></>
+  if (step.kind === 'yearOfPlenty' || step.kind === 'monopoly') return <><span className="g-line-sign"><Icon name={step.kind === 'monopoly' ? 'crown' : 'wheat'} /></span>{cards(step.cards)}</>
+  if (step.kind === 'discard') return <><span className="g-line-sign g-line-out"><Icon name="close" /></span>{cards(step.cards)}</>
+  if (step.kind === 'knight') return <span className="g-line-sign"><Icon name="sword" /></span>
   return (
     <span className="g-line-piece">
       <svg viewBox="-20 -20 40 40" width={34} height={34}>
@@ -83,11 +84,11 @@ function Step({ step, colour }) {
 }
 
 // A line of moves in pictures, left to right, up to the win it ends in.
-function Line({ state, line, colour, end = '🏆' }) {
+function Line({ state, line, colour, end = 'trophy' }) {
   return (
     <span className="g-line" aria-hidden="true">
       {lineSteps(state, line).map((step, i) => <span key={i} className="g-line-step" title={step.words}><Step step={step} colour={colour} /></span>)}
-      {end && <span className="g-line-step g-line-end">{end}</span>}
+      {end && <span className="g-line-step g-line-end"><Icon name={end} /></span>}
     </span>
   )
 }
@@ -100,7 +101,7 @@ function Win({ kind, r, state, player, onOpen }) {
     <button className={`g-moment g-win${kind === 'missed' ? ' g-win-sure' : ''}`} style={{ borderColor: player.colour }} onClick={() => onOpen(r.index, rings)}>
       <span>
         <b>{kind === 'missed' ? `Could have won on turn ${r.turn}` : `Not sure: ${oddsText(r.odds)} to win on turn ${r.turn}`}</b>
-        <Line state={state} line={r.line} colour={player.colour} end={kind === 'missed' ? '🏆' : '🎲'} />
+        <Line state={state} line={r.line} colour={player.colour} end={kind === 'missed' ? 'trophy' : 'dice'} />
         {text}.
         {kind === 'missed' && r.counted && ` Only for someone who had counted the ${r.counted.resource}.`}
         {kind === 'missed' && r.again.length > 0 && ` And again on turn ${r.again.join(', ')}.`}
@@ -137,7 +138,7 @@ function Earlier({ early, state, player, onOpen }) {
 function Searched({ turns, unsure, early, cut, player }) {
   return (
     <div className="g-moment" style={{ borderColor: player.colour }}>
-      <span className="g-moment-pictures"><span className="g-moment-lost">🔍</span></span>
+      <span className="g-moment-pictures"><span className="g-moment-lost"><Icon name="search" /></span></span>
       <span>
         <b>{unsure.length ? `Not sure about turn ${unsure.join(', ')}` : 'Never had a sure win in one turn'}</b>
         {unsure.length ? `Too many ways to play ${unsure.length > 1 ? 'them' : 'it'} to try them all. In the other ${turns - unsure.length} turns there was no sure win` : `All ${turns} turns tried, with every build, bank trade and card they held`}. Trades with other players are not counted.
@@ -160,7 +161,7 @@ const WON = { city: 'with a city', settlement: 'with a settlement', road: 'with 
 function finishWords({ winner, how, came, robber }, players, who) {
   const name = players[winner].name, cardsFor = came && Object.entries(came.cards).map(([r, n]) => `${n} ${r}`).join(' and ')
   return [
-    came ? <span key="p" className="g-minis">{Object.entries(came.cards).map(([r, n]) => <MiniCard key={r} card={r} count={`+${n}`} />)}</span> : <span key="p" className="g-moment-lost">🏁</span>,
+    came ? <span key="p" className="g-minis">{Object.entries(came.cards).map(([r, n]) => <MiniCard key={r} card={r} count={`+${n}`} />)}</span> : <span key="p" className="g-moment-lost"><Icon name="flag" /></span>,
     how ? `${name} won ${WON[how]}` : `${name} had the points when their turn came`,
     [
       came && `${cardsFor} for it came when ${came.roller === winner ? 'they' : players[came.roller].name} rolled ${came.total}.`,
@@ -192,12 +193,12 @@ function reasonWords(r, who, players, from) {
     `${players[r.best.player].name} had one on turn ${r.best.turn}`,
   ]
   if (r.kind === 'dice') return [
-    <span key="p" className="g-moment-lost">🎲</span>,
+    <span key="p" className="g-moment-lost"><Icon name="dice" /></span>,
     `${cards(r.got)} from the dice`,
     `That is ${against(r.got - r.expected)}${r.winner ? `. ${players[r.winner.player].name} got ${against(r.winner.got - r.winner.expected).replace('their numbers', 'theirs')}` : ''}`,
   ]
   return [
-    <span key="p" className="g-moment-lost">🥷<b>−{r.stolen + r.blocked}</b></span>,
+    <span key="p" className="g-moment-lost"><Icon name="thief" /><b>−{r.stolen + r.blocked}</b></span>,
     [r.stolen && `${cards(r.stolen)} stolen`, r.blocked && `${r.stolen ? r.blocked : cards(r.blocked)} blocked by the robber`].filter(Boolean).join(', '),
     r.most ? 'Nobody lost more, both together' : 'Another player lost more to it',
   ]

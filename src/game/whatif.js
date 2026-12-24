@@ -237,6 +237,10 @@ export function piecesOnlyIn(a, b) {
   return a.robberHex === b.robberHex || a.robberHex === null ? found : [...found, { hex: a.robberHex }];
 }
 
+// Everyone's points at the start of every turn up to where the two games part.
+const pointsByTurn = states => states.filter((s, i) => i === states.length - 1 || s.turn !== states[i - 1]?.turn || s.currentPlayerIndex !== states[i - 1].currentPlayerIndex)
+  .map(s => s.players.map(p => p.victoryPoints + vpCardCount(p)));
+
 // `line` was cut from `parent` after `at` actions. Lines the two games up by
 // number of rolls since the cut: the line as it stands, and the real game at
 // the end of the same roll's turn. A line that has only repeated the real moves
@@ -284,6 +288,7 @@ export function compareLines(parent, at, line) {
     turn: tried?.done.length ? { player: line.state.currentPlayerIndex, actions } : null,
     turnProblem: tried && !tried.done.length ? tried.stuck : null,
     mover: mine[at].currentPlayerIndex, // whose move it was where the line was cut
+    past: pointsByTurn(real.slice(0, at + 1)),
     since: sameDice ? sinceSplit(real, parent.actions, mine, line.actions, at) : null, // new dice: no turn is the real one
     rolled,
     dice: realRolls.map(i => real[i + 1].dice),
