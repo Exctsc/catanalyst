@@ -45,8 +45,9 @@ Everything is drawn in code for this app: no pictures from Catan, Colonist or a 
 - **Same dice.** One island tears into two along a seam, with the dice on the seam because both games get the same ones. Each side marks only what the other
   game does not have. A road that forks shows where they split and by how much they are apart.
 - **A what-if lies in a violet sea**, so it is never mistaken for the real game.
-- **Replay.** One lane a player, filled as high as their points, one line above them that says what just happened, and pins on the turns worth another look.
-- **What cost the game?** A live island plays the better move, shows the cards leave the hand, and counts the points.
+- **Replay.** One lane a player, filled as high as their points, one line above them that says what just happened, turn numbers under them, and pins on the turns worth another look.
+- **What cost the game?** A live island plays the better move, shows the cards leave the hand, and counts the points. Things that look bad but did not
+  cost the game, such as dice that were better than average, go under "Not the reason".
 - **The home screen** is one island torn in two: 8 points as it happened, 10 with one more road. Press the dice to roll both.
 
 ## Critic grades
@@ -61,6 +62,7 @@ Each round a new critic, told to be harsh, who had not seen the earlier rounds. 
 | 4 | 6.6 | The loss review cut its board off and gave two answers; the robber's glow hid a number | One whole live board, one sentence, one button; nothing covers a number any more |
 | 5 | 6.4 | The right column was cramped, and the loss review did not show the move it named | Scores in one row, only the new piece marked, cards leave the hand |
 | 6 | 6.2 | The replay's side column was too full and its type too small; the win went dark | The strip got its own header, the column wider and larger, one log line a roll, the win flies the winner's flags |
+| 7 | 6.7 | The newest log line was hidden on a laptop, the bar charts could not be read, and the loss review listed things that did not cost the game | The log fits, bars run the full width, and the review now has a short "Not the reason" list |
 
 ## Speed and access
 

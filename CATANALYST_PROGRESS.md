@@ -39,6 +39,10 @@
   `game/lineWords.js`), marks only the new piece (`lineMarks`), shows the hand with what each move takes and gives (`cardMoves`) and counts the points,
   one sentence (`lineSaid`), one button, and the facts as one line each, which say the rest when pressed. Pressing a fact shows its
   place on the island. `game/headline.js` picks the headline (tested). The page opens from the win and from the Analysis tab.
+  A fact that did not set the player back next to the winner (`setBack` in `game/reasons.js`, tested) goes under "Not the reason". A tile to notice
+  gets its edge drawn, never a ring over its number.
+- **On a what-if line the column has a third tab, "What if"**: whose cards differ from the real game, and the ways back.
+- **The online panel** is a room code, one button for the link and one card a seat; the rules of play are folded away under it.
 - **Nothing gives a roll away before the dice lie still**: `useLanded` in `GameScreen.jsx` keeps hands, scores and the log on the state before it.
 - `Twin.jsx` is one island that tears into two along a seam: the comparison (`Compare.jsx`) and the home screen (`Hero.jsx`) use it. The dice
   stand on the seam because both games get the same ones. `compareLines` says per roll what each game was paid (`pays`) and by how much
