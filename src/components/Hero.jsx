@@ -25,12 +25,12 @@ const WON = { colour: GREEN, steps: countPoints({
   longestRoad: 3, largestArmy: null,
   players: STANDS.map(([colour, houses, cities, roads]) => ({ devCards: [], settlements: ids(houses, 'intersectionIndex'), cities: ids(cities, 'intersectionIndex'), roads: ids(colour === GREEN ? [...roads, THE_ROAD] : roads, 'edgeIndex') })),
 }, 3) }
-const ROAD = [{ edge: THE_ROAD, piece: 'road', colour: GREEN }], THERE = PIECES.length - 9
+const ROAD = [{ edge: THE_ROAD, piece: 'road', colour: GREEN, tag: 'one more road' }], GAP = [{ edge: THE_ROAD, piece: 'road', colour: GREEN, tag: 'no road' }], THERE = PIECES.length - 9
 const throwDice = (a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6)) => ({ die1: a, die2: b, total: a + b, isRobber: a + b === 7 })
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // The scenes in order, and how long each lasts: the last pieces come, the island tears, the road is laid, the points are counted, and the sun comes back.
-const [SETUP, , LAID, COUNTED, DAY] = [0, 1, 2, 3, 4], LASTS = [200, 1150, 1100, 9500]
+const [SETUP, , LAID, COUNTED, DAY] = [0, 1, 2, 3, 4], LASTS = [200, 1150, 2300, 9500]
 
 export default function Hero({ children }) {
   const [shown, setShown] = useState(() => (calm() ? PIECES.length : THERE))
@@ -60,8 +60,8 @@ export default function Hero({ children }) {
       <div className="g-hero-words">{children}</div>
       <Twin
         className="g-hero-twin" parted={scene !== SETUP}
-        real={{ title: 'What happened', points: 8, quiet: true, board: { ...island, ghosts: laid ? ROAD : undefined } }}
-        line={{ title: 'One more road', points: laid ? 10 : 8, quiet: true, board: { ...island, ...(laid ? LINE : {}), hour: counted ? 5 : 3, halos: laid && !counted ? ROAD : undefined, count: counted ? WON : null } }}
+        real={{ title: 'What happened', points: 8, quiet: true, board: { ...island, labels: true, ghosts: laid ? GAP : undefined } }}
+        line={{ title: 'One more road', points: laid ? 10 : 8, quiet: true, board: { ...island, ...(laid ? LINE : {}), hour: counted ? 5 : 3, labels: true, halos: laid && !counted ? ROAD : undefined, count: counted ? WON : null } }}
       >
         <button className="g-hero-dice" onClick={() => setRoll(r => ({ key: (r.key ?? 0) + 1, dice: throwDice() }))} aria-label="Roll the dice, the same for both"><Dice dice={roll.dice} fell={roll.key} /><span className="g-hero-press">Roll them</span></button>
       </Twin>

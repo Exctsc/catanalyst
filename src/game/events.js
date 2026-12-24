@@ -29,7 +29,7 @@ export function cardMoves(before, after) {
 }
 
 // When the count of a winner's points starts, and how long it stays on each, in ms.
-export const COUNT = { start: 700, step: 400 };
+export const COUNT = { start: 260, step: 360 };
 
 // A player's points one after another, as they lie on the board: houses, cities, the longest
 // road, then what lies in front of them.

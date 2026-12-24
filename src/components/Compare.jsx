@@ -19,7 +19,7 @@ function Versus({ state, other, rows: { real, line, changes }, who, on, onPick }
   const titles = [['road', 'longestRoad', 'Longest Road'], ['army', 'largestArmy', 'Largest Army']].filter(([, key]) => (state[key] === who) !== (other[key] === who)).map(([icon, key, label]) => ({ icon, label, d: state[key] === who ? 1 : -1 }))
   return (
     <button className="g-vs" style={{ '--who': colour }} aria-pressed={on} onClick={onPick} aria-label={`${name}: ${real.vp} points in the real game, ${line.vp} in the what if${changes.length ? `. Cards: ${changes.map(({ card, d }) => `${d > 0 ? '+' : '−'}${Math.abs(d)} ${card}`).join(', ')}` : ''}`}>
-      <span className="g-vs-name">{name}</span>
+      <span className="g-vs-name"><svg viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={colour} /></svg><i>{name}</i></span>
       <span className="g-vs-points" key={`${real.vp} ${line.vp}`}><b>{real.vp}</b>{up !== 0 && <><Icon name="on" size={13} /><b className="g-vs-line">{line.vp}</b></>}</span>
       <span className="g-vs-cards">
         {titles.map(({ icon, label, d }) => <span key={icon} className={d > 0 ? 'g-vs-more' : 'g-vs-less'} title={label}><i className="g-vs-title"><Icon name={icon} size={17} /></i>{d > 0 ? '+' : '−'}2</span>)}
@@ -88,7 +88,9 @@ function Fork({ cmp, who, at, onAt }) {
   )
 }
 
-const said = words => words?.replaceAll(' with the bank', '') // four for one is with the bank
+// A whole turn in a caption: what goes without saying is left out.
+const said = words => words?.replaceAll(' with the bank', '').replace('moved the robber to', 'robber to').replace(/stole a card from (.+?)(?=,|$)/, 'took a card').replaceAll('a development card', 'a dev card')
+const Said = ({ words, children }) => <span className={words?.length > 58 ? 'g-said-long' : undefined}>{words}{children}</span>
 const BEAT = 1900 // ms on every roll while it plays
 
 // Stepped roll by roll. `shared`: just opened from a link.
@@ -134,8 +136,8 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
       <div className="g-twin-stage">
         <Twin
           parted={parted} className={parted && rows[who].real.vp === rows[who].line.vp ? 'g-twin-level' : ''}
-          real={{ title: 'Real game', points: parted ? rows[who].real.vp : undefined, whose: cmp.lineState.players[who], text: <>{said(cmp.split?.realTurn)}{won(realState)}</>, board: view(realState, ghosts, halos, 'real') }}
-          line={{ title: 'What if', points: parted ? rows[who].line.vp : undefined, whose: cmp.lineState.players[who], text: <>{said(cmp.split?.lineTurn)}{won(lineState)}</>, board: view(lineState, halos, ghosts, 'line') }}
+          real={{ title: 'Real game', points: parted ? rows[who].real.vp : undefined, whose: cmp.lineState.players[who], text: <Said words={said(cmp.split?.realTurn)}>{won(realState)}</Said>, board: view(realState, ghosts, halos, 'real') }}
+          line={{ title: 'What if', points: parted ? rows[who].line.vp : undefined, whose: cmp.lineState.players[who], text: <Said words={said(cmp.split?.lineTurn)}>{won(lineState)}</Said>, board: view(lineState, halos, ghosts, 'line') }}
         >
           {parted && <Pile gap={step.gap[who]} name={cmp.lineState.players[who].name} />}
           {dice && <Dice dice={dice} fell={live && parted ? at : null} near />}

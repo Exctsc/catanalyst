@@ -68,7 +68,12 @@ SPEED
 
 ## Not checked
 
-NOTCHECKED
+- A real phone. Everything was run in a headless browser at phone size on a slow laptop.
+- Real people. No tournament player, beginner or designer has seen this; the grades come from AI testers.
+- A real screenshot from an online game. Reading a board was only tried on pictures made for the test.
+- Playing online with friends, for real. The connection code did not change. Its panel was redrawn and looked at with a stand-in for the connection, because a real room goes through a public server.
+- Safari and Firefox.
+- Sound. Nobody listened to it with the new motion.
 
 ## For Tony to decide
 

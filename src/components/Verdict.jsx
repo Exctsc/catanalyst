@@ -13,7 +13,7 @@ import { hour } from '../game/events'
 import { vpCardCount } from '../game/gameActions'
 import { RESOURCES } from '../game/analysis'
 import { legalSpots } from '../game/engine'
-import { countedFrom } from '../game/reasons'
+import { countedFrom, setBack } from '../game/reasons'
 import { lineSteps, lineText, lineMarks, lineSaid, playOut, gained, cardMoves, oddsText } from '../game/lineWords'
 
 const byTrading = trades => (trades ? ` by trading ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}` : '')
@@ -58,7 +58,7 @@ function hexesOf({ robber, winner }, players) {
   if (!robber) return null
   const list = robber.hexes.length ? robber.hexes : robber.draw
   if (!list.length || list.length > 9) return null
-  return { marks: list.map(hex => ({ hex })), text: `Ringed: the robber here would have ${robber.hexes.length ? 'stopped' : 'left only luck to'} ${players[winner].name}, on the same dice` }
+  return { marks: list.map(hex => ({ hex })), text: `Outlined: the robber here would have ${robber.hexes.length ? 'stopped' : 'left only luck to'} ${players[winner].name}, on the same dice` }
 }
 
 // One step of a line of moves: what to do, as a picture.
@@ -109,19 +109,22 @@ function finishWords({ winner, how, came, robber }, players, who) {
   ].filter(Boolean)
 }
 
-// One number for every player, as bars in their colours: whose page it is stands out.
-function Bars({ values, who, players, of, sign = false }) {
-  const most = Math.max(1, ...values.map(v => Math.abs(v ?? 0))), below = values.some(v => v < 0), above = values.some(v => v > 0)
+// One number for every player, as a bar each over the whole width: whose page it is stands out. Below zero they run to the left.
+function Bars({ values, who, players, sign = false }) {
+  const most = Math.max(1, ...values.map(v => Math.abs(v ?? 0))), below = values.some(v => v < 0)
   return (
-    <span className="g-bars-of" aria-hidden="true"><span className={`g-bars${below ? ' g-bars-below' : ''}${below && above ? ' g-bars-both' : ''}`}>
+    <span className={`g-bars${below ? ' g-bars-below' : ''}`}>
       {values.map((v, i) => (
-        <span key={i} className={i === who ? 'g-bar g-bar-who' : 'g-bar'} style={{ '--who': players[i].colour, '--long': Math.abs(v ?? 0) / most }}>
-          <i className={v < 0 ? 'g-bar-low' : undefined} /><b>{v === null ? 'never' : v < 0 ? `−${-v}` : sign && v > 0 ? `+${v}` : v}</b>
+        <span key={i} className={i === who ? 'g-bar g-bar-who' : 'g-bar'} style={{ '--who': players[i].colour, '--long': Math.abs(v ?? 0) / most }} aria-label={`${players[i].name}: ${v ?? 'never'}`}>
+          <svg viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={players[i].colour} /></svg>
+          <span aria-hidden="true"><i className={v < 0 ? 'g-bar-low' : undefined} /></span>
+          <b aria-hidden="true">{v === null ? 'never' : v < 0 ? `−${-v}` : sign && v > 0 ? `+${v}` : v}</b>
         </span>
       ))}
-    </span><small>{of}</small></span>
+    </span>
   )
 }
+const Sign = ({ icon, children }) => <span className="g-fact-sign">{icon ? <Icon name={icon} /> : <svg viewBox="-20 -20 40 40" aria-hidden="true">{children}</svg>}</span>
 
 const sentences = list => list.filter(Boolean).map(t => `${t[0].toUpperCase()}${t.slice(1)}.`).join(' ')
 
@@ -142,18 +145,18 @@ function factOf(r, who, players, from, finish) {
   }
   if (r.kind === 'slow') return {
     title: r.turn === null ? 'Never built a new settlement or city' : `First new settlement or city on turn ${r.turn}`, more: `${players[r.best.player].name} had one on turn ${r.best.turn}.`,
-    picture: <Bars values={r.all} who={who} players={players} of="first build, turn" />,
+    picture: <Sign><g transform="scale(1.7)"><Settlement x={0} y={0} colour={players[who].colour} /></g></Sign>, chart: <Bars values={r.all} who={who} players={players} />, what: 'First build, on turn',
   }
   if (r.kind === 'dice') {
     const off = r.all.map(d => Math.round(d.got - d.expected)), mine = off[who]
     return {
       title: mine === 0 ? 'Average dice' : `${cards(Math.abs(mine))} ${mine < 0 ? 'fewer' : 'more'} than average dice`, more: `The dice paid them ${r.got}. Their numbers bring ${Math.round(r.expected)} on average.`,
-      picture: <Bars values={off} who={who} players={players} of="cards from luck" sign />,
+      picture: <Sign icon="dice" />, chart: <Bars values={off} who={who} players={players} sign />, what: 'Cards more or fewer than average',
     }
   }
   return {
     title: `${cards(r.stolen + r.blocked)} lost to the robber`, more: `${r.stolen} stolen, ${r.blocked} blocked.${r.most ? ' The most at the table.' : ''}`,
-    picture: <Bars values={r.all} who={who} players={players} of="cards lost" />,
+    picture: <Sign><g transform="translate(0,5) scale(1.25)"><Robber x={0} y={0} /></g></Sign>, chart: <Bars values={r.all} who={who} players={players} />, what: 'Cards lost to the robber',
   }
 }
 
@@ -262,6 +265,7 @@ function Fact({ fact, on, onPick }) {
       <button aria-expanded={on} onClick={onPick}><span className="g-fact-picture">{fact.picture}</span><b>{fact.title}</b><Icon name="on" size={18} /></button>
       {on && (
         <div className="g-fact-more">
+          {fact.chart && <><small>{fact.what}</small>{fact.chart}</>}
           {fact.more && <p>{fact.more}</p>}
           {fact.open && <button className="g-btn" onClick={fact.open}><Icon name="on" size={14} /> Open it in the replay</button>}
         </div>
@@ -304,6 +308,8 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
     const index = r.kind === 'end' && ring ? finish.robber.index : r.kind === 'finish' ? r.robber?.index : r.index
     return {
       key: `${r.kind} ${r.until ?? ''}`, ...factOf(r, who, players, from, finish === about ? null : finish),
+      cost: setBack(r, who, last.winner),
+      ...(r.kind === 'robber' ? { scene: { state: last, turn: null, marks: r.hexes.map(({ hex }) => ({ hex })), text: r.hexes.length ? 'Outlined: where the robber kept cards back' : null } } : r.kind === 'dice' ? { scene: { state: last, turn: null, text: null } } : {}),
       ...(Number.isInteger(index) ? { scene: { state: states[index], marks: ring?.marks, turn: states[index].phase === 'setup' ? null : states[index].turn, text: ring?.text }, open: () => onOpen(index, ring, who) } : {}),
     }
   })
@@ -329,6 +335,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
     })
   }
   const shown = facts.find(f => f.key === picked && f.scene) ?? null, scene = shown?.scene ?? main
+  const one = f => <Fact key={f.key} fact={f} on={f.key === picked} onPick={() => setPicked(f.key === picked ? null : f.key)} />
   return (
     <div className="g-why" role="dialog" aria-label="What cost the game?" style={{ '--who': player.colour }}>
       <header className="g-why-head">
@@ -360,7 +367,8 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
                   {missed?.again.map(w => <button key={w.index} className="g-btn" onClick={() => openWin(w)} aria-label={`Turn ${w.turn}: ${lineText(states[w.index], w.line)}`}>Turn {w.turn} too</button>)}
                 </div>
               </div>
-              <ol className="g-facts">{facts.map(f => <Fact key={f.key} fact={f} on={f.key === picked} onPick={() => setPicked(f.key === picked ? null : f.key)} />)}</ol>
+              <ol className="g-facts">{facts.filter(f => f.cost !== false).map(one)}</ol>
+              {facts.some(f => f.cost === false) && <><h3 className="g-facts-not">Not the reason</h3><ol className="g-facts">{facts.filter(f => f.cost === false).map(one)}</ol></>}
               <Checked searched={searched} missed={missed} early={early} cut={cut} from={from} />
             </>
           )}

@@ -35,7 +35,7 @@ const Moments = memo(function Moments({ moments, stops, players, onHint }) {
   return together(moments.map(m => ({ ...m, stop: stops.findLastIndex(s => s <= m.index) })), near).map(pins => {
     const says = pins.map(m => why(m, players)).join('. ')
     return (
-      <button key={pins[0].index} onPointerEnter={() => onHint(why(pins[0], players))} onPointerLeave={() => onHint(null)} className="g-strip-moment" data-stops={pins.map(m => m.stop).join(' ')} style={{ left: `${(pins[0].stop / total) * 100}%`, '--who': players[pins[0].player].colour }} title={says} aria-label={says}>
+      <button key={pins[0].index} onPointerEnter={() => onHint(why(pins[0], players))} onPointerLeave={() => onHint(null)} className="g-strip-moment" data-stops={pins.map(m => m.stop).join(' ')} style={{ left: `${(pins[0].stop / total) * 100}%`, '--back': `${Math.min(100, Math.max(0, 50 + (pins[0].stop / total > 0.88 ? (pins[0].stop / total - 0.88) * 417 : pins[0].stop / total < 0.06 ? (pins[0].stop / total - 0.06) * 833 : 0)))}%`, '--who': players[pins[0].player].colour }} title={says} aria-label={says}>
         {[...new Set(pins.map(m => SIGN[m.kinds[0].kind] ?? 'hammer'))].slice(0, 2).map(name => <Icon key={name} name={name} size={17} />)}{pins.length > 1 && <b>{pins.length}</b>}
       </button>
     )
@@ -59,6 +59,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
     return [areas, last.winner === null ? signs : [...signs.filter(m => m.player !== last.winner || m.stop < total * 0.99), { stop: total, player: last.winner, kind: 'won', x: 100, y: middle(last.winner) }]]
   }, [states, stops, total]) // eslint-disable-line react-hooks/exhaustive-deps -- x only depends on total
 
+  const scale = (turns.at(-1)?.turn ?? 0) > 45 ? 10 : 5 // a number under every fifth turn, or tenth
   const now = turns.findLast(t => t.from <= at) ?? turns[0]
   const name = t => (t.player === null ? 'Setup' : `Turn ${t.turn} · ${players[t.player].name}`)
   const go = stop => { setPlaying(false); onSeek(stop) }
@@ -125,6 +126,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
           onChange={e => go(+e.target.value)}
           onPointerDown={() => onDrag(true)} onPointerUp={() => onDrag(false)} onPointerCancel={() => onDrag(false)}
         />
+        {turns.filter(t => t.turn > 0 && t.turn % scale === 0 && t.turn !== turns[turns.indexOf(t) - 1]?.turn).map(t => <span key={t.from} className="g-strip-tick" style={{ left: `${(t.from / total) * 100}%` }} aria-hidden="true">{t.turn}</span>)}
         <div className="g-strip-moments" onClick={toMoment}><Moments moments={moments} stops={stops} players={named} onHint={setHint} /></div>
         </div>
       </div>

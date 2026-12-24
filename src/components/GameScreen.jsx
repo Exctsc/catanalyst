@@ -366,7 +366,7 @@ function Score({ player, open, over }) {
 const devCounts = p => p.devCards.reduce((n, c) => ({ ...n, [c.type]: (n[c.type] ?? 0) + 1 }), {})
 
 // `hands`: everyone's cards under their name, as in a replay. `gaps`: on a what-if line, how far everyone's points are from the real game.
-function PlayerList({ players, open, over, hands = false, gaps = null, currentPlayerIndex, largestArmy, longestRoad, ownerLabel }) {
+function PlayerList({ players, open, over, hands = false, gaps = null, currentPlayerIndex, largestArmy, longestRoad }) {
   return (
     <div className={`g-players${hands ? '' : ' g-players-row'}`}>
       {players.map((p, i) => {
@@ -374,7 +374,7 @@ function PlayerList({ players, open, over, hands = false, gaps = null, currentPl
         return (
           <div key={p.id} data-seat={i} className={`g-player${i === currentPlayerIndex ? ' g-player-active' : ''}`} style={{ '--who': p.colour }}>
             <svg className="g-phouse" viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg>
-            <span className="g-pname">{p.name}{ownerLabel && <span className="g-powner"> · {ownerLabel(i)}</span>}</span>
+            <span className="g-pname">{p.name}</span>
             {largestArmy === i && <span className="g-badge"><Icon name="army" label="Largest Army" /></span>}
             {longestRoad === i && <span className="g-badge"><Icon name="road" label="Longest Road" /></span>}
             <span className="g-pstat" title="resource cards"><Icon name="cards" /> {cards}</span>
@@ -436,32 +436,29 @@ function OnlinePanel({ online, players }) {
   }
   return (
     <section className="g-side-section g-online">
-      <strong>{online.code ? `Online · room ${online.code}` : 'Opening a room…'}</strong>
+      <div className="g-online-head">
+        <strong>{online.code ? <>Room <b>{online.code}</b></> : 'Opening a room…'}</strong>
+        {host && online.inviteLink && <button className="g-btn g-btn-primary" onClick={copy}><Icon name="link" size={16} /> {copied ? 'Copied' : 'Copy link'}</button>}
+        {host && <button className="g-btn" onClick={online.onStop} aria-label="Stop playing online" title="Stop playing online">Stop</button>}
+      </div>
       {online.error && <ul className="g-errors"><li>{online.error}</li></ul>}
       {!host && online.status === 'closed' && <ul className="g-errors"><li>Lost the connection to the host.</li></ul>}
-      {host && online.inviteLink && (
-        <div className="g-row">
-          <input className="g-online-link" readOnly value={online.inviteLink} onFocus={e => e.target.select()} aria-label="Invite link" />
-          <button className="g-btn" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
-        </div>
-      )}
       <div className="g-online-seats">
         {players.map((p, i) => {
-          const id = online.seats[i]
+          const id = online.seats[i], act = !host && id === null ? ['Take seat', online.onClaim] : !host && id === online.myId ? ['Leave seat', online.onRelease] : host && id !== null ? ['Take back', online.onReclaim] : null
           return (
-            <div key={p.id} className="g-online-seat">
-              <span className="g-swatch" style={{ background: p.colour }} />
-              <span>{p.name}</span>
-              <span className="g-dim">{owner(i)}</span>
-              {!host && id === null && <button className="g-btn" onClick={() => online.onClaim(i)}>Take seat</button>}
-              {!host && id === online.myId && <button className="g-btn" onClick={() => online.onRelease(i)}>Leave seat</button>}
-              {host && id !== null && <button className="g-btn" onClick={() => online.onReclaim(i)}>Take back</button>}
+            <div key={p.id} className="g-online-seat" style={{ '--who': p.colour }} title={p.name}>
+              <span>{owner(i)}</span>
+              {act && <button className="g-btn" onClick={() => act[1](i)} aria-label={`${act[0]}: ${p.name}`}>{act[0]}</button>}
             </div>
           )
         })}
       </div>
-      <span className="g-dim">{host ? 'Friends open the link, enter a name and take a seat. Seats nobody takes are played here. A VPN such as Cloudflare WARP can stop friends connecting: turn it off while hosting.' : 'Take a seat to play it (one each). Seats nobody takes are played by the host.'}</span>
-      {host && <button className="g-btn" onClick={online.onStop}>Stop playing online</button>}
+      <details className="g-online-help">
+        <summary>{host ? 'How do friends join?' : 'How does this work?'}</summary>
+        <p>{host ? 'They open the link, enter a name and take a seat. Seats nobody takes are played here. A VPN such as Cloudflare WARP can stop friends connecting: turn it off while hosting.' : 'Take a seat to play it (one each). Seats nobody takes are played by the host.'}</p>
+        {host && online.inviteLink && <input className="g-online-link" readOnly value={online.inviteLink} onFocus={e => e.target.select()} aria-label="Invite link" />}
+      </details>
     </section>
   )
 }
@@ -509,7 +506,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const gameState = replaying ? replayStates[replayAt] : game.state
   const [showPips, setShowPips] = useState(false)
   const [message, setMessage] = useState(null)
-  const [tab, setTab] = useState('log')
+  const [tab, setTab] = useState(null) // null: the first there is
   const [why, setWhy] = useState(null) // whose page of "What cost the game?" is open
   // Every state of the game, for that page, the Analysis tab and the turns worth another look.
   const allStates = useMemo(
@@ -909,6 +906,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     () => <GameLog log={game.state.log} shown={logShown} players={game.state.players} onPick={canPick ? openLogLine : null} open={menuOpen} />,
     [game.state.log, logShown, game.state.players, canPick, allStates, menuOpen], // eslint-disable-line react-hooks/exhaustive-deps -- openLogLine only reads these
   )
+  const inLine = parent && !online && !sandbox && !replaying, openTab = tab === 'analysis' ? tab : inLine && tab !== 'log' ? 'line' : 'log'
   const replayPanel = replaying && (
     <ReplayPanel
       dice={gameState.dice?.die1 ? gameState.dice : null}
@@ -1060,13 +1058,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             currentPlayerIndex={gameState.currentPlayerIndex}
             largestArmy={gameState.largestArmy}
             longestRoad={gameState.longestRoad}
-            ownerLabel={ownerLabel}
             hands={replaying && tab !== 'analysis'}
             gaps={cmp && !replaying ? cmp.rows.map(({ line, real }) => line.vp - real.vp) : null}
           />
-          {parent && !online && !sandbox && !replaying && (
-            <WhatIfPanel cmp={cmp} gone={!parentGame} onRetry={onRetry} onParent={onOpenParent} />
-          )}
           {online && <OnlinePanel online={online} players={gameState.players} />}
           {sandbox && (
             <SandboxPanel
@@ -1092,7 +1086,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           )}
           <div className="g-tabs">
             <div className="g-tabbar">
-              <button className={`g-tab${tab === 'log' ? ' g-tab-active' : ''}`} onClick={() => setTab('log')}>
+              {inLine && <button className={`g-tab${openTab === 'line' ? ' g-tab-active' : ''}`} onClick={() => setTab('line')}>What if</button>}
+              <button className={`g-tab${openTab === 'log' ? ' g-tab-active' : ''}`} onClick={() => setTab('log')}>
                 Game Log
               </button>
               {!guest && (
@@ -1101,7 +1096,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
                 </button>
               )}
             </div>
-            {tab === 'log' && logPane}
+            {openTab === 'line' && <WhatIfPanel cmp={cmp} gone={!parentGame} onRetry={onRetry} onParent={onOpenParent} />}
+            {openTab === 'log' && logPane}
             {tab === 'analysis' && history && (
               <>
                 {!online && !sandbox && (

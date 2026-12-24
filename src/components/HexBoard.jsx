@@ -124,7 +124,7 @@ function RoadSlot({ edgeIndex, glow = false }) {
 const Road = memo(function Road({ edgeIndex, colour, faded, clickable, fresh }) {
   const ends = edgeEndpoints(edgeIndex, 0.74), line = fresh === EDGES[edgeIndex][1] ? { x1: ends.x2, y1: ends.y2, x2: ends.x1, y2: ends.y1 } : ends;
   return (
-    <g data-edge={edgeIndex} opacity={faded ? 0.58 : undefined} style={clickable ? { cursor: 'pointer' } : undefined}>
+    <g data-edge={edgeIndex} opacity={faded ? 0.7 : undefined} style={clickable ? { cursor: 'pointer' } : undefined}>
       <g className={fresh === null ? undefined : 'g-laid'}><RoadRim {...line} pathLength={1} /><RoadPiece {...line} colour={colour} /></g>
       {clickable && <line {...line} stroke="transparent" strokeWidth={HIT_STROKE} strokeLinecap="round" />}
     </g>
@@ -196,11 +196,11 @@ const Numbers = memo(function Numbers({ tiles, numbers, hidden, dealt }) {
 
 // The hour's light, [colour, how much of it], on the land and on the sea, and the glow of a low sun from the
 // top left over the land. See `hour` in game/events.js.
-const ON_LAND = [['#e9f4ff', 0.05], ['#fff6dc', 0], ['#ffc14d', 0.05], ['#ff9a4a', 0.07], ['#43307a', 0.2], ['#43307a', 0.14]];
+const ON_LAND = [['#e9f4ff', 0.05], ['#fff6dc', 0], ['#ffc14d', 0.05], ['#ff9a4a', 0.07], ['#43307a', 0.2], ['#43307a', 0.07]];
 const ON_SEA = [['#4fd2d6', 0.12], ['#2a86a8', 0], ['#1c5f94', 0.16], ['#2a4488', 0.32], ['#2c2a6e', 0.46], ['#191a52', 0.5]];
 // A game that did not happen lies in another sea.
 const OtherSea = () => <path className="g-other-sea" d="M-3000,-3000H3000V3000H-3000Z" fill="#7d2f86" fillOpacity={0.42} pointerEvents="none" />;
-const LOW_SUN = [0.05, 0, 0.2, 0.38, 0.46, 0.5];
+const LOW_SUN = [0.05, 0, 0.2, 0.38, 0.46, 0.4];
 const Light = ({ d, light: [colour, much], sun, glow }) => (
   <g pointerEvents="none">
     <path className="g-light" d={d} fill={colour} fillOpacity={much} />
@@ -465,7 +465,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       if (!colour) return null;
       const set = fresh.has(`${cityColour ? 'c' : 's'}${i}`), Building = cityColour ? City : Settlement;
       return (
-        <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`} opacity={stepsBack(colour) ? 0.58 : undefined}>
+        <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`} opacity={stepsBack(colour) ? 0.7 : undefined}>
           {set && VERTEX_TO_HEXES[i].map(h => <path key={h} className="g-bump" d={HEX_PATH} transform={`translate(${HEX_CENTERS[h].cx - x},${HEX_CENTERS[h].cy - y})`} fill="#fff" pointerEvents="none" />)}
           {set && <><ellipse className="g-set-shadow" cx={3} cy={9} rx={17} ry={6} fill="#07141d" pointerEvents="none" /><Dust /></>}
           <g className="g-piece"><g className={set ? 'g-set' : undefined}><Rim city={Boolean(cityColour)} /><Building x={0} y={0} colour={colour} lit={dark && (!count || count.colour === colour)} /></g></g>
@@ -501,6 +501,8 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {/* Its number stays as bright as the others: it counts again the moment the robber leaves. */}
       {robber && art && !dealt && !hidden && board.numbers[robberHex] !== null && <Token cx={tokenAt(board.tiles, robberHex).x} cy={tokenAt(board.tiles, robberHex).y} number={board.numbers[robberHex]} />}
       {roll && <Lift key={`lift ${roll.key}`} board={board} total={roll.total} robberHex={robberHex} clip={clip} hour={hour} />}
+      {/* A whole tile to notice gets its edge drawn, under the pieces, so that its number stays free. */}
+      {[['#15181f', 9], ['#fff', 4.6]].map(([colour, width]) => marks.map(({ hex }) => hex !== undefined && <path key={`${colour} ${hex}`} d={SLAB_PATH} transform={slabAt(hex)} fill="none" stroke={colour} strokeWidth={width} strokeLinejoin="round" pointerEvents="none" />))}
       {/* Gold in a dark setting under a piece: only this game has it. */}
       {[[11, '#0b1c28', 0.85], [7.5, '#ffb52e', 1], [3, '#fff2c4', 1]].map(([out, colour, opacity]) => (
         <g key={out} className="g-halos" fill={colour} stroke={colour} strokeLinecap="round" opacity={opacity} pointerEvents="none">
@@ -528,7 +530,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
         </g>
       )}
       {highlightVertices && <Spots free={free} own={own} />}
-      {/* Rings round what to notice: { vertex }, { edge }, { hex } (the robber), { number: hex } or { port: index }.
+      {/* Rings round what to notice: { vertex }, { edge }, { hex } (its edge), { number: hex } or { port: index }.
           With `piece` and `colour`: what could be built there, as a faint piece. */}
       {marks.map(({ vertex, edge, hex, number, port, piece, colour }, i) => {
         if (piece) return (
@@ -538,13 +540,13 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
               : <><circle cx={VERTICES[vertex].x} cy={VERTICES[vertex].y} r={24} fill="#fff" opacity={0.55} />{piece === 'city' ? <City {...VERTICES[vertex]} colour={colour} /> : <Settlement {...VERTICES[vertex]} colour={colour} />}</>}
           </g>
         );
-        const r = number !== undefined ? 23 : port !== undefined ? 34 : hex !== undefined ? 24 : vertex !== undefined ? 21 : 17;
+        if (hex !== undefined) return null; // its edge is drawn under the pieces
+        const r = number !== undefined ? 23 : port !== undefined ? 34 : vertex !== undefined ? 21 : 17;
         const [a, b] = edge !== undefined ? EDGES[edge].map(v => VERTICES[v]) : [];
         const { x, y } = vertex !== undefined ? VERTICES[vertex]
           : a ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
             : port !== undefined ? ports[port]
-            : number !== undefined ? tokenAt(board.tiles, number)
-            : robberAt(hex);
+            : tokenAt(board.tiles, number);
         return (
           <g key={i} fill="none" pointerEvents="none">
             <circle cx={x} cy={y} r={r} stroke="#15181f" strokeWidth={7} />

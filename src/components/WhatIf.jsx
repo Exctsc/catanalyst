@@ -42,16 +42,6 @@ export function Change({ real, line }) {
   return <i className={`g-change ${d > 0 ? 'g-up' : 'g-down'}`}>{d > 0 ? `+${d}` : `−${-d}`}</i>
 }
 
-function Split({ split }) {
-  if (!split) return null
-  return (
-    <div className="g-split">
-      <span><b>{split.turn ? `Real game, turn ${split.turn}` : 'Real game'}</b>{split.realTurn}</span>
-      <span><b>What if</b>{split.lineTurn}</span>
-    </div>
-  )
-}
-
 // Over the sea beside the island: this is not the real game, and the way to see the two next to each other.
 export function WhatIfSign({ sameDice, onCompare }) {
   return (
@@ -80,8 +70,8 @@ export function WhatIfPanel({ cmp, gone, onRetry, onParent }) {
   const left = cmp.dice.slice(cmp.rolled), apart = cmp.rows.flatMap(({ changes }, i) => (changes.length ? [{ player: cmp.lineState.players[i], changes }] : []))
   return (
     <div className="g-side-section g-whatif">
-      <strong>Cards, against the real game</strong>
-      {apart.length ? (
+      <strong>{apart.length ? 'Cards, against the real game' : 'Same cards as the real game so far'}</strong>
+      {apart.length > 0 && (
         <ul className="g-gaps">
           {apart.map(({ player, changes }) => (
             <li key={player.id}>
@@ -90,11 +80,10 @@ export function WhatIfPanel({ cmp, gone, onRetry, onParent }) {
             </li>
           ))}
         </ul>
-      ) : <span className="g-dim">Everyone holds the same as there, so far.</span>}
+      )}
       {cmp.since && cmp.since.all > cmp.since.same && (
         <span>{cmp.since.all === 1 ? 'The turn since then did not go' : `${cmp.since.same || 'None'} of the ${cmp.since.all} turns since then went`} as in the real game, so this gap is not from that one move alone.</span>
       )}
-      <Split split={cmp.split} />
       {cmp.sameDice && (
         <>
           <span className="g-dim">

@@ -1,6 +1,6 @@
 // What held a player back: facts about a game, each checked against a second way of counting.
 import { replay, newGame, applyAction, dispatch, legalSpots, BUILD_COSTS } from '../src/game/engine.js';
-import { reasons, countedFrom } from '../src/game/reasons.js';
+import { reasons, countedFrom, setBack } from '../src/game/reasons.js';
 import { tradesFor } from '../src/game/moments.js';
 import { finish } from '../src/game/finish.js';
 import { whatIf } from '../src/game/whatif.js';
@@ -252,6 +252,32 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   const gone = states[at].players[1].settlements[0]?.intersectionIndex ?? states[at].players[1].cities[0].intersectionIndex;
   const moved = run(game, [edit({ op: 'setBuilding', player: 1, vertex: gone, kind: null }), edit({ op: 'resume' })]);
   check('with a building put or taken by hand it counts from there, and says so', countedFrom(replay(moved.options, moved.actions).states, moved.actions) === states[at].turn && kindOf(reasonsOf(moved, 0), 'dice').length === 0);
+}
+// What set a player back, against the one who won; the rest is told too, but not as a reason.
+{
+  const slow = all => ({ kind: 'slow', all }), robber = all => ({ kind: 'robber', all }), dice = off => ({ kind: 'dice', all: off.map(n => ({ got: 50 + n, expected: 50 })) });
+  check('slower to build than the winner: it counts', setBack(slow([9, 4, 6, 5]), 0, 1) && setBack(slow([null, 4, 6, 5]), 0, 1));
+  check('quicker than the winner: it does not', !setBack(slow([6, 5, 9, 13]), 0, 3) && !setBack(slow([6, 5, 9, null]), 0, 3));
+  check('nobody has won yet: against the quickest', setBack(slow([6, 5, 9, 13]), 0, null));
+  check('fewer cards than average, and than the winner: it counts', setBack(dice([-5, 2, 0, 0]), 0, 1));
+  check('more than average, or no worse than the winner: it does not', !setBack(dice([12, 14, 0, 0]), 0, 1) && !setBack(dice([-3, -8, 0, 0]), 0, 1) && !setBack(dice([-0.3, 9, 0, 0]), 0, 1));
+  check('more lost to the robber than the winner: it counts', setBack(robber([24, 6, 21, 15]), 0, 1));
+  check('less than the winner lost: it does not', !setBack(robber([8, 52, 2, 29]), 0, 1) && !setBack(robber([8, 8, 2, 29]), 0, 1));
+  check('all else that is found counts', ['end', 'missed', 'chance', 'short', 'missing', 'finish'].every(kind => setBack({ kind }, 0, 1)));
+}
+// Where the robber stood when it kept cards back.
+{
+  let same = true, on = true, some = 0;
+  for (let seed = 40; seed < 52; seed++) {
+    const g = playGame({ seed, diceMode: 'random' }), { states } = replay(g.options, g.actions);
+    for (let who = 0; who < 4; who++) for (const r of kindOf(reasons(states, g.actions, who), 'robber')) {
+      some += r.hexes.length;
+      if (r.hexes.reduce((sum, h) => sum + h.n, 0) !== r.blocked) same = false;
+      if (r.hexes.some(({ hex }) => !VERTEX_TO_HEXES.some((hs, v) => hs.includes(hex) && [...g.state.players[who].settlements, ...g.state.players[who].cities].some(b => b.intersectionIndex === v)))) on = false;
+    }
+  }
+  check(`the robber's hexes add up to the cards it kept back (${some} hexes)`, same && some > 10);
+  check('and the player had a building on each', on);
 }
 check('a game in its setup has none', reasons(replay(newGame({ seed: 1 }).options, []).states, [], 0).length === 0);
 

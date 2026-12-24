@@ -24,6 +24,7 @@ export default function Flights({ board, news, open }) {
     const svg = board.current?.querySelector('.g-island'), still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!cards.length || !svg) return
     const toScreen = ({ x, y }) => new DOMPoint(x, y).matrixTransform(svg.getScreenCTM())
+    const big = window.innerWidth <= 720 ? 1.1 : 1.7 // a stolen card, held up to be seen
     const flights = [...box.current.children].map((el, i) => {
       const card = cards[i], to = place(card.to, card.resource), from = card.from === undefined ? null : place(card.from, card.resource)
       if (!to || (card.from !== undefined && !from)) return null
@@ -33,8 +34,8 @@ export default function Flights({ board, news, open }) {
       const at = ({ x, y }, more) => `translate3d(${x}px, ${y}px, 0) ${more}`, high = { x: (start.x + end.x) / 2, y: Math.min(start.y, end.y) - 60 }
       const run = el.animate(from ? [
         { transform: at(start, 'scale(0.5)'), opacity: 0 },
-        { transform: at(high, 'scale(1.7) rotate(-6deg)'), opacity: 1, offset: 0.35, easing: 'ease-in-out' },
-        { transform: at(high, 'scale(1.7) rotate(4deg)'), opacity: 1, offset: 0.62, easing: 'cubic-bezier(0.6, 0, 0.8, 0.5)' },
+        { transform: at(high, `scale(${big}) rotate(-6deg)`), opacity: 1, offset: 0.35, easing: 'ease-in-out' },
+        { transform: at(high, `scale(${big}) rotate(4deg)`), opacity: 1, offset: 0.62, easing: 'cubic-bezier(0.6, 0, 0.8, 0.5)' },
         { transform: at(end, 'scale(0.45)'), opacity: 0.9 },
       ] : [
         { transform: at(start, 'scale(0.3)'), opacity: 0, easing: 'cubic-bezier(0.1, 0.8, 0.3, 1)' },

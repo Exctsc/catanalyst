@@ -56,7 +56,8 @@ function lastPoint(states, actions, player, start) {
 //   slow     { turn, best: { player, turn }, all }  first new settlement or city (null: none), against the quickest; `all`: everyone's
 //   dice     { got, expected, winner }  cards from rolls, against what their numbers bring on average, and the
 //            same for the winner as { player, got, expected } (null if there is none, or it is them); `all`: everyone's
-//   robber   { stolen, blocked, most, all }  cards taken, cards the robber's hex kept back, whether nobody lost more, and what everyone lost
+//   robber   { stolen, blocked, hexes, most, all }  cards taken, cards the robber's hex kept back, on which `hexes` as { hex, n },
+//            whether nobody lost more, and what everyone lost
 export function reasons(states, actions, player) {
   const start = startOf(states, actions);
   if (start < 0) return [];
@@ -102,7 +103,7 @@ export function reasons(states, actions, player) {
 
   let rolls = 0;
   const got = states[0].players.map(() => 0), expected = states[0].players.map(() => 0);
-  const stolen = states[0].players.map(() => 0), blocked = states[0].players.map(() => 0);
+  const stolen = states[0].players.map(() => 0), blocked = states[0].players.map(() => 0), kept = new Map(); // hex -> cards kept from this player
   actions.forEach((a, i) => {
     const before = states[i], after = states[i + 1];
     if (i < start || !after) return;
@@ -116,7 +117,9 @@ export function reasons(states, actions, player) {
       if (TILE_TO_RESOURCE[before.board.tiles[hex]] && before.board.numbers[hex] === after.dice?.total) {
         before.players.forEach((p, n) => {
           const there = list => list.filter(b => VERTEX_TO_HEXES[b.intersectionIndex].includes(hex)).length;
-          blocked[n] += there(p.settlements) + 2 * there(p.cities);
+          const owed = there(p.settlements) + 2 * there(p.cities);
+          blocked[n] += owed;
+          if (n === player && owed) kept.set(hex, (kept.get(hex) ?? 0) + owed);
         });
       }
     }
@@ -125,6 +128,15 @@ export function reasons(states, actions, player) {
   const dice = n => ({ got: got[n], expected: expected[n] });
   if (rolls) out.push({ kind: 'dice', ...dice(player), winner: winner === null ? null : { player: winner, ...dice(winner) }, all: got.map((_, n) => dice(n)) });
   const lost = stolen.map((n, i) => n + blocked[i]);
-  if (lost[player]) out.push({ kind: 'robber', stolen: stolen[player], blocked: blocked[player], most: lost[player] === Math.max(...lost), all: lost });
+  if (lost[player]) out.push({ kind: 'robber', stolen: stolen[player], blocked: blocked[player], hexes: [...kept].map(([hex, n]) => ({ hex, n })), most: lost[player] === Math.max(...lost), all: lost });
   return out;
+}
+
+// Whether a fact set this player back, against the one who won (null: nobody yet). What did not is no reason for a
+// loss: better dice than the winner's, or fewer cards lost to the robber.
+export function setBack({ kind, all }, player, winner) {
+  if (kind === 'slow') return winner === null || all[player] === null || (all[winner] !== null && all[player] > all[winner]);
+  if (kind === 'dice') { const off = i => Math.round(all[i].got - all[i].expected); return off(player) < 0 && (winner === null || off(player) < off(winner)); }
+  if (kind === 'robber') return winner === null ? all[player] === Math.max(...all) : all[player] > all[winner];
+  return true;
 }
