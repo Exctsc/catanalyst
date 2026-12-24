@@ -1,9 +1,7 @@
-import { Fragment, useEffect, useMemo, useState, useRef } from 'react'
+import { Fragment, useEffect, useState, useRef } from 'react'
 import { City, Settlement, RoadIcon, DevCardIcon, Robber } from './BoardArt'
 import { MiniCard } from './Cards'
-import { reasons, countedFrom, startOf } from '../game/reasons'
-import { finish } from '../game/finish'
-import { ownEnds, setUpAt } from '../game/earlier'
+import { countedFrom } from '../game/reasons'
 import { lineSteps, lineText, lineMarks, oddsText } from '../game/lineWords'
 
 const byTrading = trades => (trades ? ` by trading ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}` : '')
@@ -136,13 +134,14 @@ function Earlier({ early, state, player, onOpen }) {
 }
 
 // What was looked through when no sure win was found, so that silence is not mistaken for a verdict.
-function Searched({ turns, unsure, player }) {
+function Searched({ turns, unsure, early, cut, player }) {
   return (
     <div className="g-moment" style={{ borderColor: player.colour }}>
       <span className="g-moment-pictures"><span className="g-moment-lost">🔍</span></span>
       <span>
         <b>{unsure.length ? `Not sure about turn ${unsure.join(', ')}` : 'Never had a sure win in one turn'}</b>
         {unsure.length ? `Too many ways to play ${unsure.length > 1 ? 'them' : 'it'} to try them all. In the other ${turns - unsure.length} turns there was no sure win` : `All ${turns} turns tried, with every build, bank trade and card they held`}. Trades with other players are not counted.
+        {early === undefined ? <i className="g-thinking"> Now one turn further back…</i> : early === null && (cut ? ' One turn further back there were too many lines to try them all, so not sure about that.' : ' One turn further back, on the same dice, none was found either.')}
       </span>
     </div>
   )
@@ -204,33 +203,28 @@ function reasonWords(r, who, players, from) {
   ]
 }
 
+// What a worker finds out about one player's game: { list, early }. `list` is null until it is
+// there; `early` undefined while it is still looked for, null if there is none.
+const NOTHING = { list: null, early: undefined }
+function useVerdict(game, who) {
+  const [found, setFound] = useState(null)
+  useEffect(() => {
+    if (who === null) return
+    const worker = new Worker(new URL('../game/verdict.worker.js', import.meta.url), { type: 'module' })
+    worker.onmessage = ({ data }) => setFound(was => ({ ...(was?.game === game && was.who === who ? was : { ...NOTHING, game, who }), ...data }))
+    worker.postMessage({ game: { options: game.options, actions: game.actions }, who })
+    return () => worker.terminate()
+  }, [game, who])
+  return found?.game === game && found.who === who ? found : NOTHING
+}
+
 // What held one player back, then their turns worth another look. A press opens the replay there.
 export default function Moments({ game, states, moments, players, onOpen }) {
   const { actions } = game
   const [who, setWho] = useState(null)
   const section = useRef(null)
   const list = moments.filter(m => m.player === who)
-  const why = useMemo(() => {
-    if (who === null) return []
-    // Their own missed win first, then the winner's.
-    const all = reasons(states, game.actions, who), won = finish(game, states, who), first = all.filter(r => r.kind === 'end' || r.kind === 'missed')
-    return [...first, ...(won ? [{ kind: 'finish', ...won }] : []), ...all.filter(r => !first.includes(r))]
-  }, [states, game, who])
-  // One turn further back takes longer: it comes in when it is ready.
-  const [early, setEarly] = useState(null) // { of: why, found }
-  const looks = why.some(r => r.kind === 'searched')
-  useEffect(() => {
-    if (!looks) return
-    // A turn at a time, so the page stays quick meanwhile.
-    const from = startOf(states, game.actions), ends = ownEnds(game, states, who, from), work = { left: 9000 }
-    let timer = setTimeout(function look() {
-      const found = ends.length ? setUpAt(game, states, who, ends.shift(), from, work) : null
-      if (found) setEarly({ of: why, found })
-      else if (ends.length && work.left > 0) timer = setTimeout(look, 0)
-    }, 60)
-    return () => clearTimeout(timer)
-  }, [looks, why, game, states, who])
-  const hindsight = early?.of === why ? early.found : null
+  const { list: why, early, cut } = useVerdict(game, who)
   const from = who === null ? null : countedFrom(states, actions)
   return (
     <div className="g-side-section" ref={section}>
@@ -244,12 +238,13 @@ export default function Moments({ game, states, moments, players, onOpen }) {
         ))}
       </div>
       {from !== null && <span className="g-dim">Counted from turn {from}, where the position was set up by hand.</span>}
-      {why.map((r, i) => {
+      {who !== null && !why && <span className="g-dim g-thinking" role="status">Going through every turn…</span>}
+      {why?.map((r, i) => {
         if (r.kind === 'missed' || r.kind === 'chance') return <Win key={i} kind={r.kind} r={r} state={states[r.index]} player={players[who]} onOpen={onOpen} />
         if (r.kind === 'searched') return (
           <Fragment key={i}>
-            <Searched {...r} player={players[who]} />
-            {hindsight && <Earlier early={hindsight} state={states[hindsight.index]} player={players[who]} onOpen={onOpen} />}
+            <Searched {...r} early={early} cut={cut} player={players[who]} />
+            {early && <Earlier early={early} state={states[early.index]} player={players[who]} onOpen={onOpen} />}
           </Fragment>
         )
         const [picture, fact, more] = reasonWords(r, who, players, from)
@@ -258,8 +253,8 @@ export default function Moments({ game, states, moments, players, onOpen }) {
           ? <button key={i} className="g-moment" style={{ borderColor: players[who].colour }} onClick={() => onOpen(r.index, cornersOf(r) ?? hexesOf(r, players))}>{body}<span className="g-moment-go" aria-hidden="true">›</span></button>
           : <div key={i} className="g-moment" style={{ borderColor: players[who].colour }}>{body}</div>
       })}
-      {who !== null && <strong>{list.length ? 'Turns worth another look' : 'No single turn stands out'}</strong>}
-      {list.map(m => {
+      {why && <strong>{list.length ? 'Turns worth another look' : 'No single turn stands out'}</strong>}
+      {why && list.map(m => {
         const words = m.kinds.map(k => WORDS[k.kind](k)).join(', ')
         return (
           <button key={m.index} className="g-moment" style={{ borderColor: players[who].colour }} onClick={() => onOpen(m.index)}>

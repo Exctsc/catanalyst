@@ -1,6 +1,7 @@
 // One turn further back: a turn played another way, and the next one wins, on the real dice.
 import { newGame, applyAction, dispatch, replay } from '../src/game/engine.js';
 import { setUpWin } from '../src/game/earlier.js';
+import { verdictParts } from '../src/game/verdict.js';
 import { missedWins } from '../src/game/winline.js';
 import { whatIf, playReal } from '../src/game/whatif.js';
 import { vpCardCount } from '../src/game/gameActions.js';
@@ -107,6 +108,21 @@ const roll = { type: 'roll' }, end = { type: 'endTurn' };
   if (wrong.length) console.log(wrong.slice(0, 8).join('\n'));
   check(`every one played out wins, and the slow way finds none sooner (${found} of ${games} games)`, wrong.length === 0 && found > 2);
   console.log(`  ${Math.round(ms / games)} ms a game, at most ${Math.round(slowest)}`);
+}
+
+// The pieces a worker posts: the list at once, then the turn before if there was no sure win.
+{
+  let ended = 0, right = true;
+  for (let seed = 1; seed <= 6; seed++) {
+    const memo = {};
+    let game = newGame({ seed, diceMode: 'random' });
+    for (let a; game.actions.length < 4000 && (a = chooseAction(game.state, memo));) game = applyAction(game, a);
+    const who = (game.state.winner + 1) % 4, parts = [...verdictParts({ options: game.options, actions: game.actions }, who)];
+    const kinds = parts[0].list.map(r => r.kind);
+    ended++;
+    right &&= kinds[0] === 'end' && kinds.indexOf('finish') === (kinds.includes('missed') ? 2 : 1) && parts.length === (kinds.includes('missed') ? 1 : 2) && (parts.length === 1 || 'early' in parts[1]);
+  }
+  check(`the verdict comes in its order (${ended})`, right && ended === 6);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

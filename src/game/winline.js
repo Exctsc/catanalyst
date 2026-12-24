@@ -227,7 +227,7 @@ function searcher(state, limit, work = null) {
   // Year of Plenty: two cards picked as they are needed, or each pair tried if the bank is short.
   const PLENTY = { type: 'playYearOfPlenty', player: me };
   function* plenty(n) {
-    if (n.bank.every(x => x > 1)) { yield step(n, { wild: 2 }, [PLENTY]); return; }
+    if (n.bank.every(x => x > 1)) { yield step(n, { wild: n.wild + 2 }, [PLENTY]); return; }
     for (let a = 0; a < 5; a++) for (let b = a; b < 5; b++) {
       const hand = [...n.hand], bank = [...n.bank];
       for (const r of [a, b]) if (bank[r] > 0) { bank[r]--; hand[r]++; }
@@ -281,86 +281,43 @@ export function twoTurns(state, made, check, work) {
 //   { odds: null }                      not sure: too many lines to look at them all
 // `real`: with the luck this game really had, so a chance counts only if it would have come.
 // `chances`: whether to look for those at all. `work`: { left }, positions several searches share.
-export function bestWin(state, { limit = 6000, real = false, chances = true, work = null } = {}) {
+export function bestWin(state, options = {}) {
+  const { limit = 6000, real = false, chances = true, work = null } = options;
   if (state.phase !== 'play' || state.winner !== null || state.hidden) return null;
-  const find = searcher(state, limit, work), { me, player, start, points, step } = find;
-  const rolled = state.dice !== null, playable = t => !state.devCardPlayedThisTurn && !state.roadBuilding && !state.robber && player.devCards.some(c => c.type === t && !c.newlyBought);
-  const held = total(start.hand);
+  const find = searcher(state, limit, work), { me, start, points } = find;
   // Nothing that costs four cards or more, and no award, brings it to ten.
-  if (points(start) + 2 * (start.holder !== me) + 2 * (start.army !== me) + Math.floor((held + 20) / 3) < 10) return null;
-  const play = line => { const end = line.reduce((s, a) => (typeof s === 'string' ? s : dispatch(s, a)), state); return typeof end !== 'string' && end.winner === me; };
-  let unsure = false;
-  const done = (win, more) => (play(win) ? { odds: 1, line: win, ...more } : (unsure = true, null)); // the rules have the last word
+  if (points(start) + 2 * (start.holder !== me) + 2 * (start.army !== me) + Math.floor((total(start.hand) + 20) / 3) < 10) return null;
+  if (state.robber?.stage === 'discard') return state.robber.pending.join() === String(me) ? afterDiscard(state, find, options) : null;
+  if (state.robber) return afterRobber(state, find, options);
 
-  // Own cards to throw away first, once everyone else has: every way to do it.
-  if (state.robber?.stage === 'discard') {
-    if (state.robber.pending.join() !== String(me)) return null;
-    const move = moveTo(state, robberSpots(state, me), me);
-    const starts = discards(start.hand, state.robber.required[me]).map(out => step(start, { hand: start.hand.map((n, r) => n - out[r]), bank: start.bank.map((n, r) => n + out[r]) }, [{ type: 'discard', player: me, cards: Object.fromEntries(RES.map((r, i) => [r, out[i]]).filter(([, n]) => n)) }, ...move]));
-    const win = find.shortest(starts, true);
-    return win && (win === TOO_MANY ? { odds: null } : done(find.lineTo(win)) ?? { odds: null });
-  }
-
-  // The robber to move, now or after a knight.
-  const robber = playable('knight') || state.robber ? (() => {
-    const knight = !state.robber, played = player.knightsPlayed + (knight ? 1 : 0), best = Math.max(0, ...state.players.filter((_, i) => i !== me).map(p => p.knightsPlayed));
-    const army = !knight ? start.army : start.army === me || (played >= 3 && (start.army === null ? played > best : played > state.players[start.army].knightsPlayed)) ? me : start.army;
-    return { knight, base: step(start, { army }, knight ? [{ type: 'playKnight', player: me }] : []) };
-  })() : null;
-  const spots = robber ? robberSpots(state, me) : null;
-
-  const starts = state.robber ? [] : [start];
-  if (playable('roadBuilding')) starts.push(step(start, { free: 2 }, [{ type: 'playRoadBuilding', player: me }]));
-  if (rolled && playable('yearOfPlenty')) {
-    if (start.bank.some(n => n < 2)) starts.push({ ...start, late: true });
-    else starts.push(...find.plenty(start));
-  }
-  if (robber) {
-    const after = points(robber.base) >= 10 ? robber.base : robber.base.army === me || state.robber ? step(robber.base, {}, moveTo(state, spots, me)) : null;
-    if (after && (rolled || points(after) >= 10)) starts.push(after);
-  }
+  const rolled = state.dice !== null, playable = t => canPlay(state, me, t);
+  let unsure = false, chance = null;
+  // The rules have the last word.
+  const sure = (line, more) => (wins(state, line, me) ? { odds: 1, line, ...more } : (unsure = true, null));
+  const starts = openings(state, find, start, rolled);
   const win = find.shortest(starts, rolled);
-  if (win && win !== TOO_MANY) { const sure = done(find.lineTo(win)); if (sure) return sure; }
   if (win === TOO_MANY) unsure = true;
+  else if (win) { const w = sure(find.lineTo(win)); if (w) return w; }
 
-  const taken = RES.map(r => total(state.players.map((p, i) => (i === me ? 0 : p.resources[r]))));
-  const monopolies = rolled && playable('monopoly') ? RES.flatMap((r, i) => (taken[i] ? [step(start, { hand: start.hand.map((n, k) => (k === i ? n + taken[k] : n)) }, [{ type: 'playMonopoly', player: me, resource: r }])] : [])) : [];
+  if (playable('knight')) {
+    const knight = { type: 'playKnight', player: me }, after = dispatch(state, knight), w = after.winner === me ? { odds: 1, line: [] } : bestWin(after, options);
+    if (w?.odds === 1) return real ? w : { ...w, line: [knight, ...w.line] };
+    if (w?.odds === null) unsure = true;
+    else if (w) chance = { ...w, line: [knight, ...w.line] };
+  }
+
+  const monopolies = rolled && playable('monopoly') ? monopolyFrom(state, find, start) : [];
   if (monopolies.length) {
     const w = find.shortest(monopolies, rolled);
-    if (w && w !== TOO_MANY) { const line = find.lineTo(w), sure = done(line, { counted: { resource: line[0].resource, n: taken[RES.indexOf(line[0].resource)] } }); if (sure) return sure; }
     if (w === TOO_MANY) unsure = true;
+    else if (w) { const line = find.lineTo(w), { resource } = line[0], won = sure(line, { counted: { resource, n: takenBy(state, me)[RES.indexOf(resource)] } }); if (won) return won; }
   }
 
-  // No sure win. The best chance: a stolen card, or dev cards. The search for one is short:
-  // it is called the best one found, not the best there is.
-  if (!chances && !robber) return unsure ? { odds: null } : null;
-  let chance = null;
-  const better = c => { if (c.odds > (chance?.odds ?? 0) + 1e-9) chance = c; };
-  if (robber && rolled) {
-    const with1 = RES.map((_, r) => {
-      if (![...spots.values()].some(({ victim }) => victim !== null && state.players[victim].resources[RES[r]] > 0)) return null;
-      const w = find.shortest([step(robber.base, { hand: robber.base.hand.map((n, k) => (k === r ? n + 1 : n)), bank: robber.base.bank }, [])], true);
-      if (w === TOO_MANY) unsure = true;
-      return w === TOO_MANY ? null : w;
-    });
-    for (const [victim, { hex }] of spots) {
-      if (victim === null) continue;
-      const hand = RES.map(r => state.players[victim].resources[r]), good = RES.flatMap((_, r) => (hand[r] && with1[r] ? [r] : []));
-      if (real) { if (good.includes(stolenFrom(state, robber.knight, hex, victim, me))) return { odds: 1, real }; continue; }
-      if (!good.length) continue;
-      // Whichever card wins: the line goes on with the one it really is. Else with the likeliest.
-      const sure = total(good.map(r => hand[r])) === total(hand), likely = sure ? stolenFrom(state, robber.knight, hex, victim, me) : good.reduce((a, b) => (hand[b] > hand[a] ? b : a));
-      const move = state.robber?.stage === 'steal' ? [] : [{ type: 'moveRobber', player: me, hex }];
-      const line = [...find.lineTo(robber.base), ...move, { type: 'steal', player: me, victim }, ...find.lineTo(with1[likely]).slice(find.lineTo(robber.base).length)];
-      better({ odds: sure ? 1 : total(good.map(r => hand[r])) / total(hand), line, gamble: { kind: 'steal', victim, cards: good.map(r => RES[r]), card: RES[likely] } });
-    }
-    if (chance?.odds === 1) return play(chance.line) ? chance : { odds: null };
-  }
-  if (chances && rolled && (real || !state.robber) && !state.roadBuilding && state.devCardDeck.length) {
+  // No sure win. The best chance with dev cards: the search for it is short, so it is called
+  // the best one found, not the best there is.
+  if (chances && rolled && !state.roadBuilding && state.devCardDeck.length) {
     const unseen = [...state.devCardDeck, ...state.players.flatMap((p, i) => (i === me ? [] : p.devCards.map(c => c.type)))], good = unseen.filter(t => t === 'victoryPoint').length;
-    // With the real luck a card stolen or taken can pay for the card that wins.
-    const thefts = !real || !robber ? [] : [...spots.values()].filter(x => x.victim !== null).flatMap(({ victim, hex }) => { const r = stolenFrom(state, robber.knight, hex, victim, me); return r < 0 ? [] : [step(robber.base, { hand: robber.base.hand.map((n, k) => (k === r ? n + 1 : n)) }, [])]; });
-    const w = good && searcher(state, real ? limit : 700).shortest([...starts, ...(real ? [...monopolies, ...thefts] : [])], true, n => {
+    const w = good && searcher(state, real ? limit : 700, work).shortest([...starts, ...(real ? monopolies : [])], true, n => {
       const need = 10 - points(n);
       let most = 0;
       while (most < state.devCardDeck.length && tradesNeeded(n.hand, COST.card.map(x => x * (most + 1)), n.rates, n.wild) < Infinity) most++;
@@ -369,21 +326,107 @@ export function bestWin(state, { limit = 6000, real = false, chances = true, wor
       const odds = atLeast(need, most, good, unseen.length);
       if (odds <= (chance?.odds ?? 0) + 1e-9) return;
       const [paid] = payments(n.hand, n.bank, COST.card.map(x => x * most), n.rates, n.wild);
-      if (paid) better({ odds, line: [...find.lineTo({ ...n, picks: [...n.picks, ...paid.picks] }), ...paid.trades.map(([give, get]) => ({ type: 'bankTrade', player: me, give: RES[give], receive: RES[get] })), ...Array(most).fill({ type: 'buyDevCard', player: me })], gamble: { kind: 'card', n: most, need } });
+      if (paid) chance = { odds, line: [...find.lineTo({ ...n, picks: [...n.picks, ...paid.picks] }), ...paid.trades.map(([give, get]) => ({ type: 'bankTrade', player: me, give: RES[give], receive: RES[get] })), ...Array(most).fill({ type: 'buyDevCard', player: me })], gamble: { kind: 'card', n: most, need } };
     });
     if (real && w === TOO_MANY) unsure = true;
   }
   if (real && chance) return chance;
   if (unsure) return { odds: null };
-  if (!chances) return null;
-  return chance && { ...chance, was: wins(state, chance.line, me) };
+  return chances && chance ? { ...chance, was: wins(state, chance.line, me) } : null;
 }
 
+const canPlay = (state, me, type) => !state.devCardPlayedThisTurn && !state.roadBuilding && state.players[me].devCards.some(c => c.type === type && !c.newlyBought);
+const takenBy = (state, me) => RES.map(r => total(state.players.map((p, i) => (i === me ? 0 : p.resources[r]))));
+
+// A position as it is, or after a card that brings no luck with it.
+function openings(state, find, from, rolled) {
+  const { me, step } = find, starts = [from];
+  if (canPlay(state, me, 'roadBuilding')) starts.push(step(from, { free: 2 }, [{ type: 'playRoadBuilding', player: me }]));
+  if (rolled && canPlay(state, me, 'yearOfPlenty')) {
+    if (from.bank.some(n => n < 2)) starts.push({ ...from, late: true });
+    else starts.push(...find.plenty(from));
+  }
+  return starts;
+}
+function monopolyFrom(state, { me, step }, from) {
+  const taken = takenBy(state, me);
+  return RES.flatMap((resource, i) => (taken[i] ? [step(from, { hand: from.hand.map((n, r) => (r === i ? n + taken[r] : n)) }, [{ type: 'playMonopoly', player: me, resource }])] : []));
+}
+
+// With a seven's robber and a knight still to play: could it win if the thief picked both cards and
+// the knight brought the Largest Army? If not, there is no need to try them one by one.
+const hopeful = (state, find, from) => find.shortest(from.flatMap(n => [...openings(state, find, { ...n, wild: 1 }, true), ...(canPlay(state, find.me, 'monopoly') ? monopolyFrom(state, find, { ...n, wild: 1 }) : []), { ...n, wild: 2, army: find.me }]), true) !== null;
+
+// The robber to move, after a seven or a knight: every player to steal from, and every card it
+// may be. It is a sure win only if each of them wins.
+function afterRobber(state, find, options) {
+  const { real = false, chances = true } = options, { me } = find, stealing = state.robber.stage === 'steal', knight = canPlay(state, me, 'knight');
+  if (knight && !chances && !real && !hopeful(state, find, [find.start])) return null;
+  const spots = [...robberSpots(state, me, knight)].sort((a, b) => lead(state, b) - lead(state, a)), known = new Map();
+  const place = ({ victim, hex }) => [...(stealing ? [] : [{ type: 'moveRobber', player: me, hex }]), ...(victim === null ? [] : [{ type: 'steal', player: me, victim }])];
+  // With this card stolen, or none that matters (-1).
+  const holding = ({ victim, hex }, r, how) => {
+    const key = `${canPlay(state, me, 'monopoly') && r >= 0 ? victim : ''}|${r}|${knight ? hex : ''}`;
+    if (!known.has(key)) known.set(key, bestWin({ ...state, robber: null, robberHex: hex, players: state.players.map((p, i) => (r >= 0 && (i === me || i === victim) ? { ...p, resources: { ...p.resources, [RES[r]]: p.resources[RES[r]] + (i === me ? 1 : -1) } } : p)) }, how));
+    return known.get(key);
+  };
+  let unsure = false, chance = null;
+  if (real) {
+    for (const spot of spots) {
+      const w = bestWin(place(spot).reduce(dispatch, state), options);
+      if (w?.odds === 1) return { odds: 1, real };
+      if (w) unsure = true;
+    }
+    return unsure ? { odds: null } : null;
+  }
+  // First without counting on the card, then with it.
+  for (const spot of knight ? spots : spots.slice(0, 1)) {
+    const w = holding(spot, -1, options), line = w?.line && [...place(spot), ...w.line];
+    if (w?.odds === 1 && wins(state, line, me)) return { ...w, line };
+    if (w?.odds === null) unsure = true;
+    else if (w?.odds < 1 && w.odds > (chance?.odds ?? 0)) chance = { ...w, line };
+  }
+  for (const spot of spots) {
+    if (spot.victim === null) continue;
+    const hand = RES.map(r => state.players[spot.victim].resources[r]), won = RES.map((_, r) => (hand[r] ? holding(spot, r, { ...options, chances: false }) : null));
+    if (won.some(w => w?.odds === null)) unsure = true;
+    const good = RES.flatMap((_, r) => (won[r]?.odds === 1 ? [r] : []));
+    if (!good.length) continue;
+    // Whichever card wins: the line goes on with the one it really is. Else with the likeliest.
+    const odds = total(good.map(r => hand[r])) / total(hand), card = odds === 1 ? stolenFrom(state, spot, me) : good.reduce((a, b) => (hand[b] > hand[a] ? b : a));
+    const w = { ...won[card], odds, line: [...place(spot), ...(won[card]?.line ?? [])] };
+    if (odds === 1) { if (wins(state, w.line, me)) return w; unsure = true; }
+    else if (odds > (chance?.odds ?? 0)) chance = { ...w, gamble: { kind: 'steal', victim: spot.victim, cards: good.map(r => RES[r]), card: RES[card] } };
+  }
+  if (unsure) return { odds: null };
+  return chances && chance ? { ...chance, was: wins(state, chance.line, me) } : null;
+}
+
+// Own cards to throw away first, once everyone else has: every way to do it.
+function afterDiscard(state, find, options) {
+  const { me, start, step } = find, work = options.work ?? { left: 2 * (options.limit ?? 6000) }, spots = robberSpots(state, me);
+  const ways = discards(start.hand, state.robber.required[me]).map(out => ({ type: 'discard', player: me, cards: Object.fromEntries(RES.map((r, i) => [r, out[i]]).filter(([, n]) => n)) }));
+  const from = (act, r = -1) => step(start, { hand: start.hand.map((n, i) => n - (act.cards[RES[i]] ?? 0) + (i === r)), bank: start.bank.map((n, i) => n + (act.cards[RES[i]] ?? 0)) }, [act]);
+  // All of them at once, holding one card more or not: a quick no for nearly every hand.
+  const some = r => ways.flatMap(act => { const n = from(act, r); return [...openings(state, find, n, true), ...(canPlay(state, me, 'monopoly') ? monopolyFrom(state, find, n) : [])]; });
+  const possible = r => find.shortest(some(r), true) !== null;
+  const hope = options.real || (canPlay(state, me, 'knight') && hopeful(state, find, ways.map(act => from(act)))) || possible(-1) || [...spots].some(({ victim }) => victim !== null && RES.every((res, r) => !state.players[victim].resources[res] || possible(r)));
+  if (!hope) return null;
+  let unsure = false;
+  for (const act of ways) {
+    const w = bestWin(dispatch(state, act), { ...options, chances: Boolean(options.real), work });
+    if (w?.odds === 1) return options.real ? w : { ...w, line: [act, ...w.line] };
+    if (w?.odds === null) unsure = true;
+    if (work.left <= 0) return { odds: null };
+  }
+  return unsure ? { odds: null } : null;
+}
+
+
 // The kind of card (its place in RES) this game's own luck takes from `victim`.
-function stolenFrom(state, knight, hex, victim, me) {
-  const moves = [...(knight ? [{ type: 'playKnight', player: me }] : []), ...(state.robber?.stage === 'steal' ? [] : [{ type: 'moveRobber', player: me, hex }]), { type: 'steal', player: me, victim }];
-  const after = moves.reduce((s, a) => (typeof s === 'string' ? s : dispatch(s, a)), state);
-  return typeof after === 'string' ? -1 : RES.findIndex(r => after.players[victim].resources[r] < state.players[victim].resources[r]);
+function stolenFrom(state, { victim, hex }, me) {
+  const moves = [...(state.robber.stage === 'steal' ? [] : [{ type: 'moveRobber', player: me, hex }]), { type: 'steal', player: me, victim }], after = moves.reduce(dispatch, state);
+  return RES.findIndex(r => after.players[victim].resources[r] < state.players[victim].resources[r]);
 }
 
 // Whether the line wins on this game's own luck. It stops at the win: a second dev card may be too many.
@@ -405,30 +448,19 @@ function discards(hand, n, r = 0) {
   return out;
 }
 
-// Who can be robbed, and from where: victim → { victim, hex }; null for a hex with nobody to rob.
-function robberSpots(state, me) {
-  const spots = new Map();
-  if (state.robber?.stage === 'steal') { for (const victim of state.robber.candidates) spots.set(victim, { victim, hex: state.robberHex }); return spots; }
-  HEX_TO_VERTICES.forEach((around, hex) => {
-    if (hex === state.robberHex) return;
+// Who can be robbed, and from where: [{ victim, hex }], victim null for a hex with nobody to rob.
+// One hex for each victim, or `all` of them.
+function robberSpots(state, me, all = false) {
+  if (state.robber.stage === 'steal') return state.robber.candidates.map(victim => ({ victim, hex: state.robberHex }));
+  const spots = HEX_TO_VERTICES.flatMap((around, hex) => {
+    if (hex === state.robberHex) return [];
     const there = state.players.flatMap((p, i) => (i !== me && total(Object.values(p.resources)) && [...p.settlements, ...p.cities].some(b => around.includes(b.intersectionIndex)) ? [i] : []));
-    if (!there.length && !spots.has(null)) spots.set(null, { victim: null, hex });
-    for (const victim of there) if (!spots.has(victim)) spots.set(victim, { victim, hex });
+    return (there.length ? there : [null]).map(victim => ({ victim, hex }));
   });
-  return spots;
+  return all ? spots : spots.filter((s, i) => spots.findIndex(t => t.victim === s.victim) === i);
 }
+const lead = (state, { victim }) => (victim === null ? -1 : state.players[victim].victoryPoints);
 
-// The robber out of the way, for a win that doesn't need it: on the player with the most points.
-function moveTo(state, spots, me) {
-  const most = [...spots.values()].sort((a, b) => (b.victim === null ? -1 : state.players[b.victim].victoryPoints) - (a.victim === null ? -1 : state.players[a.victim].victoryPoints))[0];
-  return [
-    ...(state.robber?.stage === 'steal' ? [] : [{ type: 'moveRobber', player: me, hex: most.hex }]),
-    ...(most.victim === null ? [] : [{ type: 'steal', player: me, victim: most.victim }]),
-  ];
-}
-
-// Moves after which a player holds cards they did not have, or may do what they could not:
-// only there can a win appear, for it can be put off but not come from nothing.
 const NEWS = ['roll', 'discard', 'steal', 'moveRobber', 'buyDevCard', 'acceptTrade', 'sandbox'];
 
 // All of one player's turns: { sure, maybe, unsure, turns, again }. `sure`: the first turn they could

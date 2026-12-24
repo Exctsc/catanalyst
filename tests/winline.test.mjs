@@ -85,6 +85,15 @@ const spot = road(0, far[5], next); // a road that ends on a free corner
   check('too much to look through: it says it is not sure', bestWin(s2, { limit: 3 })?.odds === null);
 }
 
+// Two a longer sweep once found: a card played after the robber of a seven has moved.
+{
+  const at = (seed, diceMode, i) => { const g = playGame({ seed, diceMode }); return replay(g.options, g.actions).states[i]; };
+  const seven = at(1001, 'random', 387), win = bestWin(seven);
+  check('robber first, then Road Building', win.odds === 1 && wins(seven, win.line) && kinds(win).includes('playRoadBuilding'));
+  const eight = at(1038, 'balanced', 766);
+  check('a discard, and only real luck after it', bestWin(eight) === null && bestWin(eight, { real: true })?.odds === 1);
+}
+
 // Whole games and random hands, against the slow search.
 const points = s => { const p = s.players[s.currentPlayerIndex]; return p.victoryPoints + vpCardCount(p); };
 let looked = 0, skipped = 0, found = 0, two = 0, most = 0;
@@ -111,12 +120,12 @@ for (let g = 1; g <= 24; g++) {
   for (let k = 0; k < 14 && open.length; k++) {
     const s = open[random(open.length)], me = s.currentPlayerIndex;
     compare(s, `game ${g}`);
-    if (s.robber || s.roadBuilding) continue;
+    if (s.roadBuilding || (s.robber && s.robber.stage !== 'move')) continue;
     // The same position with other cards.
     const cards = hand(), n = 2 + random(8);
     for (let c = 0; c < n; c++) cards[Object.keys(cards)[random(5)]]++;
     const devCards = [['knight', 'roadBuilding', 'yearOfPlenty', 'monopoly', 'victoryPoint'][random(5)]].map(type => ({ type, newlyBought: false }));
-    const other = { ...s, dice: { die1: 1, die2: 2, total: 3, isRobber: false }, devCardPlayedThisTurn: false, players: s.players.map((p, i) => (i === me ? { ...p, resources: cards, devCards, knightsPlayed: s.largestArmy === me ? p.knightsPlayed : random(4) } : p)) };
+    const other = { ...s, dice: s.robber ? s.dice : { die1: 1, die2: 2, total: 3, isRobber: false }, devCardPlayedThisTurn: false, players: s.players.map((p, i) => (i === me ? { ...p, resources: cards, devCards, knightsPlayed: s.largestArmy === me ? p.knightsPlayed : random(4) } : p)) };
     if (points(other) < 10) compare(other, `game ${g} with ${JSON.stringify(cards)} and ${devCards[0].type}`); // ten already: over
   }
 }
