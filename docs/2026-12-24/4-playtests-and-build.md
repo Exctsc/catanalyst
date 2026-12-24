@@ -117,7 +117,7 @@ three rounds later the picture is less and less real. They would still use Colon
 
 | They said | Now (not tried again by them) |
 |---|---|
-| "Nothing finds the losing turn." 63 turns, and the list said only whose turn it was | **Which turn cost the game?** Pick a player: it lists the turns that ended with a city or settlement still possible, cards lost to a 7, and Longest Road or Largest Army lost. One press opens that turn. It gives facts, not a verdict |
+| "Nothing finds the losing turn." 63 turns, and the list said only whose turn it was | A list of turns. Pick a player: it lists the turns that ended with a city or settlement still possible, cards lost to a 7, and Longest Road or Largest Army lost. One press opens that turn. It gives facts, not a verdict |
 | Pressing a line of the log did nothing | It opens the replay at that move |
 | The headline of a comparison named one trade, not the settlement that mattered | It has the whole turn, with its number |
 | "Player 1's real turn" vanished without a word | It says why the next real move does not fit |
@@ -139,6 +139,29 @@ three rounds later the picture is less and less real. They would still use Colon
 Load the picture and click two hexes. The land, numbers, ports, roads, settlements and cities go on the board, each colour to a
 player. Your picture stays under the board, so anything wrong is easy to see and one click puts it right. You add the robber and the cards.
 **It has only been tried on pictures we drew ourselves** (left). See "Not checked".
+
+## The tournament player, third time
+
+The same kind of tester, starting fresh, with a lost game and two screenshots (both drawn by us). Would they now use it to review losses?
+**"Yes, but only as a sandbox for one specific moment. It will not tell me why I lost."**
+
+What they liked: two clicks put a whole game on the board, and every hex, number, port, road and building was right on both pictures. A middle-of-the-game
+position took about 21 clicks and 10 typed numbers, down from 40 and 12. The same dice and both boards side by side: "My spreadsheet can't do this."
+
+What they would tell a friend: "The screenshot reader and same-dice replay are excellent", but the search for the losing turn "pointed me at a turn where I
+couldn't do anything", and "you play all four seats yourself".
+
+![What cost the game: what held the player back comes first](shots/new-cost.jpg)
+
+| They said | Now (not tried again by them) |
+|---|---|
+| The panel named one harmless turn. The real cause, no brick, no wheat and robbed all game, was theirs to spot in the tables | **What cost the game?** says it first: "No brick or wheat all game". Press it, and you are back at that player's second settlement, ready to try another spot |
+| A city one trade away did not count | It does, and it says which trade |
+| Ten turns later the "what if" was mostly their own play, and the points gap still looked like proof | It counts: "19 of the 25 turns since then went as in the real game, so this gap is not from that one move alone" |
+| Green moved before orange, which was wrong | "Who plays first?" Press two houses to swap them |
+
+**Not changed:** it cannot open a Colonist replay, so a real game has to be played in or typed in, and a screenshot has no dice to follow.
+It said all 9 ports were hard to read when all were right: better one look too many than a wrong port. A position from a screenshot starts at turn 1.
 
 ## A total beginner on a phone
 
