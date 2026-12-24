@@ -96,6 +96,20 @@ function rawLibrary(text) {
   }
 }
 
+// `name`, with a number if one of `names` has it already.
+export function freeName(name, names) {
+  let free = name;
+  for (let n = 2; names.includes(free); n++) free = `${name} (${n})`;
+  return free;
+}
+
+// The library with one game's name changed. The game is a new object, so that it
+// counts as changed when it is saved.
+export function renamed(games, id, name) {
+  const clean = name.trim().slice(0, 120);
+  return clean ? games.map(g => (g.id === id ? { ...g, name: clean, game: { ...g.game } } : g)) : games;
+}
+
 // Two tabs share one library. `synced` holds, by id, the game this tab last read
 // or wrote, so a game that is no longer that one was played on here.
 
@@ -144,7 +158,7 @@ export function takeStored(storedText, games, synced, hostedId = null) {
     if (mine(g)) return [g];
     const e = stored.find(x => x.id === g.id);
     if (!e) return [];
-    return JSON.stringify(e.actions) === JSON.stringify(g.game.actions) ? [g] : [take(e) ?? g];
+    return e.name === g.name && JSON.stringify(e.actions) === JSON.stringify(g.game.actions) ? [g] : [take(e) ?? g];
   });
   const added = stored.filter(e => !synced.has(e.id) && !games.some(g => g.id === e.id)).map(take).filter(Boolean);
   const same = !added.length && next.length === games.length && next.every((g, i) => g === games[i]);

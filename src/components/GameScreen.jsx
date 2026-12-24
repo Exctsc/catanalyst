@@ -5,7 +5,8 @@ import { compareLines, moveText, playReal } from '../game/whatif'
 import { editProblem, draftEdits, clickEdit, NAME_MAX, positionWarnings } from '../game/sandbox'
 import { DEV_META, DEV_ORDER } from './devMeta'
 import ShowBoard from './ShowBoard'
-import { PIECE_LIMITS } from '../game/gameActions'
+import { PIECE_LIMITS, vpCardCount } from '../game/gameActions'
+import { keyMoments, momentMark } from '../game/moments'
 import { parseDiceScript, formatDiceQueue, DICE_LABELS } from '../game/dice'
 import {
   openIntersectionPips, playerPips, expectedPerRoll, rollHistogram, incomeBreakdown, GAIN_KEYS, LOSS_KEYS,
@@ -14,6 +15,7 @@ import { BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 import HexBoard from './HexBoard'
 import BoardViewport from './BoardViewport'
 import { WhatIfButtons, WhatIfPanel, CompareBoards } from './WhatIf'
+import Moments from './Moments'
 import { ResourceCard, CardPicker, Bundle, TradePanel } from './Cards'
 import {
   Settlement, City, TradeIcon, DevCardIcon, RoadIcon, DiceIcon, HourglassIcon, Die, Robber,
@@ -241,14 +243,15 @@ function SandboxPanel({ state, warnings, sandbox, setSandbox, draft, setDraft, o
 
 // Replay controls: step through every recorded action, jump to a turn, or
 // branch a new game from the position on screen.
-function ReplayPanel({ at, total, starts, players, last, next, dice, onSeek, onWhatIf, onShare, onExit }) {
+function ReplayPanel({ at, total, starts, moments, players, last, next, dice, onSeek, onWhatIf, onShare, onExit }) {
   const currentTurn = [...starts].reverse().find(t => t.index <= at)
+  const mark = t => { const m = moments.find(x => x.turn === t.turn && x.player === t.player); return m ? ` · ${momentMark(m)}` : '' }
   return (
     <div className="g-side-section">
       <div className="g-row g-replay-head">
         <strong>Replay</strong>
         <select value={currentTurn?.index ?? 0} onChange={e => onSeek(+e.target.value)} aria-label="Jump to a turn">
-          {starts.map((t, i) => <option key={i} value={t.index}>{t.turn === 0 ? 'Setup' : `Turn ${t.turn}: ${players[t.player].name}`}</option>)}
+          {starts.map((t, i) => <option key={i} value={t.index}>{t.turn === 0 ? 'Setup' : `Turn ${t.turn}: ${players[t.player].name}${mark(t)}`}</option>)}
         </select>
         <span className="g-dim">{at} of {total}</span>
       </div>
@@ -393,7 +396,7 @@ function ScriptedDice({ queue, onSet }) {
 
 // One button in the action bar: a picture, a count badge, a label, and the
 // cost shown as cards on hover.
-function ActionTile({ label, badge, active, disabled, onClick, cost, primary, children }) {
+function ActionTile({ label, badge, active, disabled, onClick, cost, note, primary, children }) {
   return (
     <button
       className={`g-tile${active ? ' g-tile-active' : ''}${primary ? ' g-tile-primary' : ''}`}
@@ -405,12 +408,18 @@ function ActionTile({ label, badge, active, disabled, onClick, cost, primary, ch
       <svg viewBox="-20 -20 40 40" width={42} height={42} aria-hidden="true">{children}</svg>
       {badge != null && <span className="g-tile-badge">{badge}</span>}
       <span className="g-tile-label">{label}</span>
-      {cost && <span className="g-tile-tip">Costs <Bundle cards={cost} /></span>}
+      {cost && <span className="g-tile-tip">{note ?? <>Costs <Bundle cards={cost} /></>}</span>}
     </button>
   )
 }
 
-function PlayerList({ players, currentPlayerIndex, largestArmy, longestRoad, ownerLabel }) {
+// A score with its hidden victory point cards apart: 6+1. `open`: whether to show those.
+function Score({ player, open }) {
+  const inHand = open ? vpCardCount(player) : 0
+  return <>{player.victoryPoints}{inHand > 0 && <small title={`${inHand} more in victory point cards`}>+{inHand}</small>}</>
+}
+
+function PlayerList({ players, open, currentPlayerIndex, largestArmy, longestRoad, ownerLabel }) {
   return (
     <div className="g-players">
       {players.map((p, i) => {
@@ -422,7 +431,7 @@ function PlayerList({ players, currentPlayerIndex, largestArmy, longestRoad, own
             {largestArmy === i && <span className="g-badge" title="Largest Army">⚔️</span>}
             {longestRoad === i && <span className="g-badge" title="Longest Road">🛣️</span>}
             <span className="g-pstat" title="resource cards">🃏 {cards}</span>
-            <span className="g-pvp" title="victory points">{p.victoryPoints} VP</span>
+            <span className="g-pvp" title="victory points"><Score player={p} open={open} /> VP</span>
           </div>
         )
       })}
@@ -507,23 +516,29 @@ function OnlinePanel({ online, players }) {
   )
 }
 
-function GameLog({ log, players }) {
+// The whole game's log. In a replay the lines after `shown` are still to come. A
+// press on a line opens the replay just before it.
+function GameLog({ log, shown, players, onPick }) {
   const ref = useRef(null)
   useEffect(() => {
-    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight
-  }, [log.length])
+    const box = ref.current, now = box?.children[shown - 1]
+    if (now) box.scrollTop = shown === log.length ? box.scrollHeight : now.offsetTop - box.offsetTop - box.clientHeight / 2
+  }, [log.length, shown])
   return (
     <div className="g-log" ref={ref}>
       {log.map(entry => {
         const colour = entry.playerIndex === null ? null : players[entry.playerIndex].colour
         return (
-          <div
+          <button
             key={entry.id}
-            className={`g-log-entry${entry.playerIndex === null ? ' g-log-system' : ''}`}
+            className={`g-log-entry${entry.playerIndex === null ? ' g-log-system' : ''}${entry.id >= shown ? ' g-log-later' : ''}`}
             style={colour ? { borderLeftColor: colour } : undefined}
+            disabled={!onPick}
+            onClick={() => onPick(entry.id)}
+            title={onPick && 'Go to this move'}
           >
             {entry.text}
-          </div>
+          </button>
         )
       })}
     </div>
@@ -568,19 +583,44 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const [showPips, setShowPips] = useState(false)
   const [message, setMessage] = useState(null)
   const [tab, setTab] = useState('log')
-  // Replayed history for the Analysis tab, cut at the replay position if any.
+  // Every state of the game, for the Analysis tab and the turns worth another look.
+  const allStates = useMemo(
+    () => replayStates ?? (tab === 'analysis' ? replay(game.options, game.actions).states : null),
+    [tab, replayStates, game.options, game.actions],
+  )
   const history = useMemo(() => {
     if (tab !== 'analysis') return null
-    const states = replayStates ?? replay(game.options, game.actions).states
-    const at = replaying ? replayAt : game.actions.length
-    return { states: states.slice(0, at + 1), actions: game.actions.slice(0, at) }
-  }, [tab, replayStates, replaying, replayAt, game.options, game.actions])
+    const at = replaying ? replayAt : game.actions.length // cut at the replay position, if any
+    return { states: allStates.slice(0, at + 1), actions: game.actions.slice(0, at) }
+  }, [tab, allStates, replaying, replayAt, game.actions])
+  const moments = useMemo(() => (allStates && !online ? keyMoments(allStates, game.actions) : []), [allStates, online, game.actions])
   // On a "what if" line: how it stands against the game it was cut from. Not in
   // an online game: it shows every player's cards.
   const parentGame = online ? null : parent?.game, parentAt = parent?.at
   const cmp = useMemo(() => (parentGame ? compareLines(parentGame, parentAt, game) : null), [parentGame, parentAt, game])
   const [comparing, setComparing] = useState(startAt !== null && startAt === game.actions.length) // a shared line opens on both boards
   const [showing, setShowing] = useState(false) // the big board with every hand
+  // The browser's Back closes a full-screen view first: it has its own step in the
+  // history, on top of the game's (App.jsx), which is taken back when it closes.
+  const overlay = comparing || showing
+  const hadOverlay = useRef(overlay)
+  useEffect(() => {
+    const now = window.history.state, closed = hadOverlay.current && !overlay
+    hadOverlay.current = overlay
+    if (overlay && !now?.over) {
+      if (!now?.inside) window.history.pushState({ inside: true }, '')
+      window.history.pushState({ ...window.history.state, over: true }, '')
+    }
+    if (!overlay && now?.over) {
+      if (closed) window.history.back()
+      else window.history.replaceState({ inside: true }, '') // reloaded with one open
+    }
+  }, [overlay])
+  const onBrowserBack = useEffectEvent(() => { if (overlay && !window.history.state?.over) { setComparing(false); setShowing(false) } })
+  useEffect(() => {
+    window.addEventListener('popstate', onBrowserBack)
+    return () => window.removeEventListener('popstate', onBrowserBack)
+  }, [])
   const [bannerSeen, setBannerSeen] = useState(false)
   const [tradeOpen, setTradeOpen] = useState(false)
   const [buildMode, setBuildMode] = useState(null) // null | 'road' | 'settlement' | 'city'
@@ -601,6 +641,24 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const roadBuilding = gameState.roadBuilding
   const offer = gameState.tradeOffer
   const winner = gameState.winner !== null ? gameState.players[gameState.winner] : null
+
+  // Victory point cards are shown where nobody is playing against them.
+  const openCards = !online && (replaying || winner !== null || Boolean(parent))
+
+  // The replay, open at a move, with its buttons in sight.
+  const sidebar = useRef(null)
+  function openReplay(index) {
+    setReplayAt(stops[stopOf(index)])
+    sidebar.current.scrollTop = 0
+    setMenuOpen(false)
+    setTradeOpen(false)
+    setBuildMode(null)
+    setDevPanel(null)
+  }
+  function openLogLine(id) {
+    const states = replayStates ?? replay(game.options, game.actions).states
+    openReplay(Math.max(0, states.findIndex(s => s.log.length > id) - 1))
+  }
 
   // Every change goes through the engine as a recorded action. An error string
   // becomes a transient toast. Returns whether the action(s) applied.
@@ -699,9 +757,13 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   // Take back the last action. Off in online games: the others have seen it.
   const undoFloor = parent ? parent.at + 1 : 0
   const canUndo = !online && !replaying && game.actions.length > undoFloor
+  const [presses, setPresses] = useState([]) // real turns played in one press, as { from, to } in actions
   function handleUndo() {
-    const back = undo(game, undoFloor)
+    const from = presses.find(p => p.to === game.actions.length)?.from ?? game.actions.length - 1
+    let back = undo(game, undoFloor)
+    while (back && back.actions.length > from) back = undo(back, undoFloor)
     if (!back) return
+    setPresses(list => list.filter(p => p.to <= back.actions.length))
     setGame(back)
     if (!leftEditing(back.actions)) setSandbox(null)
     setMessage(null)
@@ -714,12 +776,14 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   function handleRealTurn() {
     const { game: next, done, problem } = playReal(game, cmp.turn.actions)
     setGame(next, done)
+    setPresses(list => [...list, { from: game.actions.length, to: next.actions.length }])
     setMessage(problem && `${currentPlayer.name}'s real turn stops here. ${problem}`)
     setTradeOpen(false)
     setBuildMode(null)
     setDevPanel(null)
   }
   const realTurn = cmp?.turn && !sandbox && !replaying
+  const noRealTurn = !sandbox && !replaying && winner === null && cmp?.turnProblem // why it can't go on
   const warnings = useMemo(() => (sandbox ? positionWarnings(game.state) : []), [sandbox, game.state])
 
   function handleEndTurn() {
@@ -803,6 +867,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     settlement: PIECE_LIMITS.settlements - currentPlayer.settlements.length,
     city: PIECE_LIMITS.cities - currentPlayer.cities.length,
   }
+  // Why a build is greyed out although the cards are there.
+  const nowhere = (kind, why) => (canTradeOrBuild && spots && !spots[kind].length && Object.entries(BUILD_COSTS[kind]).every(([r, n]) => currentPlayer.resources[r] >= n)
+    ? piecesLeft[kind] > 0 ? why : 'None left to build' : undefined)
   const toggleBuild = kind => { setBuildMode(m => (m === kind ? null : kind)); setTradeOpen(false); setDevPanel(null) }
 
   // One line telling the player what to do next.
@@ -853,6 +920,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       at={replayStop}
       total={stops.length - 1}
       starts={replayStarts}
+      moments={moments}
       players={gameState.players}
       onSeek={seek}
       last={moveText(replayStates, game.actions, replayAt - 1)}
@@ -872,7 +940,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       {!online && <button className="g-btn g-btn-primary" onClick={() => { setMenuOpen(false); onHostOnline() }}>Play online</button>}
       <button className="g-btn" onClick={share}>Share</button>
       <button className="g-btn" onClick={onExport}>Export</button>
-      <button className="g-btn" onClick={() => { setMenuOpen(false); setReplayAt(game.actions.length); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
+      <button className="g-btn" onClick={() => openReplay(game.actions.length)}>
         Replay
       </button>
       {/* Not while the board is face down: a finished edit ends the setup, which would deal it. */}
@@ -902,7 +970,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       <div className="g-scores" aria-label="Score">
         {gameState.players.map((p, i) => (
           <span key={p.id} className={i === gameState.currentPlayerIndex ? 'g-score-now' : undefined} style={{ borderColor: p.colour }} title={p.name}>
-            <b>{p.victoryPoints}</b> VP <i>🃏 {RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}</i>
+            <b><Score player={p} open={openCards} /></b> VP <i>🃏 {RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}</i>
           </span>
         ))}
       </div>
@@ -944,13 +1012,14 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               <div className="g-winner-card" style={{ background: winner.colour }}>
                 🏆 {winner.name} wins!
                 <button className="g-btn" onClick={() => setBannerSeen(true)}>Look at the board</button>
+                {!online && <button className="g-btn" onClick={() => { setBannerSeen(true); setTab('analysis'); setMenuOpen(true) }}>Which turn cost the game?</button>}
               </div>
             </div>
           )}
         </main>
 
         {menuOpen && <div className="g-menu-backdrop" onClick={() => setMenuOpen(false)} />}
-        <aside className={`g-sidebar${menuOpen ? ' g-menu-open' : ''}`}>
+        <aside ref={sidebar} className={`g-sidebar${menuOpen ? ' g-menu-open' : ''}`}>
           <div className="g-menu-head">
             <strong>Menu</strong>
             <button className="g-panel-close" onClick={() => setMenuOpen(false)} aria-label="Close menu">×</button>
@@ -962,6 +1031,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           </div>
           <PlayerList
             players={gameState.players}
+            open={openCards}
             currentPlayerIndex={gameState.currentPlayerIndex}
             largestArmy={gameState.largestArmy}
             longestRoad={gameState.longestRoad}
@@ -1003,9 +1073,12 @@ export default function GameScreen({ game, setGame, online = null, parent = null
                 </button>
               )}
             </div>
-            {tab === 'log' && <GameLog log={gameState.log} players={gameState.players} />}
+            {tab === 'log' && <GameLog log={game.state.log} shown={gameState.log.length} players={gameState.players} onPick={guest || sandbox ? null : openLogLine} />}
             {tab === 'analysis' && history && (
-              <AnalysisPanel state={gameState} history={history} showPips={showPips} onTogglePips={setShowPips} />
+              <>
+                {!online && !sandbox && <Moments moments={moments} players={game.state.players} onOpen={openReplay} />}
+                <AnalysisPanel state={gameState} history={history} showPips={showPips} onTogglePips={setShowPips} />
+              </>
             )}
           </div>
         </aside>
@@ -1167,11 +1240,12 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             )}
           </div>
 
-          {(showActions || prompt || realTurn) && (
+          {(showActions || prompt || realTurn || noRealTurn) && (
             <div className="g-actionbar">
-              {(prompt || realTurn) && (
+              {(prompt || realTurn || noRealTurn) && (
                 <div className="g-prompt">
                   {realTurn && <button className="g-btn g-real-turn" onClick={handleRealTurn} title="Play this turn the way it went in the real game">⏩ {currentPlayer.name}'s real turn</button>}
+                  {noRealTurn && !message && <span className="g-no-real-turn">The next real move does not fit here: {noRealTurn}</span>}
                   {prompt}
                 </div>
               )}
@@ -1183,15 +1257,15 @@ export default function GameScreen({ game, setGame, online = null, parent = null
                 <ActionTile label="Dev card" badge={gameState.devCardDeck.length} cost={BUILD_COSTS.devCard} disabled={!canAffordDev} onClick={handleBuyDev}>
                   <DevCardIcon />
                 </ActionTile>
-                <ActionTile label="Road" badge={piecesLeft.road} cost={BUILD_COSTS.road} active={mode === 'road'}
+                <ActionTile label="Road" badge={piecesLeft.road} cost={BUILD_COSTS.road} note={nowhere('road', 'No free edge to build on')} active={mode === 'road'}
                   disabled={isSetup || !spots?.road.length} onClick={() => toggleBuild('road')}>
                   <RoadIcon colour={currentPlayer.colour} />
                 </ActionTile>
-                <ActionTile label="Settlement" badge={piecesLeft.settlement} cost={BUILD_COSTS.settlement} active={mode === 'settlement'}
+                <ActionTile label="Settlement" badge={piecesLeft.settlement} cost={BUILD_COSTS.settlement} note={nowhere('settlement', 'No free corner on your roads')} active={mode === 'settlement'}
                   disabled={isSetup || !spots?.settlement.length} onClick={() => toggleBuild('settlement')}>
                   <g transform="scale(1.9)"><Settlement x={0} y={0} colour={currentPlayer.colour} /></g>
                 </ActionTile>
-                <ActionTile label="City" badge={piecesLeft.city} cost={BUILD_COSTS.city} active={mode === 'city'}
+                <ActionTile label="City" badge={piecesLeft.city} cost={BUILD_COSTS.city} note={nowhere('city', 'No settlement to upgrade')} active={mode === 'city'}
                   disabled={isSetup || !spots?.city.length} onClick={() => toggleBuild('city')}>
                   <g transform="scale(1.4)"><City x={0} y={0} colour={currentPlayer.colour} /></g>
                 </ActionTile>

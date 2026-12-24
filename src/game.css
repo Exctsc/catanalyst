@@ -1189,6 +1189,24 @@ a.g-btn {
 .g-moves b { display: block; font-size: 13px; color: var(--g-accent); }
 .g-dev-inputs { flex-direction: column; align-items: stretch; }
 .g-dev-inputs label { justify-content: space-between; }
+button.g-log-entry { flex-shrink: 0; border-width: 0 0 0 3px; font: inherit; font-size: 14.5px; line-height: 1.35; color: inherit; text-align: left; cursor: pointer; }
+button.g-log-entry:disabled { cursor: default; }
+button.g-log-entry:not(:disabled):hover { background: #3a3220; }
+.g-log-later { opacity: 0.45; }
+.g-rename { width: 100%; padding: 8px; font-size: 16px; }
+.g-replay-head select { flex: 1 1 0; min-width: 0; }
+.g-game-name .g-warning { display: block; margin-top: 6px; }
+@media (min-width: 1100px) {
+  .g-replay-head strong { display: none; }
+  @media (max-height: 860px) { .g-moves { flex-direction: row; } .g-moves span { flex: 1 1 0; } }
+}
+.g-moment { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0 solid; border-left-width: 4px; border-radius: 8px; background: var(--g-panel-2); color: var(--g-text); font: inherit; text-align: left; cursor: pointer; }
+.g-moment:hover { background: #3a3220; }
+.g-moment b { display: block; }
+.g-moment-pictures { display: flex; flex-shrink: 0; gap: 4px; min-width: 40px; justify-content: center; }
+.g-moment-lost { display: flex; align-items: center; font-size: 20px; }
+.g-moment-lost b { font-size: 16px; color: #ff9b8a; }
+.g-no-real-turn { margin-right: 10px; color: var(--g-text-dim); }
 .g-winner-card { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 /* Wide screens: the hand, dev cards and buttons share one row, so buying a
    card never pushes the board up. Extra dev cards scroll sideways. */

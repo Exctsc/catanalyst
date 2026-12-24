@@ -74,13 +74,16 @@ function turnsAfter(states, actions, at) {
 // for a line that has not done anything else in it. Turns match by how many have
 // passed since the cut. Null if there is none, it was somebody else's (the editor can
 // pass the turn), or its next move is not possible here.
+// Otherwise { problem }, in words, if that is only because of a rule.
 function restOfRealTurn(real, realActions, mine, lineActions, at) {
   const state = mine.at(-1), passed = turnsAfter(mine, lineActions, at);
   const now = passed.at(-1).moves, then = turnsAfter(real, realActions, at)[passed.length - 1];
   if (then?.player !== state.currentPlayerIndex || !now.every((a, i) => JSON.stringify(a) === JSON.stringify(then.moves[i]))) return null;
   const rest = then.moves.slice(now.length), edit = rest.findIndex(a => a.type === 'sandbox');
   const actions = edit < 0 ? rest : rest.slice(0, edit);
-  return actions.length && typeof dispatch(state, actions[0]) !== 'string' ? { player: state.currentPlayerIndex, actions } : null;
+  if (!actions.length) return null;
+  const first = dispatch(state, actions[0]);
+  return typeof first === 'string' ? { problem: first } : { player: state.currentPlayerIndex, actions };
 }
 
 // Play `actions` on the line until one is not possible any more. Returns the
@@ -103,6 +106,18 @@ export function moveText(states, actions, i) {
   if (isLuck(actions[i])) return 'A "what if" starts here';
   const text = states[i + 1].log[states[i].log.length]?.text ?? null;
   return text && Number.isInteger(actions[i].vertex) ? text + spotName(states[i].board, actions[i].vertex) : text;
+}
+
+// What a player did from action `i` to the end of that turn, in one line. Ending
+// it is only worth a word if they did nothing else.
+function turnText(states, actions, i) {
+  const { turn, currentPlayerIndex: player, players } = states[i], name = players[player].name;
+  const texts = [];
+  for (let k = i; k < actions.length && states[k].turn === turn && states[k].currentPlayerIndex === player; k++) {
+    const text = actions[k].type === 'endTurn' && texts.length ? null : moveText(states, actions, k);
+    if (text) texts.push(texts.length && text.startsWith(`${name} `) ? text.slice(name.length + 1) : text);
+  }
+  return texts.join(', ');
 }
 
 // Players name a corner by the numbers around it: " on 5-9-10".
@@ -158,12 +173,16 @@ export function compareLines(parent, at, line) {
   const split = firstNew >= 0 && firstNew < realMoves.length ? {
     real: moveText(real, parent.actions, realMoves[firstNew][1]), realAction: realMoves[firstNew][0],
     line: moveText(mine, line.actions, moves[firstNew][1]), lineAction: moves[firstNew][0],
+    turn: mine[moves[firstNew][1]].phase === 'setup' ? 0 : mine[moves[firstNew][1]].turn,
+    realTurn: turnText(real, parent.actions, realMoves[firstNew][1]), lineTurn: turnText(mine, line.actions, moves[firstNew][1]),
   } : null;
 
   const sameDice = line.actions[at]?.type === 'setDiceLine';
+  const next = sameDice ? restOfRealTurn(real, parent.actions, mine, line.actions, at) : null;
   return {
     sameDice,
-    turn: sameDice ? restOfRealTurn(real, parent.actions, mine, line.actions, at) : null,
+    turn: next?.actions ? next : null,
+    turnProblem: next?.problem ?? null,
     rolled,
     dice: realRolls.map(i => real[i + 1].dice),
     split,

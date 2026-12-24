@@ -27,7 +27,7 @@ const NAME_KEY = 'catanalyst.name'
 const savedName = () => { try { return window.localStorage.getItem(NAME_KEY) ?? '' } catch { return '' } }
 
 // Landing screen: start a game, bring in a board, resume or open a game.
-export default function Home({ error, games = [], joinCode = '', onJoin, onResume, onDelete, onImport, onNewGame, onEditor, onScreenshot }) {
+export default function Home({ error, games = [], joinCode = '', onJoin, onResume, onDelete, onRename, onImport, onNewGame, onEditor, onScreenshot }) {
   const [name, setName] = useState(savedName)
   const [code, setCode] = useState(joinCode)
   const join = () => {
@@ -37,6 +37,8 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
   const [balanced, setBalanced] = useState(true)
   const [showAll, setShowAll] = useState(false)
   const [deleting, setDeleting] = useState(null) // id of the game whose Delete was pressed once
+  const [naming, setNaming] = useState(null) // { id, name } while a game's name is being typed
+  const finishNaming = () => { onRename(naming.id, naming.name); setNaming(null) }
   const [twist, setTwist] = useState(null)
   const [dice, setDice] = useState({ diceMode: 'balanced', script: '' })
   const options = diceOptions(dice)
@@ -64,8 +66,11 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
               {(showAll ? games : games.slice(0, SHOWN)).map(({ id, name, game }) => (
                 <div key={id} className="g-row g-game-row">
                   <span className="g-game-name">
-                    {name}
+                    {naming?.id === id
+                      ? <input type="text" className="g-rename" value={naming.name} maxLength={120} autoFocus aria-label="Name of this game" onFocus={e => e.target.select()} onChange={e => setNaming({ id, name: e.target.value })} onBlur={finishNaming} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') setNaming(null) }} />
+                      : <>{name} <button className="g-link" title="Rename" aria-label={`Rename ${name}`} onClick={() => setNaming({ id, name })}>✏️</button></>}
                     <span className="g-dim"> · {game.state.winner !== null ? `${game.state.players[game.state.winner].name} won` : game.state.phase === 'setup' ? 'setup' : `turn ${game.state.turn}`}</span>
+                    {deleting === id && games.some(g => g.parent?.id === id) && <span className="g-warning">⚠️ Its what ifs will have nothing left to compare with</span>}
                   </span>
                   <span className="g-row g-game-buttons">
                     <button className="g-btn g-btn-primary" onClick={() => onResume(id)}>Resume</button>

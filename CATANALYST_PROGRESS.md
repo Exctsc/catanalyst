@@ -345,7 +345,16 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   first move that is not possible, and is not offered once the turn has gone another way.
 - **Dev pile**: under rules 2 an edit keeps the pile to what the 25 cards leave (`trimDeck`). `editProblem`
   refuses impossible hands in the editor; `positionWarnings` only points out impossible pieces.
-- **Browser Back** goes from a game or the editor to Home (`history.state.inside` in `App.jsx`).
+- **Browser Back** goes from a game or the editor to Home (`history.state.inside` in `App.jsx`), and closes the
+  comparison or Big board first (`history.state.over` in `GameScreen.jsx`).
+- **Reload** opens the same game again, at the shared moment if it came from a link (`sessionStorage`, `catanalyst.open`).
+- **Which turn cost the game?** (`moments.js`, `Moments.jsx`, Analysis tab): turns that ended with a city or settlement still
+  possible, cards lost to a 7 (with the hand the turn ended on), Longest Road or Largest Army lost. Facts, no verdict.
+- **Log lines are buttons**: each opens the replay just before that move. In a replay the lines still to come are faint.
+- **Undo** takes back a whole real turn played in one press.
+- **Names**: ✏️ on Home renames a saved game; a second what if from the same turn gets a number.
+- **Doubtful ports** (`unsurePorts`): an icon unlike the measured ones is ringed, and three or more mean another site's
+  drawings, so all nine are.
 - **Position editor**: `clickEdit` turns a board click into an edit (tools `build`, `robber`, `remove`).
   `setName` names a player. A game left in the middle of an edit opens in the editor again.
 - **Replay stops** (`replayStops`): one visit to the editor is a single step. The arrow keys step.
@@ -389,7 +398,7 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Sandbox resume always lands in play phase** (setup counters are dropped), clears any pending robber / trade / Road Building step, sets each bank pile to 19 minus what the hands hold, and recomputes Largest Army, Longest Road, VP and the winner from scratch. A sandbox "has rolled" turn has no dice values; the tray shows "rolled". Sandbox placement ignores costs, placement rules and supply limits.
 - **Sandbox dev cards** come out of the draw pile when it has that type; removed ones go to the bottom of the pile, so the next draw is unaffected.
 - **Replay steps are actions, not turns.** "Jump to" lands on the first state of a turn. "Same dice" and "New dice" (once "Play from here") add the line as a new game and leave the original as it was.
-- **Autosave covers every game in the session** (branches and imports included). A reload lands on Home with the list rather than reopening a game, so `?board=` links still open the editor. A saved entry that no longer replays is dropped instead of breaking the rest.
+- **Autosave covers every game in the session** (branches and imports included). (Changed 2026-12-24: a reload used to land on Home; it now stays in the game that was open.) A saved entry that no longer replays is dropped instead of breaking the rest.
 - **Export/import format**: `{ format: 'catanalyst-game', version: 1, name, options: { seed, board, diceMode, diceQueue }, actions }`. Import fully replays the actions, so an illegal move is rejected with the failing action named.
 - **Analysis numbers**: pip totals are structural (the robber is ignored), while "expected cards per roll" skips the robbed hex and ignores bank shortages. Income is attributed by the action that caused each hand change; spending on builds, cards given in trades and sandbox edits are not counted.
 - **Native `<select>` dropdowns** (still in the sandbox, replay and Home) were driven with the browser tool's form input during verification (the preview pane cannot drive a native select popup with clicks or keys). Board clicks always used real pointer travel.

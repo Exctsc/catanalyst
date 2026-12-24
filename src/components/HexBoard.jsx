@@ -270,17 +270,19 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           pointerEvents="none"
         />
       ))}
-      {/* Rings round what to notice: { vertex }, { edge }, { hex } (the robber) or { number: hex }. */}
-      {marks.map(({ vertex, edge, hex, number }) => {
+      {/* Rings round what to notice: { vertex }, { edge }, { hex } (the robber), { number: hex } or { port: index }. */}
+      {marks.map(({ vertex, edge, hex, number, port }) => {
+        const r = number === undefined && port === undefined ? 17 : 26;
         const [a, b] = edge !== undefined ? EDGES[edge].map(v => VERTICES[v]) : [];
         const { x, y } = vertex !== undefined ? VERTICES[vertex]
           : a ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+            : port !== undefined ? board.ports[port]
             : number !== undefined ? { x: HEX_CENTERS[number].cx, y: HEX_CENTERS[number].cy + TOKEN_Y / 2 }
             : { x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy + (board.numbers[hex] !== null ? ART_Y + 2 : 0) };
         return (
           <g key={`${x},${y}`} fill="none" pointerEvents="none">
-            <circle cx={x} cy={y} r={number === undefined ? 17 : 26} stroke="#15181f" strokeWidth={7} />
-            <circle cx={x} cy={y} r={number === undefined ? 17 : 26} stroke="#fff" strokeWidth={4} />
+            <circle cx={x} cy={y} r={r} stroke="#15181f" strokeWidth={7} />
+            <circle cx={x} cy={y} r={r} stroke="#fff" strokeWidth={4} />
           </g>
         );
       })}

@@ -49,8 +49,8 @@ function Split({ split }) {
   if (!split) return null
   return (
     <div className="g-split">
-      <span><b>Real game</b>{split.real}</span>
-      <span><b>What if</b>{split.line}</span>
+      <span><b>{split.turn ? `Real game, turn ${split.turn}` : 'Real game'}</b>{split.realTurn}</span>
+      <span><b>What if</b>{split.lineTurn}</span>
     </div>
   )
 }

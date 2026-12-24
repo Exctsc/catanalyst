@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { exportGame, importGame, serializeLibrary, parseLibrary, rebuildGame, mergeLibrary, takeStored, openLibrary, saveLibrary, STORAGE_KEY, OLD_KEY } from '../src/game/saveFile.js';
+import { exportGame, importGame, serializeLibrary, parseLibrary, rebuildGame, mergeLibrary, takeStored, openLibrary, saveLibrary, freeName, renamed, STORAGE_KEY, OLD_KEY } from '../src/game/saveFile.js';
 import { applyAction } from '../src/game/engine.js';
 import { generateBoard } from '../src/game/boardGen.js';
 import { createRng } from '../src/game/rng.js';
@@ -94,6 +94,19 @@ check('take: a game deleted in the other tab goes away', takeStored(serializeLib
 check('take: but not one that was never saved', takeStored(serializeLibrary([], null), here, new Map()) === here);
 check('take: storage that was cleared or damaged takes nothing away', takeStored(null, here, syncedWith(here)) === here && takeStored('{nope', here, syncedWith(here)) === here);
 check('take: a game deleted here does not come back', takeStored(other2, [], new Map([['g', start], ['new', other]])).length === 0);
+
+// --- names
+check('a name nobody has is kept', freeName('Final', ['Game 1']) === 'Final');
+check('a second one of the same name gets a number', freeName('Final', ['Final', 'Final (2)', 'x']) === 'Final (3)');
+{
+  const list = [entry('a', start), entry('b', other)], was = syncedWith(list), text = serializeLibrary(list, 'a');
+  const mine = renamed(list, 'a', '  Lost to Mia  ');
+  check('a new name is trimmed, and nothing else changes', mine[0].name === 'Lost to Mia' && isDeepStrictEqual(mine[0].game, list[0].game) && mine[1] === list[1]);
+  check('an empty name is no name', renamed(list, 'a', '   ') === list);
+  const saved = mergeLibrary(text, mine, 'a', was);
+  check('a new name is saved', parseLibrary(saved).games.map(g => g.name).join() === `Lost to Mia,${list[1].name}`);
+  check('and reaches another open tab', takeStored(saved, list, syncedWith(list)).map(g => g.name).join() === `Lost to Mia,${list[1].name}`);
+}
 
 // --- moving to the new storage slot, which a tab still running the old site can't overwrite
 const storage = (items = {}, room = Infinity) => ({

@@ -160,6 +160,15 @@ const split = compareLines(real, settle, moved).split;
 check('compare: names the move that changed on both sides', split && split.real.includes('built a settlement') && split.line.includes('built a settlement'));
 check('compare: points at the changed corner on both boards', split.realAction.vertex === real.actions[settle].vertex && split.lineAction.vertex === vertex);
 
+// The headline: everything both sides did for the rest of that turn.
+{
+  const at = real.actions.findIndex((a, i) => states[i].phase === 'play' && states[i].dice && a.type !== 'endTurn' && real.actions[i + 1].type !== 'endTurn' && !states[i].robber && !['discard', 'steal', 'moveRobber'].includes(real.actions[i + 1].type));
+  const name = states[at].players[states[at].currentPlayerIndex].name, c = compareLines(real, at, applyAction(whatIf(real, at), { type: 'endTurn' })).split;
+  let stop = at; while (real.actions[stop].type !== 'endTurn') stop++;
+  check(`compare: the headline has the whole turn (${c.realTurn})`, c.turn === states[at].turn && c.realTurn.startsWith(`${name} `) && c.realTurn.split(name).length === 2 && c.realTurn.split(', ').length === stop - at);
+  check(`compare: and what the line did instead (${c.lineTurn})`, c.lineTurn === `${name} ended the turn`);
+}
+
 check('compare: past the end of the real game it holds the final position', (() => {
   const short = playUntilRoll(2);
   let g = whatIf(short, 16);
@@ -292,6 +301,20 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
   check('real turns: the next player is offered theirs', compareLines(real, at, other).turn.player === other.state.currentPlayerIndex);
   const typed = applyAction(other, { type: 'sandbox', edit: { op: 'setRobber', hex: 2 } });
   check('real turns: not once this turn went another way', compareLines(real, at, typed).turn === null);
+  // The real next move is not possible here: say why, instead of nothing.
+  const rs = replay(real.options, real.actions).states;
+  const buy = real.actions.findIndex((a, i) => {
+    const mine = real.actions.lastIndexOf(real.actions.slice(0, i).findLast(x => x.type === 'roll'), i), before = real.actions.slice(0, mine).findLastIndex(x => x.type === 'roll');
+    return a.type === 'buyDevCard' && i === mine + 1 && before > 0 && real.actions[mine - 1].type === 'endTurn' && !rs[before + 1].robber && !rs[mine + 1].robber && rs[i].devCardDeck.length > 0;
+  });
+  const cut = real.actions.slice(0, buy - 1).findLastIndex(x => x.type === 'roll'), buyer = rs[buy].currentPlayerIndex;
+  const nothing = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 };
+  let broke = run(whatIf(real, cut), [{ type: 'roll' }, { type: 'sandbox', edit: { op: 'setHand', player: buyer, resources: nothing } }, { type: 'sandbox', edit: { op: 'resume' } }, { type: 'endTurn' }]);
+  check('real turns: nothing to explain while the next move fits', compareLines(real, cut, broke).turn !== null && compareLines(real, cut, broke).turnProblem === null);
+  const stop = playReal(broke, compareLines(real, cut, broke).turn.actions);
+  broke = stop.game;
+  check(`real turns: a stopped turn goes on saying why (${stop.problem})`, stop.problem !== null && compareLines(real, cut, broke).turn === null && compareLines(real, cut, broke).turnProblem === stop.problem);
+  check('real turns: no word once the turn went another way', compareLines(real, cut, applyAction(broke, { type: 'endTurn' })).turnProblem !== stop.problem);
   check('real turns: not with new dice', compareLines(real, at, freshBranch(real, at, 3)).turn === null);
 
   // A line cut from a "New dice" line, before the point where its luck changed.

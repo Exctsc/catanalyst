@@ -433,6 +433,14 @@ export function assignPortTypes(features) {
   return features.map((_, i) => (best.includes(i) ? SINGLES[best.indexOf(i)] : 'generic'));
 }
 
+// The ports whose icon is not much like the one it was taken for: check them.
+// The icons measured on small Colonist screenshots stay under this.
+const DOUBTFUL_ICON = 5;
+export function unsurePorts(features, types) {
+  const strange = features.flatMap((f, i) => (!f || iconDistance(f, types[i]) > DOUBTFUL_ICON ? [i] : []));
+  return strange.length > 2 ? features.map((_, i) => i) : strange; // other artwork: none can be trusted
+}
+
 // Find up to 9 ships: strongest sail first, its docks choose the edge.
 export function findShips(getPixel, placement, naturalWidth) {
   const k = naturalWidth / placement.width;
@@ -469,10 +477,12 @@ export function findShips(getPixel, placement, naturalWidth) {
   return ships;
 }
 
-// The board's 9 ports from an aligned screenshot, or null if 9 ships weren't found.
-export function detectPorts(getPixel, placement, naturalWidth) {
+// The board's 9 ports from an aligned screenshot, and which of them to check, or
+// null if 9 ships weren't found.
+export function readPorts(getPixel, placement, naturalWidth) {
   const ships = findShips(getPixel, placement, naturalWidth);
   if (ships.length !== 9) return null;
-  const types = assignPortTypes(ships.map(s => s.features));
-  return ships.map((s, i) => ({ ...portSlot(s.edge), type: types[i] }));
+  const features = ships.map(s => s.features), types = assignPortTypes(features);
+  return { ports: ships.map((s, i) => ({ ...portSlot(s.edge), type: types[i] })), unsure: unsurePorts(features, types) };
 }
+export const detectPorts = (...args) => readPorts(...args)?.ports ?? null;

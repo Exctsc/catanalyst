@@ -5,7 +5,7 @@ import { whatIf, freshBranch } from './game/whatif'
 import { createRng, randomSeed } from './game/rng'
 import { generateBoard } from './game/boardGen'
 import { decodeBoard } from './game/boardCode'
-import { exportGame, importGame, openLibrary, saveLibrary, takeStored, STORAGE_KEY } from './game/saveFile'
+import { exportGame, importGame, openLibrary, saveLibrary, takeStored, freeName, renamed, STORAGE_KEY } from './game/saveFile'
 import { encodeShare, decodeShare, shareLink, readShareHash } from './game/shareLink'
 import { createRoom, hostAct, hostReceive, hostLeave, hostReclaim, guestReceive, emptyView } from './game/online'
 import { hostRoom, joinRoom, cleanRoomCode } from './net/peer'
@@ -36,6 +36,19 @@ function loadLibrary() {
   }
 }
 
+// The game this tab had open, if the page was only reloaded: { id, at? }. The mark
+// in the history tells a reload from a new visit.
+const OPEN_KEY = 'catanalyst.open'
+function gameBeforeReload(games) {
+  if (!window.history.state?.inside || readShareHash(window.location.hash) !== null) return null
+  try {
+    const open = JSON.parse(window.sessionStorage.getItem(OPEN_KEY))
+    return games.some(g => g.id === open?.id) ? open : null
+  } catch {
+    return null
+  }
+}
+
 function download(filename, text) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   const a = document.createElement('a')
@@ -52,12 +65,13 @@ const stamp = () => new Date().toLocaleString([], { dateStyle: 'medium', timeSty
 
 export default function App() {
   const [linked] = useState(boardFromUrl)
-  const [screen, setScreen] = useState(linked.board ? 'editor' : 'home') // 'home' | 'editor' | 'game'
   // Every game this session, newest first: { id, name, game, parent? }. A branch is a
   // new entry whose parent is { id, at }: the game it was cut from and after how many actions.
   const [library] = useState(loadLibrary)
   const [games, setGames] = useState(library.games)
-  const [currentId, setCurrentId] = useState(library.currentId)
+  const [reopen] = useState(() => gameBeforeReload(library.games))
+  const [screen, setScreen] = useState(reopen ? 'game' : linked.board ? 'editor' : 'home') // 'home' | 'editor' | 'game'
+  const [currentId, setCurrentId] = useState(reopen?.id ?? library.currentId)
   const [importError, setImportError] = useState(null)
   const [screenshot, setScreenshot] = useState(null) // image file handed from Home to the editor
   const [joinCode] = useState(joinFromUrl)
@@ -103,7 +117,14 @@ export default function App() {
 
   // A #game=<code> link holds a whole game and the moment to open it at. The
   // code is taken out of the address, so a reload goes on with the saved copy.
-  const [openAt, setOpenAt] = useState(null) // { id, at } for a game opened from a link
+  const [openAt, setOpenAt] = useState(Number.isInteger(reopen?.at) ? reopen : null) // { id, at } for a game opened from a link
+  useEffect(() => {
+    try {
+      if (screen === 'game') window.sessionStorage.setItem(OPEN_KEY, JSON.stringify(openAt?.id === currentId ? openAt : { id: currentId }))
+    } catch {
+      // storage unavailable: a reload goes to Home
+    }
+  }, [screen, currentId, openAt])
   const openShared = useEffectEvent(shared => {
     stopHosting()
     leaveGuest()
@@ -228,11 +249,12 @@ export default function App() {
     if (screen !== 'home' && !inside) window.history.pushState({ inside: true }, '')
     if (screen === 'home' && inside) {
       if (moved) window.history.back()
-      else window.history.replaceState(null, '') // reloaded in a game, which opens Home
+      else window.history.replaceState(null, '') // reloaded where there is nothing to open again
     }
-  }, [screen])
+  }, [screen, currentId])
   const onBrowserBack = useEffectEvent(() => {
-    if (screen !== 'home' && readShareHash(window.location.hash) === null) goHome()
+    // `inside`: only a full-screen view was closed, and the game is still open.
+    if (screen !== 'home' && !window.history.state?.inside && readShareHash(window.location.hash) === null) goHome()
   })
   useEffect(() => {
     window.addEventListener('popstate', onBrowserBack)
@@ -266,7 +288,7 @@ export default function App() {
     if (typeof game === 'string') return game
     const where = game.state.phase === 'setup' ? 'setup' : `turn ${game.state.turn}`
     stopHosting()
-    addGame(`${entry.name} ↳ what if at ${where}`, game, { id: entry.id, at })
+    addGame(freeName(`${entry.name} ↳ what if at ${where}`, games.map(g => g.name)), game, { id: entry.id, at })
     return null
   }
 
@@ -339,6 +361,7 @@ export default function App() {
         setGames(list => list.filter(g => g.id !== id))
         if (id === currentId) setCurrentId(null)
       }}
+      onRename={(id, name) => setGames(list => renamed(list, id, name))}
       onNewGame={({ balanced, ...options }) => startGame({ board: randomBoard(balanced), ...options })}
       onEditor={() => { setScreenshot(null); setScreen('editor') }}
       onScreenshot={file => { setScreenshot(file); setScreen('editor') }}
