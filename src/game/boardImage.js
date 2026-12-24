@@ -157,9 +157,48 @@ function holes(inside, w, box) {
   return { hole, bw, bh };
 }
 
+// Small screenshots blur a row of pips into one bar. It is still darkest at each
+// pip, so count those; if it is one even bar, go by its length (a pip is about as
+// wide as it is tall, with a little gap).
+function pipsIn(mark, at) {
+  if (mark.w <= 1.6 * mark.h) return 1;
+  const column = Array.from({ length: mark.w }, (_, i) => {
+    let sum = 0;
+    for (let y = mark.y0; y <= mark.y1; y++) sum += luma(at(mark.x0 + i, y));
+    return sum / mark.h;
+  });
+  const least = 0.04 * (Math.max(...column) - Math.min(...column) + 40);
+  let pips = 0, low = column[0], high = column[0], falling = true;
+  for (const v of column) {
+    if (falling) { if (v < low) low = v; else if (v > low + least) { pips++; falling = false; high = v; } }
+    else if (v > high) high = v;
+    else if (v < high - least) { falling = true; low = v; }
+  }
+  if (falling) pips++;
+  return pips > 1 ? pips : Math.round((mark.w - mark.h) / (1.25 * mark.h)) + 1;
+}
+
+// The picture `f` times as large, blending neighbouring pixels.
+function enlarged(getPixel, f) {
+  return (X, Y) => {
+    const x = (X + 0.5) / f - 0.5, y = (Y + 0.5) / f - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), u = x - x0, v = y - y0;
+    const near = getPixel(Math.round(x), Math.round(y));
+    if (!near) return null;
+    const [a, b, c, d] = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([dx, dy]) => getPixel(x0 + dx, y0 + dy) ?? near);
+    return [0, 1, 2].map(i => (a[i] * (1 - u) + b[i] * u) * (1 - v) + (c[i] * (1 - u) + d[i] * u) * v);
+  };
+}
+
+// Tokens smaller than this are read enlarged, or their pips run together.
+const SMALL_REACH = 45;
+
 // Read the token in a square window around (cx, cy) of half-size `reach`
 // image pixels. Returns { number, pips, digits, loops, red } or null.
 export function readToken(getPixel, cx, cy, reach) {
+  if (reach < SMALL_REACH) {
+    const f = Math.ceil(2 * SMALL_REACH / reach);
+    return readToken(enlarged(getPixel, f), cx * f, cy * f, reach * f);
+  }
   const left = Math.round(cx - reach), top = Math.round(cy - reach);
   const w = Math.round(2 * reach), h = w;
   const px = new Array(w * h);
@@ -170,6 +209,14 @@ export function readToken(getPixel, cx, cy, reach) {
     paper[y * w + x] = c && isPaper(c) ? 1 : 0;
   }
 
+  const isRed = c => c && c[0] - Math.max(c[1], c[2]) > 60;
+  // A red mark with a loop in it is a 6 or 8, even if its dots ran into the rim.
+  const isRedDigit = (m, bw, comp) => {
+    if (!m || m.h < 0.25 * comp.h) return false;
+    const own = new Set(m.cells), red = m.cells.filter(i => isRed(px[(comp.y0 + ((i / bw) | 0)) * w + comp.x0 + (i % bw)])).length;
+    return red / m.cells.length > 0.3 && holes(i => own.has(i), bw, m).hole.some(Boolean);
+  };
+
   // The token is the pale patch with the most separate ink marks inside it.
   const { label, comps } = components(paper, w, h);
   let best = null;
@@ -179,7 +226,7 @@ export function readToken(getPixel, cx, cy, reach) {
     // Ink only: pale counters inside a digit (the middle of a 9) stay out.
     for (let i = 0; i < bw * bh; i++) if (hole[i] && paper[(comp.y0 + ((i / bw) | 0)) * w + comp.x0 + (i % bw)]) hole[i] = 0;
     const marks = components(hole, bw, bh).comps.filter(m => m.cells.length >= 3);
-    if (marks.length >= 2 && (!best || marks.length > best.marks.length || (marks.length === best.marks.length && comp.cells.length > best.comp.cells.length))) {
+    if ((marks.length >= 2 || isRedDigit(marks[0], bw, comp)) && (!best || marks.length > best.marks.length || (marks.length === best.marks.length && comp.cells.length > best.comp.cells.length))) {
       best = { comp, marks, bw };
     }
   }
@@ -190,9 +237,7 @@ export function readToken(getPixel, cx, cy, reach) {
   const digitMarks = marks.filter(m => m.h >= 0.25 * H);
   const pipMarks = marks.filter(m => m.h < 0.2 * H && m.y0 > 0.45 * H);
   if (!digitMarks.length) return null;
-  // Small screenshots blur a row of pips into one bar; a pip is about as wide
-  // as it is tall, with a little gap, so a bar's length gives the count.
-  const pips = pipMarks.reduce((n, m) => n + (m.w > 1.6 * m.h ? Math.round((m.w - m.h) / (1.25 * m.h)) + 1 : 1), 0);
+  const pips = pipMarks.reduce((n, m) => n + pipsIn(m, (x, y) => px[(comp.y0 + y) * w + comp.x0 + x]), 0);
 
   // Digits: separate marks, or one wide mark when they touch.
   const dx0 = Math.min(...digitMarks.map(m => m.x0)), dx1 = Math.max(...digitMarks.map(m => m.x1));
@@ -215,7 +260,7 @@ export function readToken(getPixel, cx, cy, reach) {
     const c = px[(comp.y0 + ((i / bw) | 0)) * w + comp.x0 + (i % bw)];
     if (!c) continue;
     n++;
-    if (c[0] - Math.max(c[1], c[2]) > 60) reddish++;
+    if (isRed(c)) reddish++;
   }
   const red = n > 0 && reddish / n > 0.3;
 
@@ -229,14 +274,62 @@ export function readToken(getPixel, cx, cy, reach) {
   return { number, pips, digits, loops, red };
 }
 
-// Numbers for all 19 hexes from an aligned screenshot (null where no token reads).
-export function detectNumbers(getPixel, placement, naturalWidth) {
-  const k = naturalWidth / placement.width;
-  return HEX_CENTERS.map(({ cx, cy }) => {
-    const t = readToken(getPixel, (cx - placement.x) * k, (cy - placement.y) * k, 0.95 * SIZE * k);
-    return t ? t.number : null;
-  });
+const NUMBERS = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
+const copiesOf = n => (n === 2 || n === 12 ? 1 : 2);
+
+// How badly a token's features fit a number: 0 is a perfect reading.
+function misfit(token, n, redUsed) {
+  const digits = n > 9 ? 2 : 1, red = n === 6 || n === 8;
+  let cost = 2.5 * (token.digits !== digits) + 3 * (redUsed && token.red !== red);
+  if (!token.red) cost += Math.abs(token.pips - (6 - Math.abs(7 - n)));
+  if (digits === 1 && n !== 4) cost += Math.abs(token.loops - ({ 6: 1, 8: 2, 9: 1 }[n] ?? 0)); // a 4 is drawn open or closed
+  return cost;
 }
+
+// The numbers of a whole board from its token readings (null for none), using
+// what a real one has: 6 and 8 in red, one 2, one 12 and two of each other.
+// Returns { numbers, unsure }: `unsure` lists the hexes a player should check.
+export function settleNumbers(tokens) {
+  const redUsed = tokens.some(t => t?.red);
+  const count = (list, n) => list.filter(x => x === n).length;
+  const cost = tokens.map(t => t && Object.fromEntries(NUMBERS.map(n => [n, misfit(t, n, redUsed)])));
+  // Each on its own first; what it was read as wins a tie.
+  const alone = tokens.map((t, i) => t && NUMBERS.reduce((a, b) => (cost[i][b] < cost[i][a] ? b : a), redUsed || t.number === null ? t.number ?? 2 : t.number));
+  const own = redUsed ? alone : tokens.map(t => t?.number ?? null);
+  const tooMany = NUMBERS.filter(n => count(own, n) > copiesOf(n));
+  const extra = tooMany.reduce((sum, n) => sum + count(own, n) - copiesOf(n), 0);
+  const doubtful = own.flatMap((n, h) => (tooMany.includes(n) ? [h] : []));
+  if (!extra || extra > 4) return { numbers: own, unsure: doubtful }; // fine, or a board with numbers of its own
+
+  // Share the 18 tokens out so that all of them together fit best.
+  const memo = new Map();
+  const best = (h, left) => {
+    if (h === tokens.length) return { cost: 0, picks: [] };
+    const key = `${h} ${left.join('')}`;
+    if (memo.has(key)) return memo.get(key);
+    const next = (n, price, rest) => { const r = best(h + 1, rest); return { cost: price + r.cost, picks: [n, ...r.picks] }; };
+    const result = own[h] === null ? next(null, 0, left)
+      : NUMBERS.reduce((b, n, i) => {
+        if (!left[i]) return b;
+        const r = next(n, cost[h][n] + (n === own[h] ? 0 : 0.1), left.map((x, j) => (j === i ? x - 1 : x)));
+        return r.cost < b.cost ? r : b;
+      }, next(own[h], 5, left)); // keeping one too many has its price
+    memo.set(key, result);
+    return result;
+  };
+  const numbers = best(0, NUMBERS.map(copiesOf)).picks;
+  return { numbers, unsure: own.flatMap((n, h) => (doubtful.includes(h) || numbers[h] !== n ? [h] : [])) };
+}
+
+const readTokens = (getPixel, placement, naturalWidth) => {
+  const k = naturalWidth / placement.width;
+  return HEX_CENTERS.map(({ cx, cy }) => readToken(getPixel, (cx - placement.x) * k, (cy - placement.y) * k, 0.95 * SIZE * k));
+};
+
+// Numbers for all 19 hexes from an aligned screenshot (null where no token
+// reads), and which of them to check.
+export const readNumbers = (getPixel, placement, naturalWidth) => settleNumbers(readTokens(getPixel, placement, naturalWidth));
+export const detectNumbers = (...args) => readNumbers(...args).numbers;
 
 // ---------------------------------------------------------------------------
 // Ports. Online boards draw each harbour as a white-sailed ship off a coastal

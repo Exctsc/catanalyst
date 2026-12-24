@@ -353,6 +353,11 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Board editor** (`BoardPalette.jsx`): pick a picture, click the board. No dropdowns.
 - **Screenshot check** (`hexesOutside`, `readingProblem`): a reading with hexes outside the picture, or with
   fewer than half the numbers, is held back and explained. "Use it anyway" still applies it.
+- **Doubtful numbers** (`settleNumbers`): the 18 tokens of a real board are known (6 and 8 in red, one 2, one 12,
+  two of the rest), so a number read once too often is shared out the way that fits best, and every hex it could be
+  is ringed for the player to check. Tokens in small pictures are read enlarged.
+- **Real turn** skips a line's change of luck (`isLuck`) and is only offered to the player whose turn it was.
+- **Comparison and Real turn are off in online games**: they show every hand.
 
 ## Assumptions
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, EDGES, COAST_RING, portSlot } from '../game/gameRules'
-import { detectTerrains, detectNumbers, detectPorts, alignFromHexes, toImagePixel, hexesOutside, readingProblem } from '../game/boardImage'
+import { detectTerrains, readNumbers, detectPorts, alignFromHexes, toImagePixel, hexesOutside, readingProblem } from '../game/boardImage'
 import { generateBoard, validateBoard } from '../game/boardGen'
 import { createRng, randomSeed } from '../game/rng'
 import { encodeBoard, boardLink } from '../game/boardCode'
@@ -44,7 +44,7 @@ function TracePanel({ trace, onLoad, onRealign, onUse, onRemove }) {
       </div>
     )
   }
-  const { step, problem, unread, portsRead } = trace
+  const { step, problem, check, portsRead } = trace
   if (step === 'doubt') {
     return (
       <div className="g-side-section">
@@ -59,12 +59,12 @@ function TracePanel({ trace, onLoad, onRealign, onUse, onRemove }) {
     )
   }
   if (step === 'done') {
-    const read = ['the land', unread === 0 ? 'every number' : null, portsRead ? 'the ports' : null].filter(Boolean)
+    const read = ['the land', check.length === 0 ? 'every number' : null, portsRead ? 'the ports' : null].filter(Boolean)
     return (
       <div className="g-side-section">
         <strong>Screenshot read</strong>
         <span className="g-ok">Read {read.length > 1 ? `${read.slice(0, -1).join(', ')} and ${read.at(-1)}` : read[0]}. Check against your screenshot.</span>
-        {unread > 0 && <span className="g-errors">{unread} number{unread > 1 ? 's' : ''} could not be read. Paint {unread > 1 ? 'them' : 'it'} in below.</span>}
+        {check.length > 0 && <span className="g-errors">{check.length === 1 ? 'One number is' : `${check.length} numbers are`} hard to read. Look at the ringed {check.length === 1 ? 'hex' : 'hexes'} and paint in what your picture says.</span>}
         {!portsRead && <span className="g-errors">The ports could not be read. The ones on the board are not from your picture: paint them in below.</span>}
         <div className="g-row">
           <button className="g-btn" onClick={onRealign}>Line up again</button>
@@ -127,6 +127,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
   function handleHex(index) {
     setSelectedPort(null)
     if (brush?.kind === 'tile') edit(b => ({ ...b, tiles: put(b.tiles, index, brush.value), numbers: brush.value === 'desert' ? put(b.numbers, index, null) : b.numbers }))
+    if (brush && trace) setTrace({ ...trace, check: trace.check.filter(h => h !== index) }) // looked at
     if (brush?.kind === 'number' && board.tiles[index] !== 'desert') edit(b => ({ ...b, numbers: put(b.numbers, index, brush.value) }))
   }
   function handlePort(index) {
@@ -180,7 +181,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
     const placement = alignFromHexes(trace.q0, q, trace.naturalWidth)
     const { reading, ...found } = detect(placement)
     const problem = readingProblem(found)
-    const next = { ...trace, placement, reading, unread: found.unread, portsRead: reading.ports !== null, problem, step: problem ? 'doubt' : 'done' }
+    const next = { ...trace, placement, reading, check: found.check, portsRead: reading.ports !== null, problem, step: problem ? 'doubt' : 'done' }
     if (!problem) applyReading(reading)
     setTrace(next)
   }
@@ -202,13 +203,13 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
       return [data[i], data[i + 1], data[i + 2]]
     }
     const tiles = detectTerrains(getPixel, placement, trace.naturalWidth, board.tiles)
-    const read = detectNumbers(getPixel, placement, trace.naturalWidth)
+    const read = readNumbers(getPixel, placement, trace.naturalWidth)
     const ports = detectPorts(getPixel, placement, trace.naturalWidth)
-    const numbers = tiles.map((t, i) => (t === 'desert' ? null : read[i]))
+    const numbers = tiles.map((t, i) => (t === 'desert' ? null : read.numbers[i]))
     return {
       reading: { tiles, numbers, ports }, tiles, numbers,
       outside: hexesOutside(getPixel, placement, trace.naturalWidth),
-      unread: numbers.filter((n, i) => n === null && tiles[i] !== 'desert').length,
+      check: tiles.flatMap((t, i) => (t !== 'desert' && (numbers[i] === null || read.unsure.includes(i)) ? [i] : [])),
     }
   }
 
@@ -228,6 +229,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
                 board={board}
                 underlay={trace && { href: trace.href, ...withHeight(trace.placement, trace) }}
                 hexOpacity={trace ? 0.3 : 1}
+                marks={trace?.step === 'done' ? trace.check.map(number => ({ number })) : []}
                 robberHex={board.tiles.indexOf('desert')}
                 onHexClick={lining ? undefined : handleHex}
                 onPortClick={lining ? undefined : handlePort}

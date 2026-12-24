@@ -101,12 +101,17 @@ position with a friend, and opening practice in the Flip modes. "No for reviewin
 | Edit position gave away a hidden Flip board | It is not offered until the board is dealt |
 | The browser's Back button left the site | It goes to your games |
 
-They have not tried it again since, and no one has reviewed the code for this last round.
+A third reviewer then read this round's code and found seven more problems. Six are fixed, each with a test or a browser check: Real turn could
+play the wrong player's moves after an edited turn, or wipe the real dice; a game split between an old tab and a new one was copied
+again at every visit; the comparison showed every hand in an online game; each press of Home left a dead Back press; the turn list
+showed turns that never happened; and a full browser stopped saving. The seventh only touches games saved on last night's preview, so it was left.
 
 ## Not checked
 
-- Screenshot reading was tested on a picture of our own board, not on a fresh full Colonist one. Its ports were read wrong
-  there, because the port reader looks for Colonist's ships.
+- **Screenshot reading has not been tried on a fresh Colonist screenshot.** It was tried on 96 game screens we drew ourselves: two styles,
+  big to small, some squeezed as JPEG, some with pieces and a robber on them. All 1,824 hexes were read right. Numbers went from 1,628 to
+  1,715 of 1,728 after fixes, and of the 13 still wrong or empty all but one are ringed for you to check. Because we drew them in the layout the
+  reader expects, real screenshots may do worse. The ports prove little: we drew our own ships and icons, and a third of the port types came out wrong.
 - No real phone, no real players, no sound check.
 
 ## Good next steps
