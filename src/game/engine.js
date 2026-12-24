@@ -73,14 +73,15 @@ export function newGame(options) {
   return { options: full, actions: [], state: createGame(full) };
 }
 
-// Index of the first state of each play-phase turn, for "jump to turn".
-// Setup is listed as turn 0 at index 0.
-export function turnStarts(states) {
-  const starts = [{ turn: 0, index: 0 }];
-  states.forEach((s, i) => {
-    if (s.phase === 'play' && !starts.some(t => t.turn === s.turn)) starts.push({ turn: s.turn, index: i });
+// Where each player's turn starts in a replay: [{ turn, player, index }]. Setup
+// is one entry, turn 0 with no player.
+export function playerTurns(states) {
+  const turns = [{ turn: 0, player: null, index: 0 }];
+  states.forEach((s, index) => {
+    const last = turns.at(-1);
+    if (s.phase === 'play' && (s.turn !== last.turn || s.currentPlayerIndex !== last.player)) turns.push({ turn: s.turn, player: s.currentPlayerIndex, index });
   });
-  return starts;
+  return turns;
 }
 
 const isOpenEdit = a => a?.type === 'sandbox' && a.edit.op !== 'resume';

@@ -1,11 +1,12 @@
 // "What if?" lines: a new game cut from any point of another one that keeps
 // getting the first game's dice, so the only thing that changed is the move.
 // All pure; the library remembers which game a line came from ({ id, at }).
-import { applyAction, branchGame, replay } from './engine.js';
+import { applyAction, branchGame, dispatch, replay } from './engine.js';
 import { vpCardCount } from './gameActions.js';
 import { VERTEX_TO_HEXES } from './gameRules.js';
 
 const RES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
+const DEV = ['knight', 'victoryPoint', 'roadBuilding', 'yearOfPlenty', 'monopoly'];
 
 const isRoll = (states, actions, i) => actions[i].type === 'roll' && states[i + 1]?.dice?.die1 != null && states[i].dice === null;
 
@@ -43,7 +44,51 @@ function row(state, i) {
     cities: p.cities.length,
     roads: p.roads.length,
     devCards: p.devCards.length,
+    hand: p.resources,
+    dev: Object.fromEntries(DEV.map(t => [t, p.devCards.filter(c => c.type === t).length])),
   };
+}
+
+// The cards the line has more (or less) of than the real game: [{ card, d }].
+function cardChanges(real, line) {
+  return [['hand', RES], ['dev', DEV]].flatMap(([kind, cards]) => cards.map(card => ({ card, d: line[kind][card] - real[kind][card] })))
+    .filter(({ d }) => d !== 0);
+}
+
+// The moves from `at` on, cut into turns; the last one is the turn still going on.
+// A setup turn ends with its road, so nobody has to press anything there.
+function turnsAfter(states, actions, at) {
+  const turns = [[]];
+  actions.forEach((a, i) => {
+    if (i < at || a.type === 'setDiceLine') return;
+    turns.at(-1).push(a);
+    if (a.type === 'endTurn' || (a.type === 'placeRoad' && states[i].phase === 'setup')) turns.push([]);
+  });
+  return turns;
+}
+
+// The rest of this turn the way it went in the real game, as { player, actions },
+// for a line that has not done anything else in it. Turns match by how many have
+// passed since the cut. Null if there is none, or its next move is not possible here.
+function restOfRealTurn(real, realActions, mine, lineActions, at) {
+  const state = mine.at(-1), passed = turnsAfter(mine, lineActions, at);
+  const now = passed.at(-1), then = turnsAfter(real, realActions, at)[passed.length - 1] ?? [];
+  if (!now.every((a, i) => JSON.stringify(a) === JSON.stringify(then[i]))) return null;
+  const rest = then.slice(now.length), edit = rest.findIndex(a => a.type === 'sandbox');
+  const actions = edit < 0 ? rest : rest.slice(0, edit);
+  return actions.length && typeof dispatch(state, actions[0]) !== 'string' ? { player: state.currentPlayerIndex, actions } : null;
+}
+
+// Play `actions` on the line until one is not possible any more. Returns the
+// game, the moves made, and why it stopped (null if they all fit).
+export function playReal(line, actions) {
+  let game = line;
+  for (const [i, action] of actions.entries()) {
+    const next = applyAction(game, action);
+    if (typeof next === 'string') return { game, done: actions.slice(0, i), problem: next };
+    game = next;
+  }
+  return { game, done: actions, problem: null };
 }
 
 // Action `i` in words, from the log line it wrote; null past either end.
@@ -98,7 +143,10 @@ export function compareLines(parent, at, line) {
     const l = last ? line.state : mine[lineRolls[k]];
     return {
       dice: k === 0 ? null : mine[lineRolls[k - 1] + 1].dice,
-      real: r, line: l, rows: l.players.map((_, i) => ({ real: row(r, i), line: row(l, i) })),
+      real: r, line: l, rows: l.players.map((_, i) => {
+        const sides = { real: row(r, i), line: row(l, i) };
+        return { ...sides, changes: cardChanges(sides.real, sides.line) };
+      }),
     };
   });
 
@@ -107,8 +155,10 @@ export function compareLines(parent, at, line) {
     line: moveText(mine, line.actions, moves[firstNew][1]), lineAction: moves[firstNew][0],
   } : null;
 
+  const sameDice = line.actions[at]?.type === 'setDiceLine';
   return {
-    sameDice: line.actions[at]?.type === 'setDiceLine',
+    sameDice,
+    turn: sameDice ? restOfRealTurn(real, parent.actions, mine, line.actions, at) : null,
     rolled,
     dice: realRolls.map(i => real[i + 1].dice),
     split,

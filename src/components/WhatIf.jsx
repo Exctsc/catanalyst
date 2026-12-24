@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { boardPieces } from '../game/gameState'
 import { piecesOnlyIn } from '../game/whatif'
 import HexBoard from './HexBoard'
 import { Die } from './BoardArt'
+import { MiniCard, MiniHand } from './Cards'
 
 // A pair of dice; no value draws a question mark instead of pips.
 export function DicePair({ dice, size = 26 }) {
@@ -21,9 +22,9 @@ export function DicePair({ dice, size = 26 }) {
 export function WhatIfButtons({ dice, onSame, onFresh }) {
   return (
     <>
-      <strong>What if they did something else?</strong>
+      <strong>What if they did something else? Press one</strong>
       <div className="g-whatif-picks">
-        <button className="g-pick g-pick-on" onClick={onSame}>
+        <button className="g-pick" onClick={onSame}>
           <DicePair dice={dice ?? { die1: 3, die2: 5 }} />
           <b>Same dice</b>
           <span>Change the move, keep every roll</span>
@@ -76,13 +77,20 @@ export function WhatIfPanel({ cmp, gone, onCompare, onRetry, onParent }) {
       <table className="g-table g-whatif-table">
         <thead><tr><th /><th>Real VP</th><th>VP now</th><th /></tr></thead>
         <tbody>
-          {cmp.rows.map(({ real, line }, i) => {
+          {cmp.rows.map(({ real, line, changes }, i) => {
             const p = cmp.lineState.players[i]
             return (
-              <tr key={p.id}>
-                <th style={{ borderLeft: `4px solid ${p.colour}` }}>{p.name}</th>
-                <td>{real.vp}</td><td><b>{line.vp}</b></td><td><Change real={real.vp} line={line.vp} /></td>
-              </tr>
+              <Fragment key={p.id}>
+                <tr>
+                  <th style={{ borderLeft: `4px solid ${p.colour}` }}>{p.name}</th>
+                  <td>{real.vp}</td><td><b>{line.vp}</b></td><td><Change real={real.vp} line={line.vp} /></td>
+                </tr>
+                {changes.length > 0 && (
+                  <tr><td colSpan={4} style={{ borderLeft: `4px solid ${p.colour}` }}>
+                    <div className="g-minis">{changes.map(({ card, d }) => <MiniCard key={card} card={card} count={<Change real={0} line={d} />} />)}</div>
+                  </td></tr>
+                )}
+              </Fragment>
             )
           })}
         </tbody>
@@ -105,8 +113,9 @@ export function WhatIfPanel({ cmp, gone, onCompare, onRetry, onParent }) {
   )
 }
 
-// One board with its score; every piece the other board doesn't have is ringed.
-function Side({ title, state, rows, against, other }) {
+// One board with its score and hands. Every piece or card count that the other
+// game doesn't have is ringed.
+function Side({ title, state, rows, against, other, otherRows }) {
   return (
     <section className="g-both-side" aria-label={title}>
       <h2>{title}{state.winner !== null && <span> · 🏆 {state.players[state.winner].name}</span>}</h2>
@@ -116,6 +125,7 @@ function Side({ title, state, rows, against, other }) {
           <div key={i} style={{ borderColor: state.players[i].colour }}>
             <span className="g-both-vp">{r.vp}<small> VP</small>{against && r.vp !== against[i].vp && <Change real={against[i].vp} line={r.vp} />}</span>
             <span>{state.longestRoad === i && <b title="Longest Road">🛣️ </b>}{state.largestArmy === i && <b title="Largest Army">⚔️ </b>}🃏 {r.cards}</span>
+            <MiniHand row={r} other={otherRows[i]} />
           </div>
         ))}
       </div>
@@ -134,8 +144,8 @@ export function CompareBoards({ cmp, onClose }) {
         <button className="g-btn g-btn-primary" onClick={onClose}>Back to the game</button>
       </header>
       <div className="g-both-boards">
-        <Side title="Real game" state={step.real} rows={step.rows.map(r => r.real)} other={step.line} />
-        <Side title="What if" state={step.line} rows={step.rows.map(r => r.line)} against={step.rows.map(r => r.real)} other={step.real} />
+        <Side title="Real game" state={step.real} rows={step.rows.map(r => r.real)} other={step.line} otherRows={step.rows.map(r => r.line)} />
+        <Side title="What if" state={step.line} rows={step.rows.map(r => r.line)} against={step.rows.map(r => r.real)} other={step.real} otherRows={step.rows.map(r => r.real)} />
       </div>
       <footer className="g-both-foot">
         <button className="g-btn" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label="One roll back">◀</button>

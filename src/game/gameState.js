@@ -2,7 +2,7 @@ import { DEFAULT_BOARD } from './gameRules.js';
 import { createRng, shuffle } from './rng.js';
 import { hideBoard } from './twist.js';
 
-const DEV_DECK = [
+export const DEV_DECK = [
   ...Array(14).fill('knight'),
   ...Array(5).fill('victoryPoint'),
   ...Array(2).fill('roadBuilding'),

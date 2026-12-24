@@ -340,6 +340,12 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Comparing** (`compareLines`, `piecesOnlyIn`): the two games are lined up by rolls since the cut. A line
   that has only repeated the real moves is put against the very same moment, so it starts level. A share
   link from a line carries the real game's later moves too and opens on both boards.
+- **Real turn** (`compareLines().turn`, `playReal`): on a same-dice line, the rest of the current player's
+  turn as it went in the real game. Turns match by how many have ended since the cut. It stops at the
+  first move that is not possible, and is not offered once the turn has gone another way.
+- **Dev pile**: under rules 2 an edit keeps the pile to what the 25 cards leave (`trimDeck`). `editProblem`
+  refuses impossible hands in the editor; `positionWarnings` only points out impossible pieces.
+- **Browser Back** goes from a game or the editor to Home (`history.state.inside` in `App.jsx`).
 - **Position editor**: `clickEdit` turns a board click into an edit (tools `build`, `robber`, `remove`).
   `setName` names a player. A game left in the middle of an edit opens in the editor again.
 - **Replay stops** (`replayStops`): one visit to the editor is a single step. The arrow keys step.

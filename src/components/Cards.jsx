@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ResourceIcon } from './BoardArt.jsx'
 import { portRate } from '../game/gameActions'
 import { bankTradePlan } from '../game/engine'
+import { DEV_META, DEV_ORDER } from './devMeta'
 
 const RESOURCES = ['brick', 'wood', 'ore', 'wheat', 'sheep']
 const EMPTY = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 }
@@ -30,6 +31,28 @@ export function ResourceCard({ resource, count = null, badge = null, onAdd, onRe
         <button className="g-rcard-minus" onClick={onRemove} aria-label={`Remove ${resource}`}>−</button>
       )}
     </span>
+  )
+}
+
+// A card as a small picture with a number under it. `ring` marks a number that
+// is not the same in the other game.
+export function MiniCard({ card, count, ring = false }) {
+  const dev = DEV_META[card]
+  return (
+    <span className={`g-mini${ring ? ' g-mini-ring' : ''}`} title={dev?.label ?? card}>
+      <span className="g-mini-art" style={{ background: CARD_BG[card] }}>{dev ? dev.icon : <ResourceIcon resource={card} size={22} />}</span>
+      <b>{count}</b>
+    </span>
+  )
+}
+
+// Everything a player holds, as small cards: { hand, dev } from a comparison row.
+export function MiniHand({ row, other }) {
+  return (
+    <div className="g-minis">
+      {RESOURCES.map(r => <MiniCard key={r} card={r} count={row.hand[r]} ring={row.hand[r] !== other.hand[r]} />)}
+      {DEV_ORDER.filter(t => row.dev[t] || other.dev[t]).map(t => <MiniCard key={t} card={t} count={row.dev[t]} ring={row.dev[t] !== other.dev[t]} />)}
+    </div>
   )
 }
 

@@ -86,6 +86,23 @@ A second reviewer then tried to break that fix, and found one serious problem: *
 deleted games made in the new version.** The new version now saves in its own place, and copies today's games across the first time.
 We checked it with the real live site and the new version open side by side: both kept everything, and the live site still opens its games.
 
+## A fourth tester tried the new version
+
+Another AI tester, playing a tournament player who uses Colonist and TwoSheep, was asked if they would switch. **"Yes, a small slice": going over one
+position with a friend, and opening practice in the Flip modes. "No for reviewing my losses."** We then fixed their reasons:
+
+| They said | Now |
+|---|---|
+| "The comparison hides what differs": 8 cards against 8 cards | Every hand is shown, and every count that differs is ringed |
+| "You replay every opponent's move by hand" | **Real turn** plays an opponent's turn as it really happened, in one press. In our test games 207 of 238 turns still fit whole; the rest stop and say why |
+| 12 clicks to reach a decision | The jump list has every player's turn |
+| The editor allowed settlements side by side without a word | They are ringed, with a warning |
+| Played knights did not leave the dev card pile | They do, and the editor refuses more than the game has |
+| Edit position gave away a hidden Flip board | It is not offered until the board is dealt |
+| The browser's Back button left the site | It goes to your games |
+
+They have not tried it again since, and no one has reviewed the code for this last round.
+
 ## Not checked
 
 - Screenshot reading was tested on a picture of our own board, not on a fresh full Colonist one. Its ports were read wrong

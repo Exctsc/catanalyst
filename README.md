@@ -146,7 +146,7 @@ and join links work).
   steals, the dev deck shuffle, random boards) comes from a counter-based seeded PRNG whose
   seed and position live in game state. A game is just `{ options, actions }`, which is what
   makes replay, branching, autosave and export cheap and exact.
-- **Tests**: 38 Node suites (`tests/*.test.mjs`, about 930 assertions). These include a
+- **Tests**: 38 Node suites (`tests/*.test.mjs`, about 960 assertions). These include a
   scripted bot that plays complete games, which must replay to a deep-equal state.
 - The SVG board sits inside a CSS-transformed viewport, so hit-testing stays exact at
   any zoom.

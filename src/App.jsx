@@ -219,6 +219,20 @@ export default function App() {
     setGuest(null)
   }
 
+  // The browser's Back goes from a game or the editor to Home, not off the site.
+  useEffect(() => {
+    const inside = Boolean(window.history.state?.inside)
+    if (screen === 'home' && inside) window.history.replaceState(null, '')
+    if (screen !== 'home' && !inside) window.history.pushState({ inside: true }, '')
+  }, [screen])
+  const onBrowserBack = useEffectEvent(() => {
+    if (screen !== 'home' && readShareHash(window.location.hash) === null) goHome()
+  })
+  useEffect(() => {
+    window.addEventListener('popstate', onBrowserBack)
+    return () => window.removeEventListener('popstate', onBrowserBack)
+  }, [])
+
   function goHome() {
     stopHosting()
     leaveGuest()

@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect, useEffectEvent, useMemo } from 'react'
-import { applyAction, undo, replay, turnStarts, replayStops, leftEditing, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
+import { applyAction, undo, replay, playerTurns, replayStops, leftEditing, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
 import { boardPieces } from '../game/gameState'
-import { compareLines, moveText } from '../game/whatif'
-import { handProblem, draftEdits, clickEdit, NAME_MAX } from '../game/sandbox'
+import { compareLines, moveText, playReal } from '../game/whatif'
+import { editProblem, draftEdits, clickEdit, NAME_MAX, positionWarnings } from '../game/sandbox'
 import { DEV_META, DEV_ORDER } from './devMeta'
 import ShowBoard from './ShowBoard'
 import { PIECE_LIMITS } from '../game/gameActions'
@@ -176,10 +176,15 @@ function EditTools({ players, sandbox, setSandbox }) {
   )
 }
 
+// What the rules would not allow in the position being edited; ringed on the board.
+function Warnings({ list }) {
+  return list.map(w => <span key={w.text} className="g-warning">⚠️ {w.text}</span>)
+}
+
 // Sandbox editor: pieces are placed by clicking the board with the chosen
 // player and tool; hands, dev cards, knights and the turn are set here.
 // Every change is a recorded sandbox action.
-function SandboxPanel({ state, sandbox, setSandbox, draft, setDraft, onEdit, onDone }) {
+function SandboxPanel({ state, warnings, sandbox, setSandbox, draft, setDraft, onEdit, onDone }) {
   const p = state.players[sandbox.player]
   // `draft` is only what is being typed; recorded as soon as focus leaves the group.
   const hand = draft.hand ?? p.resources
@@ -196,6 +201,7 @@ function SandboxPanel({ state, sandbox, setSandbox, draft, setDraft, onEdit, onD
       <div className="g-side-section">
         <strong>Edit position</strong>
         <EditTools players={state.players} sandbox={sandbox} setSandbox={setSandbox} />
+        <Warnings list={warnings} />
         <span className="g-dim">{SANDBOX_TOOLS[sandbox.tool].hint}</span>
       </div>
 
@@ -235,14 +241,14 @@ function SandboxPanel({ state, sandbox, setSandbox, draft, setDraft, onEdit, onD
 
 // Replay controls: step through every recorded action, jump to a turn, or
 // branch a new game from the position on screen.
-function ReplayPanel({ at, total, starts, last, next, dice, onSeek, onWhatIf, onShare, onExit }) {
+function ReplayPanel({ at, total, starts, players, last, next, dice, onSeek, onWhatIf, onShare, onExit }) {
   const currentTurn = [...starts].reverse().find(t => t.index <= at)
   return (
     <div className="g-side-section">
       <div className="g-row g-replay-head">
         <strong>Replay</strong>
         <select value={currentTurn?.index ?? 0} onChange={e => onSeek(+e.target.value)} aria-label="Jump to a turn">
-          {starts.map(t => <option key={t.turn} value={t.index}>{t.turn === 0 ? 'Setup' : `Turn ${t.turn}`}</option>)}
+          {starts.map((t, i) => <option key={i} value={t.index}>{t.turn === 0 ? 'Setup' : `Turn ${t.turn}: ${players[t.player].name}`}</option>)}
         </select>
         <span className="g-dim">{at} of {total}</span>
       </div>
@@ -556,7 +562,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const stopOf = index => stops.findLastIndex(s => s <= index)
   const replayStop = replaying ? stopOf(replayAt) : null
   const seek = stop => setReplayAt(stops[Math.max(0, Math.min(stops.length - 1, stop))])
-  const replayStarts = useMemo(() => (replayStates ? turnStarts(replayStates).map(({ turn, index }) => ({ turn, index: stops.findIndex(s => s >= index) })) : []), [replayStates, stops])
+  const replayStarts = useMemo(() => (replayStates ? playerTurns(replayStates).map(t => ({ ...t, index: stops.findIndex(s => s >= t.index) })) : []), [replayStates, stops])
   // While replaying, everything below renders the historical position read-only.
   const gameState = replaying ? replayStates[replayAt] : game.state
   const [showPips, setShowPips] = useState(false)
@@ -615,8 +621,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   }
 
   function sandboxEdit(edits) {
-    const bad = [].concat(edits).find(e => e.op === 'setHand' && handProblem(gameState, e.player, e.resources))
-    if (bad) { setMessage(handProblem(gameState, bad.player, bad.resources)); return false }
+    const problem = editProblem(gameState, [].concat(edits))
+    if (problem) { setMessage(problem); return false }
     return act([].concat(edits).map(edit => ({ type: 'sandbox', edit })))
   }
 
@@ -702,6 +708,18 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     setBuildMode(null)
     setDevPanel(null)
   }
+
+  // On a "what if" line: this player does what they did in the real game.
+  function handleRealTurn() {
+    const { game: next, done, problem } = playReal(game, cmp.turn.actions)
+    setGame(next, done)
+    setMessage(problem && `${currentPlayer.name}'s real turn stops here. ${problem}`)
+    setTradeOpen(false)
+    setBuildMode(null)
+    setDevPanel(null)
+  }
+  const realTurn = cmp?.turn && !online && !sandbox && !replaying
+  const warnings = useMemo(() => (sandbox ? positionWarnings(game.state) : []), [sandbox, game.state])
 
   function handleEndTurn() {
     setMessage(null)
@@ -834,6 +852,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       at={replayStop}
       total={stops.length - 1}
       starts={replayStarts}
+      players={gameState.players}
       onSeek={seek}
       last={moveText(replayStates, game.actions, replayAt - 1)}
       next={moveText(replayStates, game.actions, replayAt)}
@@ -855,9 +874,10 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       <button className="g-btn" onClick={() => { setMenuOpen(false); setReplayAt(game.actions.length); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
         Replay
       </button>
-      <button className="g-btn" onClick={() => { setSandbox(editor); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
+      {/* Not while the board is face down: a finished edit ends the setup, which would deal it. */}
+      {!gameState.hidden && <button className="g-btn" onClick={() => { setSandbox(editor); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
         Edit position
-      </button>
+      </button>}
     </>
   )
 
@@ -903,6 +923,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               dealt={justDealt ? game.options.twist : null}
               pipLabels={showPips && gameState.hidden?.kind !== 'pips' ? openIntersectionPips(gameState) : null}
               {...boardPieces(gameState)}
+              marks={warnings.flatMap(w => w.marks)}
               robberHex={gameState.robberHex}
               highlightVertices={spots ? (spotKind && spotKind !== 'road' ? glow : []) : undefined}
               highlightEdges={spots ? (spotKind === 'road' ? glow : []) : undefined}
@@ -954,6 +975,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             <SandboxPanel
               key={sandbox.player}
               state={gameState}
+              warnings={warnings}
               sandbox={sandbox}
               setSandbox={setSandbox}
               draft={sandbox.draft}
@@ -1110,6 +1132,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         {sandbox && (
           <div className="g-phone-only g-replay-tray g-edit-tray">
             <EditTools players={gameState.players} sandbox={sandbox} setSandbox={setSandbox} />
+            <Warnings list={warnings} />
             <div className="g-row g-replay-end">
               <button className="g-btn" onClick={() => setMenuOpen(true)}>Cards and turn</button>
               {canUndo && <button className="g-btn" onClick={handleUndo}>↶ Undo</button>}
@@ -1143,9 +1166,14 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             )}
           </div>
 
-          {(showActions || prompt) && (
+          {(showActions || prompt || realTurn) && (
             <div className="g-actionbar">
-              {prompt && <div className="g-prompt">{prompt}</div>}
+              {(prompt || realTurn) && (
+                <div className="g-prompt">
+                  {realTurn && <button className="g-btn g-real-turn" onClick={handleRealTurn} title="Play this turn the way it went in the real game">⏩ {currentPlayer.name}'s real turn</button>}
+                  {prompt}
+                </div>
+              )}
               {showActions && <div className="g-tiles">
                 <ActionTile label="Trade" active={tradeOpen} disabled={!canTradeOrBuild}
                   onClick={() => { setTradeOpen(o => !o); setBuildMode(null); setDevPanel(null) }}>

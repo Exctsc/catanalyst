@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createGame } from '../src/game/gameState.js';
 import { dispatch, newGame, applyAction, undo, replayStops, leftEditing } from '../src/game/engine.js';
 import { collectResources } from '../src/game/gameActions.js';
-import { handProblem, draftEdits, clickEdit } from '../src/game/sandbox.js';
+import { handProblem, devProblem, editProblem, draftEdits, clickEdit, positionWarnings } from '../src/game/sandbox.js';
 import { exportGame, importGame, parseLibrary, serializeLibrary } from '../src/game/saveFile.js';
 import { VERTICES, VERTEX_ADJACENCY, VERTEX_TO_HEXES, EDGES, HEX_TO_VERTICES, DEFAULT_BOARD, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { whatIf } from '../src/game/whatif.js';
@@ -151,6 +151,59 @@ check('rolling again after undo gives the same roll', isDeepStrictEqual(applyAct
   check('remove tool clears any player\'s piece', click({ edge: 4 }, 'remove', 3) && g.state.players[1].roads.length === 0);
   check('robber tool moves the robber and ignores corners', clickEdit(g.state, { player: 0, tool: 'robber' }, { hex: 3 }).op === 'setRobber' && clickEdit(g.state, { player: 0, tool: 'robber' }, { vertex: 3 }) === null);
   check('build tool leaves the robber alone', clickEdit(g.state, { player: 0, tool: 'build' }, { hex: 3 }) === null);
+}
+
+// --- the dev cards add up to the 25 in the box
+{
+  const edit = (g, e) => applyAction(g, { type: 'sandbox', edit: e });
+  const fresh = newGame({ seed: 1 }), knights = g => g.state.devCardDeck.filter(c => c === 'knight').length;
+  let g = edit(fresh, { op: 'setKnights', player: 0, count: 3 });
+  check('played knights leave the pile', g.state.devCardDeck.length === 22 && knights(g) === 11);
+  g = edit(g, { op: 'setDevCards', player: 1, counts: { knight: 2, monopoly: 1 } });
+  check('so do cards in a hand', g.state.devCardDeck.length === 19 && knights(g) === 9);
+  g = edit(edit(g, { op: 'setKnights', player: 0, count: 1 }), { op: 'setDevCards', player: 1, counts: {} });
+  check('taking them away puts them back', g.state.devCardDeck.length === 24 && knights(g) === 13);
+  g = edit(edit(fresh, { op: 'setDevCards', player: 0, counts: { knight: 30 } }), { op: 'setDevCards', player: 0, counts: {} });
+  check('the pile never grows past the 25', g.state.devCardDeck.length === 25 && knights(g) === 14);
+  const old = edit(newGame({ seed: 1, rules: 1 }), { op: 'setKnights', player: 0, count: 3 });
+  check('an old game keeps the pile it was played with', old.state.devCardDeck.length === 25);
+  const s = edit(edit(fresh, { op: 'setKnights', player: 1, count: 5 }), { op: 'setDevCards', player: 2, counts: { knight: 4, monopoly: 2 } }).state;
+  check('the editor refuses more knights than are left', /^Only 5 /.test(devProblem(s, 0, { knight: 4 }, 2)) && devProblem(s, 0, { knight: 3 }, 2) === null);
+  check('and more of any other card', /^Only 0 /.test(devProblem(s, 0, { monopoly: 1 }, 0)) && devProblem(s, 2, { knight: 4, monopoly: 2 }, 0) === null);
+}
+
+{
+  const g = applyAction(newGame({ seed: 1 }), { type: 'sandbox', edit: { op: 'setKnights', player: 0, count: 10 } }).state;
+  const none = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 };
+  check('refused: a hand, a dev card or played knights the box does not have', [
+    [{ op: 'setHand', player: 1, resources: { ...none, ore: 20 } }], [{ op: 'setDevCards', player: 1, counts: { knight: 5 } }],
+    [{ op: 'setKnights', player: 1, count: 5 }], [{ op: 'setDevCards', player: 0, counts: { knight: 5 } }],
+    [{ op: 'setName', player: 1, name: 'A' }, { op: 'setDevCards', player: 1, counts: { knight: 2 } }, { op: 'setKnights', player: 1, count: 3 }],
+  ].every(edits => typeof editProblem(g, edits) === 'string'));
+  check('fine: what is left of them, and edits with no cards in them', [
+    [{ op: 'setHand', player: 1, resources: { ...none, ore: 19 } }, { op: 'setDevCards', player: 1, counts: { knight: 4 } }],
+    [{ op: 'setKnights', player: 0, count: 14 }], [{ op: 'setBuilding', vertex: 3, player: 0, kind: 'city' }, { op: 'resume' }],
+  ].every(edits => editProblem(g, edits) === null));
+}
+
+// --- a position nobody could reach is pointed out, not refused
+{
+  const e = 0, [a, b] = EDGES[e];
+  const put = (...edits) => edits.reduce((g, edit) => applyAction(g, { type: 'sandbox', edit }), newGame({ seed: 1 })).state;
+  const house = (vertex, player = 0, kind = 'settlement') => ({ op: 'setBuilding', vertex, player, kind }), road = (edge, player = 0) => ({ op: 'setRoad', edge, player });
+  const marks = s => positionWarnings(s).flatMap(w => w.marks);
+  check('nothing to say about an empty board', positionWarnings(put()).length === 0);
+  check('or a settlement with its road', positionWarnings(put(house(a), road(e))).length === 0);
+  let s = put(house(a), house(b, 1, 'city'));
+  check('two buildings next to each other, whoever owns them', positionWarnings(s).length === 1 && isDeepStrictEqual(marks(s).map(m => m.vertex).sort((x, y) => x - y), [a, b].sort((x, y) => x - y)));
+  s = put(road(e));
+  check('a road on its own', positionWarnings(s).length === 1 && isDeepStrictEqual(marks(s), [{ edge: e }]));
+  check("another player's settlement does not hold it up", positionWarnings(put(road(e), house(a, 1))).length === 1);
+  const next = EDGES.findIndex((ends, i) => i !== e && ends.includes(b));
+  check('a road reached through another road is fine', positionWarnings(put(house(a), road(e), road(next))).length === 0);
+  s = put(...spots.slice(0, 6).map(v => house(v)));
+  check('more settlements than there are', positionWarnings(s).length === 1 && positionWarnings(s)[0].text.includes('5'));
+  check('real games never set it off', [1, 2, 3].every(seed => positionWarnings(playGame({ seed }).state).length === 0));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
