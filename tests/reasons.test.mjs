@@ -94,7 +94,8 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
     for (let player = 0; player < 4; player++) for (const s of kindOf(reasons(states, g.actions, player), 'missed')) {
       missed++;
       const paid = s.trades.reduce((x, d) => dispatch(x, { type: 'bankTrade', player, give: d.give, receive: d.get }), states[s.index]);
-      really &&= legalSpots(paid, s.build).some(vertex => dispatch(paid, { type: s.build === 'city' ? 'upgradeToCity' : 'placeSettlement', player, vertex }).winner === player);
+      really &&= s.build === 'army' ? dispatch(paid, { type: 'playKnight', player }).winner === player
+        : legalSpots(paid, s.build).some(spot => dispatch(paid, s.build === 'road' ? { type: 'placeRoad', player, edge: spot } : { type: s.build === 'city' ? 'upgradeToCity' : 'placeSettlement', player, vertex: spot }).winner === player);
     }
     for (let player = 0; player < 4; player++) for (const s of kindOf(reasons(states, g.actions, player), 'short')) {
       // No trade at the bank would have done it, or it was not short.
@@ -111,7 +112,7 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   }
   check(`one point short: those cards would have won it on the last turn (${short})`, short > 1 && enough);
   check('and no trade at the bank would have brought them', honestly);
-  check(`a win that was there on the last turn is named (${missed})`, missed > 1 && really);
+  check(`a win that was there is named (${missed})`, missed > 1 && really);
   check('and no card it names was there already', needed);
   check('and only when it was close: one or two cards', few);
   check('only for someone on nine points when that turn ended', only9);
@@ -123,6 +124,7 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
 {
   const COST = { city: { ore: 3, wheat: 2 }, settlement: { brick: 1, wood: 1, wheat: 1, sheep: 1 }, road: { brick: 1, wood: 1 }, card: { ore: 1, wheat: 1, sheep: 1 } };
   const RES = ['brick', 'wood', 'ore', 'wheat', 'sheep'], act = (s, a) => { const n = dispatch(s, a); return typeof n === 'string' || n === s ? null : n; };
+  const points = (s, i) => s.players[i].victoryPoints + s.players[i].devCards.filter(c => c.type === 'victoryPoint').length;
   const winsWith = (s, player, card, trades = 2) => {
     if (s.winner !== null) return s.winner === player;
     const tries = [...(card ? [{ type: 'buyDevCard' }] : []), { type: 'playKnight' }, ...['road', 'settlement', 'city'].flatMap(k => legalSpots(s, k).map(spot => (k === 'road' ? { type: 'placeRoad', edge: spot } : { type: k === 'city' ? 'upgradeToCity' : 'placeSettlement', vertex: spot })))];
@@ -132,23 +134,24 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   // 'stopped', 'won', or 'draw': only a dev card is left to them, and it is a victory point.
   // null: a choice came up that the real game has no answer to.
   const played = (s, actions, winner) => {
-    let moves = 0;
+    let moves = 0, deck = false; // a card somebody else no longer bought: the next one is another
     for (const a of actions) {
       const n = act(s, a);
       if (n) { s = n; moves++; } else if ((s.robber || s.roadBuilding) && !['discard', 'moveRobber', 'steal'].includes(a.type)) return null;
-      if (s.winner !== null) return s.winner === winner ? 'won' : 'stopped';
+      if (!n && a.type === 'buyDevCard' && a.player !== winner) deck = true;
+      if (s.winner !== null) return s.winner === winner ? 'won' : deck ? null : 'stopped';
     }
     if (s.robber || s.roadBuilding || moves < 1) return null;
-    return winsWith(s, winner, false) ? 'won' : !winsWith(s, winner, true) ? 'stopped' : actions.at(-1).type === 'buyDevCard' ? 'won' : 'draw';
+    return winsWith(s, winner, false) ? 'won' : deck ? null : !winsWith(s, winner, true) ? 'stopped' : actions.at(-1).type === 'buyDevCard' ? 'won' : 'draw';
   };
-  // The same bots, but `player` forgets that they hold a knight.
-  const forgets = (seed, player) => {
+  // The same bots, but `player` forgets something: that they hold a knight, or to count to ten.
+  const forgets = (seed, player, what = a => a.type === 'playKnight') => {
     const memo = {};
     let game = newGame({ seed, diceMode: 'random' });
-    for (let a; game.actions.length < 4000 && (a = chooseAction(game.state, memo));) game = applyAction(game, a.type === 'playKnight' && a.player === player ? { type: 'roll' } : a);
+    for (let a; game.actions.length < 4000 && (a = chooseAction(game.state, memo));) game = applyAction(game, a.player === player && what(a, game.state) ? { type: a.type === 'playKnight' ? 'roll' : 'endTurn' } : a);
     return game;
   };
-  let ends = 0, how = true, came = 0, right = true, chances = 0, stops = 0, held = true, nones = 0, none = true, knights = 0, lucks = 0, draws = 0;
+  let ends = 0, how = true, came = 0, right = true, chances = 0, stops = 0, held = true, nones = 0, none = true, knights = 0, lucks = 0, draws = 0, theirs = 0;
   const wrong = [], t0 = { ms: 0 };
   for (const [seed, forgetful] of [[1], [2], [3], [5], [7], [8], [10], [11], [14], [16], [19], [22], [294], [1, 0], [2, 1], [3, 2], [4, 3], [5, 0], [6, 1], [7, 2], [8, 3], [9, 0]]) {
     const g = forgetful === undefined ? playGame({ seed, diceMode: 'random' }) : forgets(seed, forgetful), { states } = replay(g.options, g.actions), won = g.state.winner;
@@ -198,6 +201,19 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   }
   if (wrong.length) console.log(wrong.slice(0, 12).map(w => w.join(' ')).join('\n'));
   check(`how it was won (${ends})`, how && ends > 20);
+  // The first moment in a loser's own turns when one more move, after any two trades, was the win.
+  const blind = player => (a, s) => s.phase === 'play' && points(s, player) >= 8 && ['placeSettlement', 'upgradeToCity', 'buyDevCard'].includes(a.type);
+  for (let seed = 1; seed <= 36; seed++) {
+    const g = forgets(seed, seed % 4, blind(seed % 4)), { states } = replay(g.options, g.actions);
+    for (let player = 0; player < 4; player++) {
+      if (g.state.winner === null || player === g.state.winner) continue;
+      const could = states.findIndex((s, i) => i < g.actions.length && s.phase === 'play' && s.currentPlayerIndex === player && points(s, player) >= 8 && winsWith(s, player, false));
+      const [missed] = kindOf(reasons(states, g.actions, player), 'missed');
+      if (could >= 0) theirs++;
+      if ((missed?.index ?? -1) !== could) wrong.push([seed, player, '-', 'missed win at', missed?.index, 'but', could]);
+    }
+  }
+  check(`the first win they let go is found (${theirs})`, theirs > 2 && !wrong.some(w => w[3] === 'missed win at'));
   check(`which roll brought the cards that were short (${came})`, right && came > 3);
   check(`where the robber would have stopped it: ${stops} hexes, ${draws} but for a dev card, ${lucks} with luck, in ${chances} chances, ${knights} with a knight still in hand`, held && wrong.length === 0 && chances > 5 && stops > 0 && knights > 0);
   check(`"no other hex" is only said when there is none (${nones})`, nones > 0);

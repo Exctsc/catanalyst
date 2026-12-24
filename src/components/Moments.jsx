@@ -93,7 +93,7 @@ function reasonWords(r, who, players, from) {
   if (r.kind === 'missed') return [
     <span key="p" className="g-moment-lost">🏆</span>,
     `Could have won on turn ${r.turn}`,
-    `${r.trades.length ? `After trading ${r.trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')} with the bank` : 'With the cards they held'}, a ${r.build} was the tenth point`,
+    `${r.trades.length ? `After trading ${r.trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')} with the bank` : 'With the cards they held'}, ${r.build === 'army' ? 'a knight would have won Largest Army and the game' : r.build === 'road' ? 'a road would have won Longest Road and the game' : `a ${r.build} was the tenth point`}`,
   ]
   if (r.kind === 'short') return [
     <span key="p" className="g-minis">{Object.entries(r.missing).map(([res, n]) => <MiniCard key={res} card={res} count={`−${n}`} />)}</span>,
@@ -102,8 +102,8 @@ function reasonWords(r, who, players, from) {
   ]
   if (r.kind === 'missing') return [
     <span key="p" className="g-minis">{r.resources.map(res => <MiniCard key={res} card={res} count={0} />)}</span>,
-    `No ${either(r.resources)} ${r.until === null ? (from === null ? 'all game' : 'since then') : `until turn ${r.until}`}`,
-    r.index === null ? 'None of their settlements touched it' : cornerWords(r),
+    `No settlement on ${either(r.resources)} ${r.until === null ? (from === null ? 'all game' : 'since then') : `until turn ${r.until}`}`,
+    r.index === null ? 'The dice never brought them any' : cornerWords(r),
   ]
   if (r.kind === 'slow') return [
     <Picture key="p" kind="settlement" colour={players[r.best.player].colour} />,
@@ -118,7 +118,7 @@ function reasonWords(r, who, players, from) {
   return [
     <span key="p" className="g-moment-lost">🥷<b>−{r.stolen + r.blocked}</b></span>,
     [r.stolen && `${cards(r.stolen)} stolen`, r.blocked && `${r.stolen ? r.blocked : cards(r.blocked)} blocked by the robber`].filter(Boolean).join(', '),
-    r.most ? 'Nobody lost more' : 'Another player lost more to it',
+    r.most ? 'Nobody lost more, both together' : 'Another player lost more to it',
   ]
 }
 
@@ -130,8 +130,9 @@ export default function Moments({ game, states, moments, players, onOpen }) {
   const list = moments.filter(m => m.player === who)
   const why = useMemo(() => {
     if (who === null) return []
-    const [end, ...rest] = reasons(states, game.actions, who), won = finish(game, states, who)
-    return won ? [end, { kind: 'finish', ...won }, ...rest] : [end, ...rest].filter(Boolean)
+    // Their own missed win first, then the winner's.
+    const all = reasons(states, game.actions, who), won = finish(game, states, who), first = all.filter(r => r.kind === 'end' || r.kind === 'missed')
+    return [...first, ...(won ? [{ kind: 'finish', ...won }] : []), ...all.filter(r => !first.includes(r))]
   }, [states, game, who])
   const from = who === null ? null : countedFrom(states, actions)
   return (

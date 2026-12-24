@@ -1,9 +1,8 @@
 // How a game was won, and whether the player who lost could still have stopped it with the
 // robber on their last turn: tried on every hex, on the real dice, with everyone else's
 // real moves.
-import { applyAction, legalSpots, BUILD_COSTS } from './engine.js';
-import { vpCardCount } from './gameActions.js';
-import { tradesFor } from './moments.js';
+import { applyAction, dispatch, BUILD_COSTS } from './engine.js';
+import { tradesFor, winningMove } from './moments.js';
 import { whatIf, playReal } from './whatif.js';
 
 const HOW = { upgradeToCity: 'city', placeSettlement: 'settlement', placeRoad: 'road', playKnight: 'army', buyDevCard: 'card' };
@@ -25,26 +24,23 @@ function cameWith(states, actions, winner, cost) {
 
 // Whether the player whose turn it is could win with one more move, after up to two trades
 // with the bank for it. 'draw': only with a dev card, which happens to be a victory point.
-function couldWin(game) {
-  const player = game.state.currentPlayerIndex, p = game.state.players[player];
-  if (p.victoryPoints + vpCardCount(p) < 8) return false; // Longest Road or Largest Army is two
-  const wins = (g, a) => { const n = applyAction(g, { ...a, player }); return typeof n !== 'string' && n.state.winner === player; };
-  const paid = kind => (tradesFor(game.state, player, BUILD_COSTS[kind]) ?? [null]).reduce((g, t) => (g && t ? applyAction(g, { type: 'bankTrade', player, give: t.give, receive: t.get }) : null), game);
-  const build = (kind, moves) => { const g = paid(kind); return g !== null && moves(g).some(a => wins(g, a)); };
-  return wins(game, { type: 'playKnight' })
-    || build('road', g => legalSpots(g.state, 'road').map(edge => ({ type: 'placeRoad', edge })))
-    || build('settlement', g => legalSpots(g.state, 'settlement').map(vertex => ({ type: 'placeSettlement', vertex })))
-    || build('city', g => legalSpots(g.state, 'city').map(vertex => ({ type: 'upgradeToCity', vertex })))
-    || (build('devCard', () => [{ type: 'buyDevCard' }]) && 'draw');
+function couldWin(state) {
+  if (winningMove(state)) return true;
+  const player = state.currentPlayerIndex, trades = tradesFor(state, player, BUILD_COSTS.devCard);
+  const paid = trades?.reduce((s, t) => dispatch(s, { type: 'bankTrade', player, give: t.give, receive: t.get }), state);
+  return paid && dispatch(paid, { type: 'buyDevCard', player }).winner === player ? 'draw' : false;
 }
 
 // Whether `winner` still wins when the real `moves` go on from this position: true, false or
 // 'draw'. Null if that can't be told: a choice came up that the real game has no answer to.
 function stillWins(line, moves, winner) {
-  const { game, stuck } = playReal(line, moves), { state } = game;
-  if (state.winner !== null) return state.winner === winner;
+  const { game, stuck, skipped } = playReal(line, moves), { state } = game;
+  if (state.winner === winner) return true;
+  // Somebody else bought one card fewer, so the next in the deck is another: luck, not the robber.
+  if (skipped.some(s => s.action.type === 'buyDevCard' && s.action.player !== winner)) return couldWin(state) === true && state.currentPlayerIndex === winner && !stuck ? true : null;
+  if (state.winner !== null) return false;
   if (stuck || state.currentPlayerIndex !== winner) return null;
-  const could = couldWin(game);
+  const could = couldWin(state);
   return could === 'draw' && moves.at(-1).type === 'buyDevCard' ? true : could; // the very card they won with
 }
 

@@ -230,6 +230,25 @@ On 46 saved drawings with clicks up to almost half a hex off, pictures where no 
 Straightening first made small blurry pictures lose a few numbers, because the reader hung on exactly how far out it looked. It now looks two or three times and takes
 the majority: 0 wrong numbers in 42 of those drawings after ordinary clicks. All of these are drawings of ours; **a real Colonist screenshot has still not been tried.**
 
+## The tournament player, sixth time
+
+After the rebuild, a fresh tester got another game: lost 9 to 10 as Player 2. Would they use it to go over their losses?
+**"Only for part of it: I'd use the replay and 'Same dice' to test my own ideas, but I wouldn't trust 'What cost the game?' to tell me why I lost."**
+
+**So the answer has not changed: yes for replaying and changing moves, no for the verdict.** They had good reason. They had the win in their own hands on turn 21, and all the app said was "1 wheat short of winning".
+
+| They said | Now (checked by us, not tried again by them) |
+|---|---|
+| It misses a win on my own turn. "This should be the headline" | It is, right under the score: **"Could have won on turn 21. After trading 3 brick for 1 wood with the bank, a road would have won Longest Road and the game."** Every moment of their own turns is searched. Here it found a win one move before the one they found |
+| One ringed hex only worked because fewer dev cards were bought, so the deck came out in another order | Such a hex is no longer counted |
+| "No sheep until turn 14" is false: I had stolen one | "No settlement on sheep until turn 14" |
+| "17 blocked, nobody lost more": the income table shows only thefts | "Nobody lost more, both together" |
+
+Still true of the panel: it says what happened, not which habit to change, and lines like "first settlement on turn 6" are often beside the point.
+It looks one move ahead, after at most two trades with the bank, so a win that takes two builds is still missed.
+
+![Could have won on turn 21](shots/new-missed-win.jpg)
+
 ## A total beginner on a phone
 
 A sixth AI tester had never played Catan. Would they use it? **"Maybe, to play pass-and-play on one phone. Not to 'study'."** And:

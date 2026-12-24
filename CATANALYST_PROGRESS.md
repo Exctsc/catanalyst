@@ -383,6 +383,8 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Big board** (`ShowBoard.jsx`) shows every hand, so it is not offered in online games.
 - **Arrows and rings** (`arrows.js`, `Drawing.jsx`): on the Big board only, gone when the position changes, not saved with the game.
   `savePicture.js` turns the board's svg into a PNG; that works because the board is drawn with plain attributes, so keep it that way.
+- **A win let go** (`winningMove` in `moments.js`): one settlement, city, road or knight, after at most two bank trades, at any moment of the
+  player's own turns. Dev cards are left out: what is on top of the deck is luck.
 - **How it was won** (`finish.js`): the winning move, the roll that brought its cards, and the robber on every hex on the loser's last turn,
   each played on with everyone's real moves to the end. Every victim and every card that could be stolen is tried, and then anything the winner
   could still build after two trades with the bank. A line that gets stuck proves nothing and is not counted. A knight never played is tried at the end
