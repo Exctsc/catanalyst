@@ -1,7 +1,7 @@
 // Moments of a game worth another look, for finding the turn that cost it. Facts
 // only, no verdict: what a player could have built and did not, and what they lost.
 import { legalSpots, dispatch, BUILD_COSTS } from './engine.js';
-import { portRate, vpCardCount } from './gameActions.js';
+import { portRate } from './gameActions.js';
 
 const total = cards => Object.values(cards).reduce((a, b) => a + b, 0);
 const canPay = (player, cost) => Object.entries(cost).every(([r, n]) => player.resources[r] >= n);
@@ -20,22 +20,6 @@ export function tradesFor(state, player, cost) {
     if (typeof s === 'string') return null;
   }
   return trades;
-}
-
-// The one move that would win the game for the player whose turn it is, after up to two
-// trades with the bank: { build: 'army' | 'road' | 'settlement' | 'city', trades }, or null.
-export function winningMove(state) {
-  const player = state.currentPlayerIndex, p = state.players[player];
-  if (state.winner !== null || p.victoryPoints + vpCardCount(p) < 8) return null; // Longest Road or Largest Army is two
-  const wins = (s, a) => dispatch(s, { ...a, player }).winner === player; // a refused move is a string
-  if (wins(state, { type: 'playKnight' })) return { build: 'army', trades: [] };
-  for (const [build, type, spot] of [['settlement', 'placeSettlement', 'vertex'], ['city', 'upgradeToCity', 'vertex'], ['road', 'placeRoad', 'edge']]) {
-    const trades = build === 'road' && state.roadBuilding ? [] : tradesFor(state, player, BUILD_COSTS[build]);
-    if (!trades) continue;
-    const paid = trades.reduce((s, t) => dispatch(s, { type: 'bankTrade', player, give: t.give, receive: t.get }), state);
-    if (legalSpots(paid, build).some(at => wins(paid, { type, [spot]: at }))) return { build, trades };
-  }
-  return null;
 }
 
 // In order: [{ index, turn, player, kinds: [{ kind, n?, held?, trades? }] }]. `index` is the last

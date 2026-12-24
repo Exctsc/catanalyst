@@ -204,9 +204,7 @@ export function longestRoadLength(gameState, playerIndex) {
 
 // Longest Road: a 5+ chain, strictly longer than the current holder. Ties keep
 // it with the holder; the holder also loses it if their chain drops below 5.
-function recomputeLongestRoad(gameState) {
-  const lengths = gameState.players.map((_, i) => longestRoadLength(gameState, i));
-  const holder = gameState.longestRoad;
+export function roadHolder(lengths, holder) {
   if (holder !== null && lengths[holder] >= 5) {
     let maxOther = -1, maxOtherLen = -1;
     lengths.forEach((l, i) => { if (i !== holder && l > maxOtherLen) { maxOtherLen = l; maxOther = i; } });
@@ -218,6 +216,10 @@ function recomputeLongestRoad(gameState) {
     else if (l === bestLen && bestLen >= 5) tie = true;
   });
   return best >= 0 && !tie ? best : null;
+}
+
+function recomputeLongestRoad(gameState) {
+  return roadHolder(gameState.players.map((_, i) => longestRoadLength(gameState, i)), gameState.longestRoad);
 }
 
 // Recompute Longest Road (which a new road OR a road-breaking settlement can

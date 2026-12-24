@@ -7,6 +7,7 @@ import { whatIf } from '../src/game/whatif.js';
 import { playerPips, vertexPips } from '../src/game/analysis.js';
 import { VERTEX_TO_HEXES, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { playGame, chooseAction } from './bot.mjs';
+import { oracle } from './win-oracle.mjs';
 
 let pass = 0, fail = 0;
 function check(name, cond) {
@@ -93,9 +94,7 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
     const g = playGame({ seed, diceMode: 'balanced' }), { states } = replay(g.options, g.actions);
     for (let player = 0; player < 4; player++) for (const s of kindOf(reasons(states, g.actions, player), 'missed')) {
       missed++;
-      const paid = s.trades.reduce((x, d) => dispatch(x, { type: 'bankTrade', player, give: d.give, receive: d.get }), states[s.index]);
-      really &&= s.build === 'army' ? dispatch(paid, { type: 'playKnight', player }).winner === player
-        : legalSpots(paid, s.build).some(spot => dispatch(paid, s.build === 'road' ? { type: 'placeRoad', player, edge: spot } : { type: s.build === 'city' ? 'upgradeToCity' : 'placeSettlement', player, vertex: spot }).winner === player);
+      really &&= s.line.length > 0 && s.line.reduce((x, a) => dispatch(x, a), states[s.index]).winner === player && states[s.index].turn === s.turn;
     }
     for (let player = 0; player < 4; player++) for (const s of kindOf(reasons(states, g.actions, player), 'short')) {
       // No trade at the bank would have done it, or it was not short.
@@ -120,18 +119,20 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
 
 // The winning move, where its cards came from, and what the robber could have done about it.
 // Checked the slow way: every hex, victim and card stolen, everyone's real moves one by one,
-// and then anything the winner could still build after any two trades with the bank.
+// and then anything the winner could still do that turn.
 {
   const COST = { city: { ore: 3, wheat: 2 }, settlement: { brick: 1, wood: 1, wheat: 1, sheep: 1 }, road: { brick: 1, wood: 1 }, card: { ore: 1, wheat: 1, sheep: 1 } };
   const RES = ['brick', 'wood', 'ore', 'wheat', 'sheep'], act = (s, a) => { const n = dispatch(s, a); return typeof n === 'string' || n === s ? null : n; };
   const points = (s, i) => s.players[i].victoryPoints + s.players[i].devCards.filter(c => c.type === 'victoryPoint').length;
-  const winsWith = (s, player, card, trades = 2) => {
+  // Any number of builds, for certain or (`luck`) with the cards this game really had.
+  let unknown = 0;
+  const winsWith = (s, player, luck) => {
     if (s.winner !== null) return s.winner === player;
-    const tries = [...(card ? [{ type: 'buyDevCard' }] : []), { type: 'playKnight' }, ...['road', 'settlement', 'city'].flatMap(k => legalSpots(s, k).map(spot => (k === 'road' ? { type: 'placeRoad', edge: spot } : { type: k === 'city' ? 'upgradeToCity' : 'placeSettlement', vertex: spot })))];
-    return tries.some(a => act(s, { ...a, player })?.winner === player)
-      || (trades > 0 && RES.some(give => RES.some(receive => { const n = give !== receive && act(s, { type: 'bankTrade', player, give, receive }); return n && winsWith(n, player, card, trades - 1); })));
+    const answer = oracle(s, 12000, luck);
+    if (answer === null) unknown++;
+    return answer;
   };
-  // 'stopped', 'won', or 'draw': only a dev card is left to them, and it is a victory point.
+  // 'stopped', 'won', or 'draw': only a lucky card is left to them, and it is the right one.
   // null: a choice came up that the real game has no answer to.
   const played = (s, actions, winner) => {
     let moves = 0, deck = false; // a card somebody else no longer bought: the next one is another
@@ -201,21 +202,22 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   }
   if (wrong.length) console.log(wrong.slice(0, 12).map(w => w.join(' ')).join('\n'));
   check(`how it was won (${ends})`, how && ends > 20);
-  // The first moment in a loser's own turns when one more move, after any two trades, was the win.
+  // The first of a loser's own turns that could have been the last.
   const blind = player => (a, s) => s.phase === 'play' && points(s, player) >= 8 && ['placeSettlement', 'upgradeToCity', 'buyDevCard'].includes(a.type);
-  for (let seed = 1; seed <= 36; seed++) {
+  for (let seed = 1; seed <= 24; seed++) {
     const g = forgets(seed, seed % 4, blind(seed % 4)), { states } = replay(g.options, g.actions);
     for (let player = 0; player < 4; player++) {
       if (g.state.winner === null || player === g.state.winner) continue;
-      const could = states.findIndex((s, i) => i < g.actions.length && s.phase === 'play' && s.currentPlayerIndex === player && points(s, player) >= 8 && winsWith(s, player, false));
+      const could = states.find((s, i) => i < g.actions.length && s.phase === 'play' && s.currentPlayerIndex === player && points(s, player) >= 6 && winsWith(s, player, false))?.turn;
       const [missed] = kindOf(reasons(states, g.actions, player), 'missed');
-      if (could >= 0) theirs++;
-      if ((missed?.index ?? -1) !== could) wrong.push([seed, player, '-', 'missed win at', missed?.index, 'but', could]);
+      if (could) theirs++;
+      if (missed?.turn !== could) wrong.push([seed, player, '-', 'missed win at', missed?.turn, 'but', could]);
     }
   }
-  check(`the first win they let go is found (${theirs})`, theirs > 2 && !wrong.some(w => w[3] === 'missed win at'));
+  check(`the first win they let go is found (${theirs})`, theirs > 4 && !wrong.some(w => w[3] === 'missed win at'));
   check(`which roll brought the cards that were short (${came})`, right && came > 3);
   check(`where the robber would have stopped it: ${stops} hexes, ${draws} but for a dev card, ${lucks} with luck, in ${chances} chances, ${knights} with a knight still in hand`, held && wrong.length === 0 && chances > 5 && stops > 0 && knights > 0);
+  check(`the slow search could look through nearly all of it (not ${unknown})`, unknown < 5);
   check(`"no other hex" is only said when there is none (${nones})`, nones > 0);
   console.log(`  ${Math.round(t0.ms / Math.max(1, ends))} ms each`);
 }

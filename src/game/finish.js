@@ -1,8 +1,8 @@
 // How a game was won, and whether the player who lost could still have stopped it with the
 // robber on their last turn: tried on every hex, on the real dice, with everyone else's
 // real moves.
-import { applyAction, dispatch, BUILD_COSTS } from './engine.js';
-import { tradesFor, winningMove } from './moments.js';
+import { applyAction, BUILD_COSTS } from './engine.js';
+import { bestWin } from './winline.js';
 import { whatIf, playReal } from './whatif.js';
 
 const HOW = { upgradeToCity: 'city', placeSettlement: 'settlement', placeRoad: 'road', playKnight: 'army', buyDevCard: 'card' };
@@ -22,13 +22,15 @@ function cameWith(states, actions, winner, cost) {
   return best ? { index: best[0], roller: states[best[0]].currentPlayerIndex, total: states[best[0] + 1].dice.total, turn: states[best[0]].turn, cards: best[1] } : null;
 }
 
-// Whether the player whose turn it is could win with one more move, after up to two trades
-// with the bank for it. 'draw': only with a dev card, which happens to be a victory point.
+// Whether the player whose turn it is could still win this turn, with any number of builds.
+// 'draw': only with a card bought or stolen, and this game's own luck has the right one.
+// null: too many lines to be sure.
 function couldWin(state) {
-  if (winningMove(state)) return true;
-  const player = state.currentPlayerIndex, trades = tradesFor(state, player, BUILD_COSTS.devCard);
-  const paid = trades?.reduce((s, t) => dispatch(s, { type: 'bankTrade', player, give: t.give, receive: t.get }), state);
-  return paid && dispatch(paid, { type: 'buyDevCard', player }).winner === player ? 'draw' : false;
+  const win = bestWin(state);
+  if (win === null || win.odds === 1) return win !== null;
+  if (win.odds === null) return null;
+  const lucky = bestWin(state, { real: true });
+  return lucky?.odds === null ? null : lucky ? 'draw' : false;
 }
 
 // Whether `winner` still wins when the real `moves` go on from this position: true, false or
@@ -37,7 +39,7 @@ function stillWins(line, moves, winner) {
   const { game, stuck, skipped } = playReal(line, moves), { state } = game;
   if (state.winner === winner) return true;
   // Somebody else bought one card fewer, so the next in the deck is another: luck, not the robber.
-  if (skipped.some(s => s.action.type === 'buyDevCard' && s.action.player !== winner)) return couldWin(state) === true && state.currentPlayerIndex === winner && !stuck ? true : null;
+  if (skipped.some(s => s.action.type === 'buyDevCard' && s.action.player !== winner)) return state.currentPlayerIndex === winner && !stuck && couldWin(state) === true ? true : null;
   if (state.winner !== null) return false;
   if (stuck || state.currentPlayerIndex !== winner) return null;
   const could = couldWin(state);
@@ -56,7 +58,7 @@ function everyCard(before, after, player, victim) {
 // The last time `player` moved the robber in their last turn, or else the end of it if a
 // knight could still be played there. { index, knight, hexes, draw, lucky, none }: the other
 // hexes that stop the winner whichever card is stolen, those that leave them nothing but a
-// dev card (a victory point), those that need the right card stolen, and whether it is
+// lucky card (a victory point bought, or the right one stolen), those that need the right card stolen, and whether it is
 // certain that there are none of these. Null without such a moment.
 function robberChance(game, states, player, winner) {
   const { actions } = game, mine = i => states[i].currentPlayerIndex === player && states[i].phase === 'play';

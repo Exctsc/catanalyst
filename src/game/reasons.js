@@ -4,7 +4,8 @@ import { VERTEX_TO_HEXES, TILE_TO_RESOURCE } from './gameRules.js';
 import { RESOURCES, playerPips, expectedPerRoll, openIntersectionPips, vertexPips } from './analysis.js';
 import { vpCardCount } from './gameActions.js';
 import { legalSpots, BUILD_COSTS } from './engine.js';
-import { tradesFor, winningMove } from './moments.js';
+import { tradesFor } from './moments.js';
+import { missedWins } from './winline.js';
 
 const total = cards => Object.values(cards).reduce((a, b) => a + b, 0);
 const points = p => p.victoryPoints + vpCardCount(p); // hidden cards too: the game is over
@@ -43,8 +44,11 @@ function lastPoint(states, actions, player, start) {
 // [{ kind, ... }], in this order, each only when there is something to say:
 //   end      { winner, mine, theirs, turn, index }  both players' points, and the move the winner went ahead
 //            for good with (null if they were ahead from the start)
-//   missed   { build, trades, turn, index }  the first time one more move (a settlement, a city, a road or a knight)
-//            was the win, after these bank trades
+//   missed   { line, turn, index, again, counted }  the first turn they could have won, however many builds it took:
+//            the moves (see bestWin), and the later turns they could have too
+//   chance   { odds, line, gamble, was, turn, index }  if there was none: their best chance to win in one turn
+//   searched { turns, unsure }  if there was none: how many of their turns were looked through, and those with
+//            too many lines to be sure about
 //   short    { build, missing, turn, index }  the cards the tenth point still needed when their last turn ended
 //   missing  { resources, until, index, free, yours }  no pips on these at the start, until that turn (null: never).
 //            `index` is their second settlement, null if the position was set up by hand
@@ -61,12 +65,13 @@ export function reasons(states, actions, player) {
   if (winner !== null) {
     const level = states.findLastIndex((s, i) => i >= start && points(s.players[winner]) <= points(s.players[player]));
     out.push({ kind: 'end', winner, mine: pointsOf(last, player), theirs: pointsOf(last, winner), turn: level < 0 ? null : states[level].turn, index: level < 0 ? null : level });
-    const own = i => states[i].phase === 'play' && states[i].currentPlayerIndex === player;
-    const missed = states.findIndex((s, i) => i >= start && i < actions.length && own(i) && winningMove(s));
-    if (missed >= 0) out.push({ kind: 'missed', ...winningMove(states[missed]), turn: states[missed].turn, index: missed });
+    const { sure, maybe, unsure, turns, again } = missedWins(states, actions, player, start);
+    if (sure) out.push({ kind: 'missed', ...sure, again });
+    if (!sure && maybe) out.push({ kind: 'chance', ...maybe });
+    if (!sure && turns) out.push({ kind: 'searched', turns, unsure });
     const { trades, missing, ...near } = lastPoint(states, actions, player, start) ?? {};
     // More than two cards away is no near miss: they were spent on something else.
-    if (near.build && !trades && near.turn !== states[missed]?.turn && total(missing) <= 2) out.push({ kind: 'short', ...near, missing });
+    if (near.build && !trades && near.turn !== sure?.turn && !again.includes(near.turn) && total(missing) <= 2) out.push({ kind: 'short', ...near, missing });
   }
 
   const pipsAt = since.map(s => playerPips(s)[player]), waits = new Map();
