@@ -1,7 +1,7 @@
 // Resource cards drawn with the board's terrain art, and the click-to-pick
 // rows built from them: the hand, trades, discards and dev card choices.
 import { useState } from 'react'
-import { ResourceIcon } from './BoardArt.jsx'
+import { ResourceIcon, Settlement } from './BoardArt.jsx'
 import { portRate } from '../game/gameActions'
 import { bankTradePlan } from '../game/engine'
 import { DEV_META, DEV_ORDER } from './devMeta'
@@ -126,30 +126,26 @@ export function TradePanel({ state, onBank, onOffer, onClose }) {
     <div className="g-float-panel">
       <div className="g-panel-head">
         <strong>Trade</strong>
-        <span className="g-dim">Click cards to add them. Port rates are on your cards.</span>
         <button className="g-panel-close" onClick={onClose} aria-label="Close trade">×</button>
       </div>
-      <div className="g-trade-row"><span className="g-trade-label">You give</span><CardPicker counts={give} max={hand} badges={rates} onChange={setGive} /></div>
-      <div className="g-trade-row"><span className="g-trade-label">You get</span><CardPicker counts={get} onChange={setGet} /></div>
+      <div className="g-trade-row"><span className="g-trade-label">Give</span><CardPicker counts={give} max={hand} badges={rates} onChange={setGive} /></div>
+      <div className="g-trade-row"><span className="g-trade-label">Get</span><CardPicker counts={get} onChange={setGet} /></div>
       <div className="g-trade-actions">
         <button
           className="g-btn g-btn-primary"
           disabled={typeof plan === 'string'}
           onClick={() => { if (onBank(plan)) clear() }}
         >
-          Trade with bank
+          With the bank
         </button>
-        <span className="g-dim">or offer to</span>
         {opponents.map(p => (
           <button key={p.i} className="g-btn" disabled={!total(give) || !total(get)} onClick={() => onOffer(p.i, give, get)}>
-            <span className="g-swatch" style={{ background: p.colour }} /> {p.name}
+            <svg viewBox="-15 -13 32 27" width={28} height={24} aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg> {p.name}
           </button>
         ))}
         <button className="g-btn" disabled={!picked} onClick={clear}>Clear</button>
       </div>
-      <div className="g-trade-hint">
-        {!picked ? 'Pick cards to give and to get.' : typeof plan === 'string' ? `Bank: ${plan}` : 'Ready to trade with the bank.'}
-      </div>
+      {picked && typeof plan === 'string' && <div className="g-trade-hint">The bank: {plan}</div>}
     </div>
   )
 }

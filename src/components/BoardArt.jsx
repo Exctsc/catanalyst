@@ -36,6 +36,14 @@ export function TerrainArt({ terrain, x, y, scale = 1 }) {
 // The sea as on a chart: a line for every depth, lighter towards the land, then foam, the beach
 // and the island's own height. `d`: the outline of every tile in one path.
 const DEPTHS = [[176, '#174864'], [128, '#1c5673'], [86, '#256b87'], [50, '#37869a']];
+// The net of course lines on old sea charts: every point of a sixteen-point ring joined to those across it.
+const COURSES = (() => {
+  const point = i => [Math.cos((i + 0.5) * Math.PI / 8) * 620, 195 + Math.sin((i + 0.5) * Math.PI / 8) * 620];
+  return Array.from({ length: 16 }, (_, i) => [4, 5, 6, 7, 8].filter(k => k < 8 || i < 8).map(k => {
+    const [ax, ay] = point(i), [bx, by] = point(i + k), on = 1.4;
+    return `M${ax - (bx - ax) * on},${ay - (by - ay) * on}L${bx + (bx - ax) * on},${by + (by - ay) * on}`;
+  }).join('')).join('').replace(/-?\d+\.\d+/g, n => (+n).toFixed(1));
+})();
 export const SeaAndBeach = memo(function SeaAndBeach({ d }) {
   return (
     <g pointerEvents="none" strokeLinejoin="round">
@@ -45,6 +53,7 @@ export const SeaAndBeach = memo(function SeaAndBeach({ d }) {
           <path d={d} fill={colour} stroke={colour} strokeWidth={width} />
         </g>
       ))}
+      <path d={COURSES} fill="none" stroke="#d6eef0" strokeWidth={1} opacity={0.13} />
       <path d={d} fill="none" stroke="#dff3ee" strokeOpacity={0.75} strokeWidth={27} />
       <path d={d} fill="none" stroke="#5aa3ab" strokeWidth={24.5} />
       <path d={d} fill="none" stroke="#c9b27e" strokeWidth={20} transform="translate(0,3.4)" />

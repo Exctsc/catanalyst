@@ -1226,11 +1226,11 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
           {robber?.stage === 'steal' && interactive && myTurn && (
             <div className="g-float-panel">
-              <div className="g-panel-head"><strong>Steal 1 card from:</strong></div>
+              <div className="g-panel-head"><strong>Steal a card from</strong></div>
               <div className="g-trade-actions">
                 {robber.candidates.map(i => (
                   <button key={i} className="g-btn" onClick={() => handleSteal(i)}>
-                    <span className="g-swatch" style={{ background: gameState.players[i].colour }} /> {gameState.players[i].name}
+                    <svg viewBox="-15 -13 32 27" width={28} height={24} aria-hidden="true"><Settlement x={0} y={0} colour={gameState.players[i].colour} /></svg> {gameState.players[i].name}
                   </button>
                 ))}
               </div>

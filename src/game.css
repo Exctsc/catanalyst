@@ -768,13 +768,16 @@ a.g-btn {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 16px 20px 18px;
   background: var(--g-panel);
-  border: 1px solid var(--g-border);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  font-size: 15px;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px var(--g-border), 0 18px 48px rgba(3, 12, 18, 0.6);
+  font-size: 18px;
+  animation: g-panel-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
+@keyframes g-panel-in { from { transform: translateY(14px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .g-float-panel { animation: none; } }
+.g-panel-head strong { font-family: var(--g-serif); font-size: 26px; font-weight: 800; line-height: 1.1; }
 .g-panel-head {
   display: flex;
   align-items: center;
@@ -796,15 +799,13 @@ a.g-btn {
 .g-panel-close:hover { background: var(--g-panel-2); color: var(--g-text); }
 .g-trade-row { display: flex; align-items: center; gap: 12px; }
 .g-trade-label {
-  width: 64px;
-  font-size: 13px;
+  width: 48px;
+  font-size: 20px;
   font-weight: 700;
-  color: var(--g-text-dim);
-  text-transform: uppercase;
 }
 .g-trade-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.g-trade-actions .g-btn { padding: 8px 14px; font-size: 15px; }
-.g-trade-hint { font-size: 13.5px; color: var(--g-text-dim); }
+.g-trade-actions .g-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 9px; font-size: 18px; }
+.g-trade-hint { font-size: 17px; color: var(--g-text-dim); }
 .g-offer { display: flex; align-items: center; gap: 12px; }
 
 .g-rcards, .g-hand { display: flex; gap: 8px; }
@@ -842,7 +843,7 @@ a.g-btn {
   border-radius: 8px;
   background: var(--g-accent);
   color: #1a1400;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
 }
 .g-rcard-btn { cursor: pointer; transition: transform 0.1s, border-color 0.15s; }
@@ -1096,19 +1097,19 @@ a.g-btn {
 
   /* Pop-up panels span the screen and scroll if tall. */
   .g-tray-float { left: 6px; right: 6px; max-width: none; align-items: stretch; }
-  .g-float-panel { max-height: 58svh; overflow-y: auto; padding: 10px; font-size: 14px; }
-  .g-trade-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .g-float-panel { max-height: 58svh; overflow-y: auto; padding: 12px 14px; font-size: 17px; }
+  .g-trade-row { gap: 6px; }
   .g-panel-head { flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
   .g-panel-head .g-dim { font-size: 12.5px; }
   .g-panel-close { flex-shrink: 0; }
-  .g-trade-label { width: auto; }
-  .g-trade-actions .g-btn { padding: 7px 10px; font-size: 14px; }
+  .g-trade-label { width: 40px; }
+  .g-trade-actions .g-btn { padding: 7px 9px 8px; font-size: 16px; }
 
   /* Board overlays: smaller zoom controls and hint. */
   .g-board-controls { right: 8px; bottom: 8px; padding: 4px 5px; }
   .g-zoom-btn { width: 34px; height: 34px; font-size: 19px; }
   .g-zoom-level { display: none; }
-  .g-board-hint { left: 8px; top: 8px; font-size: 13px; max-width: 200px; }
+  .g-board-hint { left: 8px; top: 8px; font-size: 14px; }
   .g-toast { top: 8px; font-size: 14px; max-width: 90vw; }
   .g-toast.g-copy-link { flex-wrap: wrap; width: calc(100vw - 16px); max-width: none; box-sizing: border-box; }
   .g-toast.g-copy-link > label, .g-toast.g-copy-link > span { flex: 1 1 0; min-width: 0; }
@@ -1497,3 +1498,8 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-saved-game:nth-child(3):last-child { grid-column: 1 / -1; }
   .g-pills button { padding: 8px 13px 10px; }
 }
+
+.g-app h2, .g-app h3, .g-app strong, .g-both h2 { font-family: var(--g-sans); }
+.g-app .g-home-part h2, .g-app .g-verdict h2, .g-panel-head strong, .g-app .g-both-side h2 { font-family: var(--g-serif); }
+.g-show-players h2 { font-weight: 900; }
+.g-board-hint span { white-space: nowrap; }
