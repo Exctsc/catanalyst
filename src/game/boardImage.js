@@ -337,9 +337,17 @@ export function settleNumbers(tokens) {
   return { numbers, unsure: own.flatMap((n, h) => (doubtful.includes(h) || numbers[h] !== n ? [h] : [])) };
 }
 
+// In a small or blurry picture a token runs into the border of its hex, and what is read
+// hangs on how far out one looks. So look twice, and a third time if those disagree.
 const readTokens = (getPixel, placement, naturalWidth) => {
   const k = naturalWidth / placement.width;
-  return HEX_CENTERS.map(({ cx, cy }) => readToken(getPixel, (cx - placement.x) * k, (cy - placement.y) * k, 0.95 * SIZE * k));
+  return HEX_CENTERS.map(({ cx, cy }) => {
+    const look = reach => readToken(getPixel, (cx - placement.x) * k, (cy - placement.y) * k, reach * SIZE * k);
+    const a = look(0.8), b = look(0.7);
+    if (a?.number === b?.number) return a;
+    const c = look(0.6);
+    return (c?.number === b?.number ? b : a) ?? b ?? c;
+  });
 };
 
 // Numbers for all 19 hexes from an aligned screenshot (null where no token

@@ -224,6 +224,8 @@ apart: stopped for certain, stopped but for a dev card, stopped only by stealing
 stolen card, then every build after any two trades): 80 games, no difference. **For the game above, the honest answer is that the robber alone would not have saved it.**
 
 On 46 saved drawings with clicks up to almost half a hex off, pictures where no pieces were found went from 18 to 0, and wrong roads from 40 to 4.
+Straightening first made small blurry pictures lose a few numbers, because the reader hung on exactly how far out it looked. It now looks two or three times and takes
+the majority: 0 wrong numbers in 42 of those drawings after ordinary clicks. All of these are drawings of ours; **a real Colonist screenshot has still not been tried.**
 
 ## A total beginner on a phone
 

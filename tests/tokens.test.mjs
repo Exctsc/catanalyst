@@ -1,5 +1,7 @@
 import { readToken, detectNumbers, settleNumbers } from '../src/game/boardImage.js';
 import { HEX_CENTERS, SIZE, DEFAULT_BOARD } from '../src/game/gameRules.js';
+import { W, X, Y, SCALE, PHOTO } from './token-photo.mjs';
+import { inflateRawSync } from 'node:zlib';
 
 let pass = 0, fail = 0;
 function check(name, cond) {
@@ -80,6 +82,15 @@ const getPixel = (x, y) => {
 };
 const numbers = detectNumbers(getPixel, placement, 1000);
 check('detects all 18 numbers on a synthetic board, desert empty', numbers.every((n, h) => n === DEFAULT_BOARD.numbers[h]));
+
+// In a small blurry picture a token runs into the border of its hex: one real 8, on hex 9.
+{
+  const photo = inflateRawSync(Buffer.from(PHOTO, 'base64')), c = HEX_CENTERS[9], left = 300, top = 300;
+  const at = { x: c.cx - (left + X) / SCALE, y: c.cy - (top + Y) / SCALE, width: 600 };
+  const pixel = (x, y) => (x < left || y < top || x >= left + W || y >= top + W ? GREEN : [0, 1, 2].map(i => photo[((y - top) * W + x - left) * 3 + i]));
+  const got = detectNumbers(pixel, at, 600 * SCALE);
+  check(`a token that runs into the border of its hex (${got[9]})`, got[9] === 8);
+}
 
 // --- the 18 tokens of a real board: 6 and 8 are red, one 2, one 12, two of the rest
 const LOOPS = { 4: 0, 6: 1, 8: 2, 9: 1 };
