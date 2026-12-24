@@ -58,7 +58,7 @@ export default function Hero({ children }) {
     <header className="g-hero" style={{ '--who': GREEN }}>
       <div className="g-hero-words">{children}</div>
       <Twin
-        className="g-hero-twin" parted={scene !== SETUP} marks={ROAD}
+        className="g-hero-twin" parted={scene !== SETUP}
         real={{ title: 'What happened', points: 8, quiet: true, board: { ...island, ghosts: laid ? ROAD : undefined } }}
         line={{ title: 'One more road', points: laid ? 10 : 8, quiet: true, board: { ...island, ...(laid ? LINE : {}), hour: counted ? 5 : 3, halos: laid && !counted ? ROAD : undefined, count: counted ? WON : null } }}
       >

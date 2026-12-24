@@ -353,7 +353,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
   };
   const dark = hour >= 4, sun = { '--right': SUN[hour][0], '--down': SUN[hour][1] };
   // `quiet`, in a comparison: what both games have steps back.
-  const only = new Set(halos.map(h => (h.edge !== undefined ? `r${h.edge}` : `v${h.vertex}`))), veiled = quiet && halos.length + ghosts.length > 0;
+  const veiled = quiet && halos.length + ghosts.length > 0;
   // The same places by keyboard: arrows go to the nearest one that way, Enter presses it.
   const places = targets.length ? targets.map(t => ({ vertex: t.vertex, press: t.onPick }))
     : onHexClick ? HEX_CENTERS.map((_, hex) => ({ hex, press: () => onHexClick(hex) }))
@@ -385,13 +385,15 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       ))}
     </g>
     {art && <Light d={ISLAND} light={ON_LAND[hour]} sun={LOW_SUN[hour]} glow={glow} />}
+    {/* In a comparison the land steps back; the numbers and everyone's pieces do not. */}
+    {veiled && <path d={ISLAND} fill="#0a1c2c" fillOpacity={0.26} />}
     {art && <Numbers tiles={board.tiles} numbers={board.numbers} hidden={hidden} dealt={dealt} />}
   </>);
   const moving = water && art && !view; // the water lies between the sea bed and the island
-  // Roads and houses, those that `which` says yes to.
-  const pieceArt = which => (<>
+  // Roads and houses.
+  const pieceArt = () => (<>
     {EDGES.map((_, edgeIndex) => {
-      const colour = which(`r${edgeIndex}`) && roadMap.get(edgeIndex);
+      const colour = roadMap.get(edgeIndex);
       // Without a list of legal edges (the position editor) placed roads can be clicked too.
       if (colour) return <Road key={`${edgeIndex} ${colour}`} edgeIndex={edgeIndex} colour={colour} clickable={edges && !glowEdges} fresh={fresh.has(`r${edgeIndex}`) ? laidFrom(edgeIndex) : null} />;
       if (veiled || !edges || (glowEdges && !glowEdges.has(edgeIndex))) return null;
@@ -400,7 +402,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     <Corners />
     {VERTICES.map(({ x, y }, i) => {
       const cityColour = cityMap.get(i), colour = cityColour ?? settlementMap.get(i);
-      if (!colour || !which(`v${i}`)) return null;
+      if (!colour) return null;
       const set = fresh.has(`${cityColour ? 'c' : 's'}${i}`), Building = cityColour ? City : Settlement;
       return (
         <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`}>
@@ -436,8 +438,6 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {/* The robber's tile lies in the dark. */}
       {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={SLAB_PATH} transform={`translate(${HEX_CENTERS[robberHex].cx},${HEX_CENTERS[robberHex].cy - RISE[board.tiles[robberHex]]})`} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
       {roll && <Lift key={`lift ${roll.key}`} board={board} total={roll.total} robberHex={robberHex} clip={clip} hour={hour} />}
-      {/* In a comparison what both games have lies in the shade. */}
-      {veiled && <>{pieceArt(key => !only.has(key))}<path className="g-veil" d={ISLAND} fill="#0a1c2c" fillOpacity={0.36} pointerEvents="none" /></>}
       {/* Gold in a dark setting under a piece: only this game has it. */}
       {[[11, '#0b1c28', 0.85], [7.5, '#ffb52e', 1], [3, '#fff2c4', 1]].map(([out, colour, opacity]) => (
         <g key={out} className="g-halos" fill={colour} stroke={colour} strokeLinecap="round" opacity={opacity} pointerEvents="none">
@@ -456,7 +456,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
         const e = edgeEndpoints(edge, 0.8), length = Math.hypot(e.x2 - e.x1, e.y2 - e.y1), turn = Math.atan2(e.y2 - e.y1, e.x2 - e.x1) * 180 / Math.PI;
         return <rect key={`g${edge}`} x={-9} y={-9} width={length + 18} height={18} rx={9} transform={`translate(${e.x1},${e.y1}) rotate(${turn})`} {...dashed} />;
       })}
-      {pieceArt(key => !veiled || only.has(key))}
+      {pieceArt()}
       {robber && (
         <g key={`robber ${robberHex}`} transform={`translate(${robber.x},${robber.y})`}>
           {jump && <Dust y={13} late=" g-puff-late" />}
@@ -520,7 +520,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       ))}
       {/* A word beside every difference, where it covers no number. */}
       {labels && [...halos.map(h => [h, true]), ...ghosts.map(g => [g, false])].map(([place, here]) => {
-        const at = middleOf(place, robberAt), spot = roomFor(at, [...[...halos, ...ghosts].map(o => middleOf(o, robberAt)), ...board.numbers.flatMap((n, i) => (n === null ? [] : [tokenAt(board.tiles, i)]))]);
+        const at = middleOf(place, robberAt), spot = roomFor(at, [...[...halos, ...ghosts].map(o => middleOf(o, robberAt)), ...board.numbers.flatMap((n, i) => (n === null ? [] : [tokenAt(board.tiles, i)])), ...board.ports]);
         return (
           <g key={`${place.vertex} ${place.edge} ${place.hex}`} className="g-tag" transform={`translate(${spot.x},${spot.y})`} pointerEvents="none">
             <path d={`M0,0L${at.x - spot.x},${at.y - spot.y}`} stroke={here ? '#ffd873' : '#dfe9ee'} strokeWidth={3} strokeDasharray={`${Math.max(0, Math.hypot(at.x - spot.x, at.y - spot.y) - 20)} 99`} />

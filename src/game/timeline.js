@@ -31,11 +31,24 @@ export function milestones(states) {
     if (!was || was.phase === 'setup') return;
     const add = (player, kind) => found.push({ stop, player, kind, vp: points(s.players[player]) });
     s.players.forEach((p, i) => {
-      if (p.cities.length > was.players[i].cities.length) add(i, 'city');
-      else if (p.settlements.length > was.players[i].settlements.length) add(i, 'house');
+      const q = was.players[i], cities = p.cities.length - q.cities.length, houses = p.settlements.length - q.settlements.length + cities;
+      for (let n = 0; n < cities; n++) add(i, 'city');
+      for (let n = 0; n < houses; n++) add(i, 'house');
     });
     if (s.longestRoad !== null && s.longestRoad !== was.longestRoad) add(s.longestRoad, 'road');
     if (s.largestArmy !== null && s.largestArmy !== was.largestArmy) add(s.largestArmy, 'army');
   });
   return found;
+}
+
+// One player's signs in two games that part (compareLines): on the way they share, one stop for each turn, then
+// on each branch, one stop for each roll. There the roads laid count as well: { kind: 'laid', n }.
+export function forkSigns(cmp, who) {
+  const mine = states => milestones(states).filter(m => m.player === who);
+  const branch = side => {
+    const states = [cmp.trail.at(-1), ...cmp.steps.map(s => s[side])], roads = states.map(s => s.players[who].roads.length);
+    const laid = roads.flatMap((n, stop) => (stop && n > roads[stop - 1] ? [{ stop, player: who, kind: 'laid', n: n - roads[stop - 1] }] : []));
+    return [...laid, ...mine(states)].sort((a, b) => a.stop - b.stop).map(m => ({ ...m, stop: m.stop - 1 }));
+  };
+  return { trunk: mine(cmp.trail), real: branch('real'), line: branch('line') };
 }

@@ -325,6 +325,7 @@ export function bestWin(state, options = {}) {
       while (most < state.devCardDeck.length && tradesNeeded(n.hand, COST.card.map(x => x * (most + 1)), n.rates, n.wild) < Infinity) most++;
       if (most < need || n.free) return;
       if (real) { if (state.devCardDeck.slice(-most).filter(t => t === 'victoryPoint').length >= need) chance = { odds: 1, real }; return; }
+      if (certain) most = need;
       const odds = atLeast(need, most, good, unseen.length);
       if (odds <= (chance?.odds ?? 0) + 1e-9) return;
       const [paid] = payments(n.hand, n.bank, COST.card.map(x => x * most), n.rates, n.wild);

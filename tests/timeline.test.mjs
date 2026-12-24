@@ -1,11 +1,12 @@
 // The replay's strip, the part of the board shown for a line, and the drawn land.
-import { replay, replayStops, playerTurns } from '../src/game/engine.js';
-import { race, stretches, rest, milestones } from '../src/game/timeline.js';
+import { replay, replayStops, playerTurns, applyAction } from '../src/game/engine.js';
+import { race, stretches, rest, milestones, forkSigns } from '../src/game/timeline.js';
 import { viewOf } from '../src/game/viewOf.js';
 import { landscape } from '../src/components/land.js';
 import { vpCardCount } from '../src/game/gameActions.js';
 import { EDGES, VERTICES, HEX_CENTERS } from '../src/game/gameRules.js';
-import { playGame } from './bot.mjs';
+import { whatIf, compareLines } from '../src/game/whatif.js';
+import { playGame, chooseAction } from './bot.mjs';
 
 let pass = 0, fail = 0;
 function check(name, cond) {
@@ -40,6 +41,26 @@ for (let seed = 1; seed <= 12; seed++) {
 check('every house and city built after the setup has its sign', built);
 check('and every new holder of a title', titles);
 check('each sign stands at the points its player then had', setup);
+
+// Two games on the same dice: the signs up to the fork and on each branch add up to all that stands there.
+let whole = true, parts = 0;
+for (let seed = 21; seed <= 26; seed++) {
+  const g = playGame({ seed }), { states } = replay(g.options, g.actions), memo = { traded: false };
+  const cutAt = g.actions.findIndex((a, i) => i > 200 && a.type === 'roll' && !states[i + 1].robber) + 1;
+  let line = applyAction(whatIf(g, cutAt), { type: 'endTurn' });
+  for (let a; line.actions.length < cutAt + 260 && (a = chooseAction(line.state, memo));) line = applyAction(line, a);
+  const cmp = compareLines(g, cutAt, line);
+  cmp.lineState.players.forEach((_, who) => {
+    const { trunk, real, line: mine } = forkSigns(cmp, who), n = (signs, kind) => signs.filter(s => s.kind === kind).length;
+    for (const [branch, end] of [[real, cmp.realState], [mine, cmp.lineState]]) {
+      const p = end.players[who], cities = n(trunk, 'city') + n(branch, 'city'), houses = n(trunk, 'house') + n(branch, 'house');
+      whole &&= cities === p.cities.length && houses === p.settlements.length + p.cities.length - 2 && branch.every(s => s.stop >= 0 && s.stop <= cmp.rolled);
+      whole &&= n(trunk, 'laid') === 0 && branch.reduce((sum, s) => sum + (s.kind === 'laid' ? s.n : 0), 0) === p.roads.length - cmp.trail.at(-1).players[who].roads.length;
+      parts += branch.length;
+    }
+  });
+}
+check(`a fork: every house and city has its sign, before it or on its branch, and every road laid on one (${parts} on the branches)`, whole && parts > 10);
 check('every kind of move rests long enough to be seen, and none too long', ['roll', 'endTurn', 'placeRoad', 'something new', undefined].every(type => { const ms = rest(type && { type }); return ms >= 200 && ms <= 1500; }));
 
 // The part of the board for a line of moves.

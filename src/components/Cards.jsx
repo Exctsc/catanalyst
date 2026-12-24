@@ -37,25 +37,28 @@ export function ResourceCard({ resource, count = null, badge = null, gain = 0, o
   )
 }
 
-// A card as a small picture with a number under it. `ring` marks a number that
-// is not the same in the other game.
-export function MiniCard({ card, count, ring = false }) {
+// A card as nothing but its small picture.
+export function CardFace({ card }) {
   const dev = DEV_META[card]
+  return <i className="g-mini-art" style={{ background: CARD_BG[card] }} title={dev?.label ?? card}>{dev ? <Icon name={dev.icon} size={17} /> : <ResourceIcon resource={card} size={25} />}</i>
+}
+
+// A card as a small picture with a number under it.
+export function MiniCard({ card, count }) {
   return (
-    <span className={`g-mini${ring ? ' g-mini-ring' : ''}${count === 0 ? ' g-mini-none' : ''}`} title={dev?.label ?? card}>
-      <span className="g-mini-art" style={{ background: CARD_BG[card] }}>{dev ? <Icon name={dev.icon} size={17} /> : <ResourceIcon resource={card} size={25} />}</span>
+    <span className={`g-mini${count === 0 ? ' g-mini-none' : ''}`} title={DEV_META[card]?.label ?? card}>
+      <CardFace card={card} />
       <b>{count}</b>
     </span>
   )
 }
 
 // Everything a player holds, as small cards: { hand, dev } from a comparison row.
-// With `other`, what differs from that game's hand is ringed, and what only it holds is there as a 0.
-export function MiniHand({ row, other }) {
+export function MiniHand({ row }) {
   return (
     <div className="g-minis">
-      {RESOURCES.map(r => <MiniCard key={r} card={r} count={row.hand[r]} ring={Boolean(other) && row.hand[r] !== other.hand[r]} />)}
-      {DEV_ORDER.filter(t => row.dev[t] || other?.dev[t]).map(t => <MiniCard key={t} card={t} count={row.dev[t] ?? 0} ring={Boolean(other) && row.dev[t] !== other.dev[t]} />)}
+      {RESOURCES.map(r => <MiniCard key={r} card={r} count={row.hand[r]} />)}
+      {DEV_ORDER.filter(t => row.dev[t]).map(t => <MiniCard key={t} card={t} count={row.dev[t]} />)}
     </div>
   )
 }

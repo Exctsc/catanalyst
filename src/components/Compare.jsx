@@ -1,30 +1,33 @@
 // Both games as twin islands: one until the changed move, then two, and every roll of the dice between them pays both.
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { boardPieces } from '../game/gameState'
 import { piecesOnlyIn } from '../game/whatif'
 import { hour } from '../game/events'
+import { forkSigns } from '../game/timeline'
 import Twin from './Twin'
 import Dice from './Dice'
-import { ResourceIcon } from './BoardArt'
+import { ResourceIcon, Settlement, City, RoadPiece } from './BoardArt'
 import { LAND } from './land'
-import { MiniHand } from './Cards'
-import { Change } from './WhatIf'
+import { CardFace } from './Cards'
 import Icon from './Icons'
 
 const GROUND = { brick: LAND.hills.base, wood: LAND.forest.base, ore: LAND.mountains.base, wheat: LAND.fields.base, sheep: LAND.pasture.base }
 
-// Everyone's points and hands under an island. Gold: not the same as in the other game.
-function Hands({ state, rows, against, others }) {
+// One player, both games: the points there and here, and only the cards that differ. Press it to follow them.
+function Versus({ state, other, rows: { real, line, changes }, who, on, onPick }) {
+  const { name, colour } = state.players[who], up = line.vp - real.vp
+  const titles = [['road', 'longestRoad', 'Longest Road'], ['army', 'largestArmy', 'Largest Army']].filter(([, key]) => (state[key] === who) !== (other[key] === who)).map(([icon, key, label]) => ({ icon, label, d: state[key] === who ? 1 : -1 }))
   return (
-    <div className="g-both-score">
-      {rows.map((r, i) => (
-        <div key={i} style={{ '--who': state.players[i].colour }} title={state.players[i].name}>
-          <span className="g-both-vp">{r.vp}{against && r.vp !== against[i].vp && <Change real={against[i].vp} line={r.vp} />}</span>
-          <span className="g-both-has">{state.longestRoad === i && <Icon name="road" label="Longest Road" />}{state.largestArmy === i && <Icon name="army" label="Largest Army" />}<Icon name="cards" label="Cards" /> {r.cards}</span>
-          <MiniHand row={r} other={others[i]} />
-        </div>
-      ))}
-    </div>
+    <button className="g-vs" style={{ '--who': colour }} aria-pressed={on} onClick={onPick} aria-label={`${name}: ${real.vp} points in the real game, ${line.vp} in the what if${changes.length ? `. Cards: ${changes.map(({ card, d }) => `${d > 0 ? '+' : '−'}${Math.abs(d)} ${card}`).join(', ')}` : ''}`}>
+      <span className="g-vs-name">{name}</span>
+      <span className="g-vs-points" key={`${real.vp} ${line.vp}`}><b>{real.vp}</b>{up !== 0 && <><Icon name="on" size={13} /><b className="g-vs-line">{line.vp}</b></>}</span>
+      <span className="g-vs-cards">
+        {titles.map(({ icon, label, d }) => <span key={icon} className={d > 0 ? 'g-vs-more' : 'g-vs-less'} title={label}><i className="g-vs-title"><Icon name={icon} size={17} /></i>{d > 0 ? '+' : '−'}2</span>)}
+        {changes.map(({ card, d }) => <span key={card} className={d > 0 ? 'g-vs-more' : 'g-vs-less'}><CardFace card={card} />{d > 0 ? '+' : '−'}{Math.abs(d)}</span>)}
+        {titles.length + changes.length > 2 && <i className="g-vs-rest" aria-hidden="true">…</i>}
+        {titles.length + changes.length === 0 && <span className="g-vs-same">{up ? 'Same cards' : 'All the same'}</span>}
+      </span>
+    </button>
   )
 }
 
@@ -40,43 +43,44 @@ function Pile({ gap, name }) {
   )
 }
 
-const TOP = 12, FOOT = 90
-
-// One player's points: a single line up to the changed move, then one for each game. The handle runs over all of it:
-// before the fork at -1, -2 and so on it is the one game they share.
+// One player's two games as a road that forks, with a sign wherever something was built: the way both share, then
+// the real game above and the what if below. The handle runs over all of it: before the fork at -1, -2 and so on.
+const MID = 52, LANE = { real: 26, line: 78 }
 function Fork({ cmp, who, at, onAt }) {
-  const { past, steps, rolled } = cmp, name = cmp.lineState.players[who].name, colour = cmp.lineState.players[who].colour
-  const cut = rolled ? Math.round(1000 * Math.min(0.5, Math.max(0.2, past.length / (past.length + rolled * 1.6)))) : 720
-  const most = Math.max(10, ...steps.flatMap(s => [s.rows[who].real.vp, s.rows[who].line.vp])), y = vp => FOOT - (vp / most) * (FOOT - TOP)
-  const px = i => (past.length > 1 ? (i / (past.length - 1)) * cut : 0), sx = k => cut + (rolled ? (k / rolled) * (1000 - cut) : 0)
-  const before = past.map((p, i) => `${i ? 'H' : 'M'}${px(i)}${i ? `V${y(p[who])}` : `,${y(p[who])}`}`).join('')
-  // Each step is the end of a roll's turn, so what was built shows from there on.
-  const lane = side => { const vps = steps.map(s => s.rows[who][side].vp); return `M${cut},${y(past.at(-1)[who])}V${y(vps[0])}${vps.slice(1).map((vp, k) => `H${sx(k + 1)}V${y(vp)}`).join('')}H1000` }
-  const real = lane('real'), line = lane('line'), now = steps[Math.max(0, at)].rows[who], first = -past.length
-  const xAt = k => (k < 0 ? px(k - first) : sx(k)), stops = Array.from({ length: rolled - first + 1 }, (_, i) => first + i)
+  const { trail, past, steps, rolled } = cmp, { name, colour } = cmp.lineState.players[who], first = -trail.length
+  const cut = rolled ? Math.round(1000 * Math.min(0.5, Math.max(0.24, past.length / (past.length + rolled * 1.6)))) : 720
+  const px = i => (trail.length > 1 ? (i / (trail.length - 1)) * cut : 0), sx = k => cut + (rolled ? 40 + (k / rolled) * (930 - cut) : 0)
+  const xAt = k => (k < 0 ? px(k - first) : k === 0 ? cut : sx(k)), stops = Array.from({ length: rolled - first + 1 }, (_, i) => first + i)
   const pick = x => stops.reduce((best, k) => (Math.abs(xAt(k) - x) <= Math.abs(xAt(best) - x) ? k : best), first)
-  const back = steps.map((s, k) => [sx(k), y(s.rows[who].real.vp)]).reverse()
-  const between = `${line}V${back[0][1]}${back.slice(1).map(([bx, by]) => `H${bx}V${by}`).join('')}Z`
-  const gap = now.line.vp - now.real.vp
-  // The two names at the end stand apart even where the points are close.
-  const last = steps.at(-1).rows[who], middle = (y(last.line.vp) + y(last.real.vp)) / 2, apart = Math.max(13, Math.abs(y(last.line.vp) - y(last.real.vp)) / 2) * (last.line.vp < last.real.vp ? -1 : 1)
-  const ends = { line: middle - apart, real: middle + apart }
+  const signs = useMemo(() => forkSigns(cmp, who), [cmp, who])
+  const last = steps.at(-1).rows[who], now = steps[Math.max(0, at)].rows[who], here = xAt(at)
+  const way = side => { const y = MID + (side === 'real' ? -4 : 4); return `M4,${y}H${cut}C${cut + 26},${y} ${cut + 14},${LANE[side]} ${cut + 40},${LANE[side]}H1000` }
+  // Signs that fall on one another stand side by side.
+  const spread = list => list.reduce((out, m) => [...out, { ...m, x: Math.max(m.x, (out.at(-1)?.x ?? -99) + 40) }], [])
+  const placed = [...spread(signs.trunk.map(m => ({ ...m, x: px(m.stop), y: MID }))), ...['real', 'line'].flatMap(side => spread(signs[side].map(m => ({ ...m, side, x: sx(Math.max(0, m.stop)) + (m.stop ? 0 : 12), y: LANE[side] }))))]
   return (
-    <div className="g-fork" style={{ '--who': colour, '--cut': cut / 1000, '--at': (rolled || at < 0 ? xAt(at) : cut) / 1000 }}>
+    <div className="g-fork" style={{ '--who': colour, '--cut': cut / 1000, '--at': here / 1000 }}>
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-        <rect x={0} width={cut} height={100} fill="#fff" opacity={0.04} />
-        <path d={between} fill={gap < 0 ? '#ff8a6b' : '#ffd873'} opacity={0.28} />
-        <path d={before} fill="none" stroke={colour} strokeWidth={5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        <path d={real} fill="none" stroke="#dfe9ee" strokeWidth={3.4} strokeDasharray="3 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        <path d={line} fill="none" stroke="#ffd873" strokeWidth={5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        {[['#0a1a26', 13], [null, 7]].map(([under, width]) => (
+          <g key={width} fill="none" strokeWidth={width} strokeLinecap="round">
+            <path d={way('real')} stroke={under ?? '#dfe9ee'} vectorEffect="non-scaling-stroke" />
+            <path d={way('line')} stroke={under ?? '#ffd873'} vectorEffect="non-scaling-stroke" />
+          </g>
+        ))}
       </svg>
-      <span className="g-fork-cut"><b><Icon name="fork" /> {cmp.split?.turn ? `Turn ${cmp.split.turn}` : 'Here'}</b></span>
-      <span className="g-fork-past">The same game</span>
+      {placed.map(({ stop, side, kind, x, y }, i) => (
+        <svg key={`${side} ${stop} ${kind} ${i}`} className={`g-fork-sign g-strip-${kind}`} viewBox="-17 -17 34 34" style={{ left: `${x / 10}%`, top: `${y}%` }} aria-hidden="true">
+          {kind === 'house' ? <Settlement x={0} y={0} colour={colour} /> : kind === 'city' ? <City x={0} y={0} colour={colour} />
+            : kind === 'laid' ? <RoadPiece x1={-11} y1={9} x2={11} y2={-5} colour={colour} />
+            : <><circle r={14.5} fill="#fff7e2" stroke={colour} strokeWidth={4} /><g transform="translate(-10,-10)" color="#1c1606"><Icon name={kind} size={20} /></g></>}
+        </svg>
+      ))}
+      <span className="g-fork-cut"><Icon name="fork" size={15} /> {cmp.split?.turn ? `Turn ${cmp.split.turn}` : 'Here'}</span>
       <span className="g-strip-head"><i /></span>
-      <span className="g-fork-end g-fork-line" style={{ top: `${ends.line}%` }}>What if {last.line.vp}</span>
-      <span className="g-fork-end g-fork-real" style={{ top: `${ends.real}%` }}>Real {last.real.vp}</span>
+      <span className="g-fork-end g-fork-real" style={{ top: `${LANE.real}%` }}><b>{last.real.vp}</b> Real</span>
+      <span className="g-fork-end g-fork-line" style={{ top: `${LANE.line}%` }}><b>{last.line.vp}</b> What if</span>
       <input
-        type="range" min={0} max={1000} value={Math.round(rolled || at < 0 ? xAt(at) : cut)} onChange={e => onAt(pick(+e.target.value))} aria-label="Moment"
+        type="range" min={0} max={1000} value={Math.round(here)} onChange={e => onAt(pick(+e.target.value))} aria-label="Moment"
         onKeyDown={e => { const to = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: at + 1, ArrowUp: at + 1, Home: first, End: rolled }[e.key]; if (to === undefined) return; e.preventDefault(); e.stopPropagation(); if (to >= first && to <= rolled) onAt(to) }}
         aria-valuetext={at < 0 ? `Before they part: ${name} has ${past[at - first][who]} points` : `Roll ${at} of ${rolled}: ${name} has ${now.line.vp} points, ${now.real.vp} in the real game`}
       />
@@ -104,12 +108,13 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
   }, [playing, at, cmp.rolled])
   const parted = at >= 0, step = parted ? cmp.steps[at] : null, one = parted ? null : cmp.trail[at - first]
   const [realState, lineState] = parted ? [step.real, step.line] : [one, one]
-  const real = parted ? step.rows.map(r => r.real) : null, line = parted ? step.rows.map(r => r.line) : null
+  const rows = parted ? step.rows : one.players.map((p, i) => { const same = { vp: cmp.past[at - first][i] }; return { real: same, line: same, changes: [] } })
   const halos = piecesOnlyIn(lineState, realState), ghosts = piecesOnlyIn(realState, lineState), few = halos.length + ghosts.length <= 3
   const thrown = parted ? step.dice : one.dice, dice = thrown?.die1 ? { ...thrown, isRobber: thrown.total === 7 } : null
   const falls = live && step?.dice?.total && step.dice.total !== 7 ? { total: step.dice.total, key: at } : null
+  const light = Math.min(3, hour({ ...realState, winner: null })) // day, and the same over both: only the games differ
   const view = (state, only, missing, side) => ({
-    board: state.board, hidden: state.hidden, robberHex: state.robberHex, ...boardPieces(state), hour: hour({ ...state, winner: null }),
+    board: state.board, hidden: state.hidden, robberHex: state.robberHex, ...boardPieces(state), hour: light,
     halos: only, ghosts: missing, labels: few, quiet: true, live, roll: falls, pays: live && step?.pays ? { key: at, list: step.pays[side] } : null,
   })
   const won = state => state.winner !== null && <span className="g-twin-won" style={{ '--who': state.players[state.winner].colour }}><Icon name="trophy" /> {state.players[state.winner].name}</span>
@@ -127,19 +132,19 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
     <div className="g-both g-compare" role="dialog" aria-label="Compare both games">
       <div className="g-twin-stage">
         <Twin
-          parted={parted} marks={[...halos, ...ghosts]}
-          real={{ title: 'Real game', points: real?.[who].vp, text: <>{cmp.split?.realTurn}{won(realState)}</>, board: view(realState, ghosts, halos, 'real'), below: parted && <Hands state={realState} rows={real} others={line} /> }}
-          line={{ title: 'What if', points: line?.[who].vp, text: <>{cmp.split?.lineTurn}{won(lineState)}</>, board: view(lineState, halos, ghosts, 'line'), below: parted && <Hands state={lineState} rows={line} against={real} others={real} /> }}
+          parted={parted}
+          real={{ title: 'Real game', points: parted ? rows[who].real.vp : undefined, whose: cmp.lineState.players[who], text: <>{cmp.split?.realTurn}{won(realState)}</>, board: view(realState, ghosts, halos, 'real') }}
+          line={{ title: 'What if', points: parted ? rows[who].line.vp : undefined, whose: cmp.lineState.players[who], text: <>{cmp.split?.lineTurn}{won(lineState)}</>, board: view(lineState, halos, ghosts, 'line') }}
         >
           {parted && <Pile gap={step.gap[who]} name={cmp.lineState.players[who].name} />}
-          {dice && <Dice dice={dice} fell={live && parted ? at : null} />}
+          {dice && <Dice dice={dice} fell={live && parted ? at : null} near />}
           <span className="g-twin-count">{at > 0 ? <><span className="g-desk-only">Roll </span><b>{at}</b> of {cmp.rolled}</> : parted ? null : 'One game'}</span>
         </Twin>
         {note && <p className="g-note"><Icon name="note" /> {note}</p>}
       </div>
       <footer className="g-both-foot">
-        <div className="g-fork-who" role="group" aria-label="Whose points">
-          {cmp.lineState.players.map((p, i) => <button key={p.id} className="g-round" style={{ '--who': p.colour }} aria-pressed={i === who} onClick={() => setWho(i)} title={p.name} aria-label={`${p.name}'s points`}>{i + 1}</button>)}
+        <div className="g-versus" role="group" aria-label="Whose game to follow">
+          {rows.map((r, i) => <Versus key={i} state={lineState} other={realState} rows={r} who={i} on={i === who} onPick={() => setWho(i)} />)}
         </div>
         <Fork cmp={cmp} who={who} at={at} onAt={next => { setPlaying(false); go(next) }} />
         <div className="g-both-steps">

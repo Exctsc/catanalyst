@@ -1025,7 +1025,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           {gameState.dice && !sandbox && (
             <div className="g-dice-spot">
               {gameState.dice.total === null ? <span className="g-dice">Dice rolled</span>
-                : gameState.dice.die1 ? <Dice dice={gameState.dice} fell={news?.roll?.key ?? null} />
+                : gameState.dice.die1 ? <Dice dice={gameState.dice} fell={news?.roll?.key ?? null} near={replaying} />
                   : <span className="g-dice"><b className="g-dice-total">{gameState.dice.total}</b></span>}
             </div>
           )}
