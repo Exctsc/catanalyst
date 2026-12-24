@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { findShips, detectPorts, assignPortTypes, iconDistance } from '../src/game/boardImage.js';
+import { findShips, detectPorts, assignPortTypes, iconDistance, unsurePorts } from '../src/game/boardImage.js';
 import { encodeBoard, decodeBoard } from '../src/game/boardCode.js';
 import { validateBoard } from '../src/game/boardGen.js';
 import {
@@ -64,6 +64,13 @@ check('assigns the standard harbour set from icon features', isDeepStrictEqual(g
 check('a blurred brick looks like a sheep on its own', iconDistance(PROFILE.brick, 'sheep') < iconDistance(PROFILE.brick, 'brick'));
 check('…but the 4+5 harbour set still sorts it out', got[3] === 'brick' && got[6] === 'sheep');
 check('fewer than 9 ships: each takes its nearest type', isDeepStrictEqual(assignPortTypes([PROFILE.wood, PROFILE.generic]), ['wood', 'generic']));
+
+check('icons like the ones measured are not doubted', unsurePorts(truth.map(t => PROFILE[t]), got).length === 0);
+const strange = truth.map((t, i) => (i === 4 ? { ink: 0.3, dom: 0.9, aspect: 0.4 } : PROFILE[t]));
+check('an icon unlike all of them is, and the port it changed places with', isDeepStrictEqual(unsurePorts(strange, assignPortTypes(strange)), [4, 6]));
+const foreign = truth.map((t, i) => (i < 3 ? { ink: 0.3, dom: 0.9, aspect: 0.4 } : PROFILE[t]));
+check('several strange icons are another site\'s drawings: check every port', unsurePorts(foreign, assignPortTypes(foreign)).length === 9);
+check('and so is a sail that could not be read', isDeepStrictEqual(unsurePorts([PROFILE.wood, null], ['wood', 'generic']), [1]));
 
 // --- moved ports: validation and board codes
 const usedElsewhere = new Set(DEFAULT_BOARD.ports.slice(1).flatMap(p => p.vertices));

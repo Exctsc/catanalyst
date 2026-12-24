@@ -62,7 +62,6 @@
 .g-header .g-phase {
   font-size: 15px;
   color: var(--g-text-dim);
-  text-transform: capitalize;
 }
 .g-header-right {
   margin-left: auto;
@@ -103,6 +102,9 @@
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  box-sizing: border-box;
   background: rgba(193, 68, 14, 0.92);
   color: white;
   padding: 8px 16px;
@@ -110,7 +112,7 @@
   font-size: 16px;
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  z-index: 5;
+  z-index: 12; /* over the "wins!" banner */
 }
 .g-winner {
   position: absolute;
@@ -306,9 +308,8 @@
 /* ---------- Tabs ---------- */
 .g-tabs {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   flex-direction: column;
-  min-height: 0;
 }
 .g-tabbar {
   display: flex;
@@ -332,7 +333,8 @@
 }
 
 .g-log {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-height: 260px;
   overflow-y: auto;
   padding: 10px 12px;
   display: flex;
@@ -537,7 +539,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  text-transform: capitalize;
 }
 .g-field select,
 .g-field input[type='text'] {
@@ -550,6 +551,7 @@
   font-size: 15px;
   text-transform: none;
 }
+.g-field input.g-turn-number { flex: 0 0 64px; width: 64px; text-align: center; }
 .g-row {
   display: flex;
   flex-wrap: wrap;
@@ -620,11 +622,7 @@ a.g-btn {
 }
 
 /* ---------- Analysis tab ---------- */
-.g-analysis {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  min-height: 0;
-}
+.g-analysis { flex: 0 0 auto; }
 .g-table {
   width: 100%;
   border-collapse: collapse;
@@ -914,12 +912,13 @@ a.g-btn {
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
-.g-tile:hover:not(:disabled) { background: #303643; transform: translateY(-2px); }
-.g-tile:disabled { cursor: default; }
-.g-tile:disabled > :not(.g-tile-tip) { opacity: 0.38; }
+.g-tile:hover:not(.g-tile-off) { background: #303643; transform: translateY(-2px); }
+.g-tile-off { cursor: default; }
+.g-tile-off > * { opacity: 0.38; }
 .g-tile-active { border-color: var(--g-accent); box-shadow: 0 0 0 3px rgba(217, 164, 65, 0.3); }
 .g-tile-primary { border-color: var(--g-accent); background: #3a3220; }
-.g-tile-primary:hover:not(:disabled) { background: #4a3f26; }
+.g-tile-primary.g-tile-off { border-color: var(--g-border); background: var(--g-panel-2); }
+.g-tile-primary:hover:not(.g-tile-off) { background: #4a3f26; }
 .g-tile-label { font-size: 12px; font-weight: 600; margin-top: 2px; white-space: nowrap; }
 .g-tile-badge {
   position: absolute;
@@ -934,25 +933,38 @@ a.g-btn {
   font-weight: 700;
   line-height: 18px;
 }
-.g-tile-tip {
+.g-asked { display: inline-flex; align-items: center; gap: 8px; }
+.g-cost > span { position: relative; display: inline-flex; }
+.g-cost-miss { opacity: 0.35; }
+.g-cost-have::after {
+  content: '✓';
   position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: none;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--g-panel);
-  border: 1px solid var(--g-border);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
-  font-size: 13px;
-  white-space: nowrap;
-  z-index: 30;
-  pointer-events: none;
+  top: -8px;
+  right: -6px;
+  width: 16px;
+  border-radius: 50%;
+  background: #1f7a3d;
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
 }
-.g-tile:hover .g-tile-tip, .g-tile:focus-visible .g-tile-tip { display: flex; }
+.g-rcard-gain {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #1f7a3d;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  animation: g-gain 0.35s ease-out;
+}
+@keyframes g-gain { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .g-rcard-gain { animation: none; } }
+.g-header .g-way-out { white-space: nowrap; }
 .g-dice { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Legal spots on the board pulse gently */
@@ -979,12 +991,19 @@ a.g-btn {
 .g-online-seat .g-dim { flex: 1 1 auto; }
 .g-powner { font-size: 13px; font-weight: 500; color: var(--g-text-dim); }
 
+.g-undo-dice { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.g-undo { padding: 6px 12px; font-size: 14.5px; }
+
 /* Netlify's free plan pins a "built with" badge (a 202×64 iframe) over the
    bottom-right corner on the hosted site; leave that corner clear so it never
    covers a button. Matches nothing locally, where there is no badge. */
 :root:has(#nl-badge-frame) .g-tray { padding-bottom: 72px; }
-:root:has(#nl-badge-frame) .g-sidebar,
 :root:has(#nl-badge-frame) .g-home { padding-bottom: 80px; }
+/* The editor's sidebar reaches the corner: end it above the badge, because
+   padding alone still lets a button scroll underneath. */
+:root:has(#nl-badge-frame) .g-app:not(.g-game) .g-sidebar { margin-bottom: 72px; }
+/* Both boards and Big board: the buttons stop short of it. */
+:root:has(#nl-badge-frame) .g-both-foot { padding-right: 212px; }
 
 /* Saved games on Home: name, then Resume / Delete. */
 .g-game-row { align-items: center; flex-wrap: nowrap; }
@@ -997,7 +1016,8 @@ a.g-btn {
 /* ---------- Phones ---------- */
 /* Desktop never shows the phone-only controls. */
 .g-header-actions { display: flex; align-items: center; gap: 10px; }
-.g-menu-btn, .g-menu-head, .g-menu-actions, .g-tray-toggle, .g-menu-backdrop { display: none; }
+.g-menu-btn, .g-menu-head, .g-menu-actions, .g-tray-toggle, .g-menu-backdrop, .g-phone-only, .g-scores { display: none; }
+.g-btn.g-btn-danger, .g-btn.g-btn-danger:hover { background: #a33a14; border-color: #a33a14; color: #fff; }
 
 @media (max-width: 720px) {
   /* Header: brand icon, whose turn, status, and a menu button. */
@@ -1007,6 +1027,23 @@ a.g-btn {
   .g-header .g-phase, .g-header-actions { display: none; }
   .g-header-right { gap: 8px; min-width: 0; }
   .g-header .g-status { font-size: 13px; padding: 4px 8px; max-width: 42vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-desk-only { display: none; }
+  .g-phone-only { display: block; }
+  .g-scores { display: flex; flex-shrink: 0; background: var(--g-panel); }
+  .g-scores span { flex: 1 1 0; padding: 4px 2px 5px; border-bottom: 4px solid; text-align: center; font-size: 13px; color: var(--g-text-dim); }
+  .g-scores b { font-size: 17px; color: var(--g-text); }
+  .g-scores i { font-style: normal; }
+  .g-scores .g-score-now { background: #3a3220; }
+  /* Replay on a phone: controls under the board, hand and buttons out of the way. */
+  .g-replaying .g-hand, .g-replaying .g-tray-toggle, .g-replaying .g-undo-dice { display: none; }
+  .g-replay-tray { flex: 1 1 100%; min-width: 0; }
+  .g-replay-tray .g-side-section { padding: 4px 2px; gap: 8px; border: 0; }
+  .g-replay-head strong { display: none; }
+  .g-replay-tray .g-row .g-btn { flex: 1 1 0; }
+  .g-replay-tray .g-moves { flex-direction: row; }
+  .g-replay-tray .g-moves span { flex: 1 1 0; padding: 6px 8px; font-size: 13.5px; }
+  .g-replay-tray .g-pick { padding: 8px 6px; }
+  .g-replay-tray .g-pick > span { display: none; }
   .g-menu-btn { display: inline-flex; padding: 6px 12px; font-size: 18px; line-height: 1; }
 
   /* Board takes the screen; the sidebar becomes a slide-out menu. */
@@ -1031,7 +1068,8 @@ a.g-btn {
   .g-menu-head strong { font-size: 17px; }
   .g-menu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--g-border); flex-shrink: 0; }
   .g-menu-actions .g-btn { padding: 8px 12px; font-size: 15px; }
-  .g-game .g-tabs { min-height: 260px; }
+  :root:has(#nl-badge-frame) .g-game .g-sidebar { padding-bottom: 80px; }
+  :root:has(#nl-badge-frame) .g-both-foot { padding-right: 12px; padding-bottom: 72px; }
 
   /* Other screens with a sidebar (the editor) stack it under the board. */
   .g-body { flex-direction: column; }
@@ -1039,6 +1077,7 @@ a.g-btn {
 
   /* Tray: compact cards and tiles, and a toggle to fold it away. */
   .g-tray { gap: 6px 8px; padding: 6px 8px 8px; }
+  .g-undo-dice { flex-direction: row; align-items: center; }
   .g-tray-toggle {
     display: block;
     padding: 4px;
@@ -1062,7 +1101,7 @@ a.g-btn {
   /* Rows: [fold toggle | dice], [hand | dev cards], [prompt + action tiles]. */
   .g-actions { display: contents; }
   .g-tray-toggle { order: 1; flex: 1 1 0; min-width: 0; width: auto; }
-  .g-dice { order: 2; }
+  .g-undo-dice { order: 2; }
   .g-hand { order: 3; }
   .g-devhand { order: 4; }
   .g-actionbar { order: 5; }
@@ -1070,12 +1109,12 @@ a.g-btn {
   .g-dice svg { width: 44px; height: 22px; }
   .g-actionbar { flex: 1 1 100%; align-items: stretch; gap: 4px; }
   .g-prompt { font-size: 13.5px; text-align: center; }
+  .g-real-turn { margin: 0 3px 5px; padding: 8px 10px; font-size: 14px; }
   .g-tiles { gap: 4px; }
-  .g-tile { flex: 1 1 0; width: auto; min-width: 0; padding: 4px 1px 3px; border-radius: 8px; }
+  .g-tile { flex: 1 1 0; width: auto; min-width: 0; padding: 4px 0 3px; border-radius: 8px; }
   .g-tile svg { width: 30px; height: 30px; }
-  .g-tile-label { font-size: 10px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .g-tile-label { font-size: 10px; letter-spacing: -0.03em; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .g-tile-badge { top: 1px; right: 1px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 15px; }
-  .g-tile-tip { display: none !important; }
 
   /* Pop-up panels span the screen and scroll if tall. */
   .g-tray-float { left: 6px; right: 6px; max-width: none; align-items: stretch; }
@@ -1093,15 +1132,221 @@ a.g-btn {
   .g-zoom-level { display: none; }
   .g-board-hint { left: 8px; top: 8px; font-size: 13px; max-width: 200px; }
   .g-toast { top: 8px; font-size: 14px; max-width: 90vw; }
+  .g-toast.g-copy-link { flex-wrap: wrap; width: calc(100vw - 16px); max-width: none; box-sizing: border-box; }
+  .g-toast.g-copy-link > label, .g-toast.g-copy-link > span { flex: 1 1 0; min-width: 0; }
+  .g-toast.g-copy-link input { width: 100%; box-sizing: border-box; font-size: 16px; }
+  .g-toast.g-copy-link .g-btn { order: 1; flex: 1 1 100%; }
 
   /* Home: smaller type, saved games stack name over buttons. */
   .g-home { padding: 16px 10px; }
   .g-home-card .g-side-section { padding: 14px; font-size: 15.5px; }
   .g-home-card .g-side-section strong { font-size: 18px; }
   .g-home-card .g-btn { font-size: 15.5px; padding: 10px 14px; }
+  .g-edit-tray { display: flex; flex-direction: column; gap: 8px; }
+  .g-edit-tray > .g-row:first-child .g-btn { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
   .g-home-card h1 { font-size: 32px; }
   .g-field select, .g-field input[type='text'] { min-width: 0; width: 100%; }
+  .g-field input.g-turn-number { width: 64px; }
   .g-home-card .g-field select, .g-home-card .g-field input[type='text'] { font-size: 16px; }
   .g-game-row { flex-wrap: wrap; }
   .g-game-name { flex-basis: 100%; }
+}
+
+/* ---------- Big board: one position, everyone's cards ---------- */
+.g-show-main { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; padding: 14px; }
+.g-show-players { flex: 0 0 clamp(300px, 27vw, 480px); display: flex; flex-direction: column; gap: 10px; }
+.g-show-players section { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 8px 14px; border-left: 10px solid; border-radius: 10px; background: var(--g-panel); }
+.g-show-players .g-show-now { background: #3a3220; }
+.g-show-players h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: clamp(18px, 1.7vw, 30px); color: var(--g-text); }
+.g-show-players h2 b { margin-left: auto; white-space: nowrap; color: var(--g-accent); }
+.g-show-players h2 small { font-size: 0.6em; }
+.g-show-players .g-rcards { flex-wrap: nowrap; }
+.g-show-players .g-rcard-wrap { flex: 1 1 0; min-width: 0; }
+.g-show-players .g-rcard { width: 100%; }
+.g-show-players .g-rcard-count { font-size: clamp(18px, 1.6vw, 28px); }
+.g-show-players .g-rcard-name { display: none; }
+.g-show-dev { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: clamp(14px, 1vw, 18px); color: var(--g-text-dim); }
+/* A finger on the board draws; it scrolls from anywhere else. */
+.g-show .g-both-board { touch-action: none; }
+.g-show-hint { font-size: 16px; color: var(--g-text-dim); }
+.g-show-text { flex: 1 1 auto; font-size: clamp(16px, 1.5vw, 26px); font-weight: 700; color: var(--g-text); }
+
+/* ---------- Picture tools: position editor and board editor ---------- */
+.g-tools .g-pick { min-width: 0; padding: 6px 2px; }
+.g-tools .g-pick b { font-size: 15px; }
+.g-paints { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.g-paints-numbers { grid-template-columns: repeat(5, 1fr); }
+.g-paint { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; border: 2px solid var(--g-border); border-radius: 8px; background: var(--g-panel-2); color: var(--g-text-dim); font: inherit; font-size: 13px; cursor: pointer; }
+.g-paint svg { width: 100%; max-width: 46px; height: auto; }
+.g-paint:hover { background: #303643; }
+.g-paint.g-pick-on { border-color: var(--g-accent); background: #3a3220; }
+.g-paint-over { color: #ff8a70; font-weight: 700; }
+.g-paint-short { color: var(--g-accent); font-weight: 700; }
+
+/* ---------- Home: a board at the top ---------- */
+.g-home-top { display: flex; align-items: center; gap: 24px; }
+.g-home-top > div:first-child { flex: 1 1 0; display: flex; flex-direction: column; gap: 12px; }
+.g-home-board { flex: 0 0 260px; }
+.g-home-board svg { display: block; width: 100%; height: auto; }
+
+/* ---------- Share links ---------- */
+.g-toast-ok { background: rgba(30, 110, 60, 0.95); }
+.g-copy-link { background: var(--g-panel); border: 1px solid var(--g-border); display: flex; align-items: flex-start; gap: 8px; }
+.g-copy-link label { display: flex; flex-direction: column; gap: 6px; }
+.g-copy-link input { width: min(420px, 70vw); font-size: 15px; padding: 8px; }
+.g-copy-link .g-btn { align-self: flex-end; flex-shrink: 0; }
+.g-toast-ok { display: flex; align-items: center; gap: 12px; }
+.g-greeting { font-size: 17px; line-height: 1.45; width: max-content; max-width: min(560px, 90%); overflow-wrap: anywhere; }
+.g-note { margin: 0; padding: 10px 18px; font-size: 18px; font-weight: 600; line-height: 1.4; background: var(--g-panel-2); overflow-wrap: anywhere; }
+.g-replay-end .g-btn { flex: 1 1 0; }
+.g-replay-head { justify-content: space-between; }
+.g-replay-head select { padding: 6px 8px; font-size: 15px; border-radius: 6px; background: var(--g-panel-2); color: var(--g-text); border: 1px solid var(--g-border); }
+
+/* ---------- Flip modes ---------- */
+.g-twists svg { width: 100%; max-width: 130px; height: auto; }
+.g-home-card .g-pick { font-size: 15px; }
+.g-sidebar .g-twists .g-pick > span { display: none; }
+.g-sidebar .g-twists .g-pick b { font-size: 14px; }
+.g-home-card .g-pick b { font-size: 18px; }
+.g-dealt { transform-box: fill-box; transform-origin: center; animation: g-deal 0.45s backwards cubic-bezier(0.3, 1.5, 0.6, 1); }
+@keyframes g-deal { from { transform: scale(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .g-dealt { animation: none; } }
+
+/* ---------- What if: branch on the same dice, and compare ---------- */
+.g-moves { display: flex; flex-direction: column; gap: 6px; }
+.g-moves span { padding: 8px 10px; border-radius: 8px; background: var(--g-panel-2); line-height: 1.35; }
+.g-moves b { display: block; font-size: 13px; color: var(--g-accent); }
+.g-dev-inputs { flex-direction: column; align-items: stretch; }
+.g-dev-inputs label { justify-content: space-between; }
+button.g-log-entry { flex-shrink: 0; border-width: 0 0 0 3px; font: inherit; font-size: 14.5px; line-height: 1.35; color: inherit; text-align: left; cursor: pointer; }
+button.g-log-entry:disabled { cursor: default; }
+button.g-log-entry:not(:disabled):hover { background: #3a3220; }
+.g-log-later { opacity: 0.45; }
+.g-rename { width: 100%; padding: 8px; font-size: 16px; }
+.g-replay-head select { flex: 1 1 0; min-width: 0; }
+.g-game-name .g-warning { display: block; margin-top: 6px; }
+@media (min-width: 1100px) {
+  .g-replay-head strong { display: none; }
+  @media (max-height: 860px) { .g-moves { flex-direction: row; } .g-moves span { flex: 1 1 0; } }
+}
+.g-moment { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0 solid; border-left-width: 4px; border-radius: 8px; background: var(--g-panel-2); color: var(--g-text); font: inherit; text-align: left; cursor: pointer; }
+button.g-moment:hover { background: #3a3220; }
+div.g-moment { cursor: default; }
+.g-seat { display: flex; align-items: center; padding: 6px; font-size: 18px; }
+.g-seat-picked { outline: 3px solid var(--g-accent); }
+/* Whose points came from what: the number, then the pictures. */
+.g-points { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 5px 0; padding-left: 8px; border-left: 4px solid; font-weight: 700; }
+.g-points span { display: inline-flex; align-items: center; }
+.g-points > b { min-width: 24px; font-size: 18px; }
+.g-moment-go { margin-left: auto; color: var(--g-text-dim); font-size: 22px; }
+.g-moment-pictures .g-minis { justify-content: center; max-width: 74px; gap: 1px; }
+.g-moment b { display: block; }
+.g-moment-pictures { display: flex; flex-shrink: 0; gap: 4px; min-width: 40px; justify-content: center; }
+.g-moment-lost { display: flex; align-items: center; font-size: 20px; }
+.g-moment-lost b { font-size: 16px; color: #ff9b8a; }
+.g-no-real-turn { margin-right: 10px; color: var(--g-text-dim); }
+.g-winner-card { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+/* Wide screens: the hand, dev cards and buttons share one row, so buying a
+   card never pushes the board up. Extra dev cards scroll sideways. */
+@media (min-width: 1100px) {
+  .g-tray { flex-wrap: nowrap; }
+  .g-tray > .g-devhand { flex: 0 1 auto; min-width: 0; overflow-x: auto; }
+  .g-actions { flex-wrap: nowrap; flex-shrink: 0; }
+}
+.g-whatif-picks { display: flex; gap: 8px; }
+.g-pick {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 8px;
+  border: 2px solid var(--g-border);
+  border-radius: 10px;
+  background: var(--g-panel-2);
+  color: var(--g-text-dim);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+}
+.g-pick b { color: var(--g-text); font-size: 17px; }
+.g-pick:hover { background: #303643; }
+.g-pick-on { border-color: var(--g-accent); background: #3a3220; }
+.g-pick-on:hover { background: #4a3f26; }
+.g-warning { padding: 6px 10px; border-radius: 8px; background: #4a2f1a; color: var(--g-text); font-size: 15px; font-weight: 600; }
+.g-real-turn { margin-right: 10px; border-color: var(--g-accent); }
+.g-link { background: none; border: 0; padding: 0; color: var(--g-accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.g-split { display: flex; gap: 8px; }
+.g-split > span { flex: 1 1 0; padding: 8px 10px; border-radius: 8px; background: var(--g-panel-2); font-size: 14.5px; line-height: 1.35; }
+.g-split b { display: block; color: var(--g-accent); font-size: 13px; }
+.g-whatif-table { font-size: 16px; }
+.g-change { font-style: normal; font-weight: 700; color: var(--g-text-dim); font-size: 14px; }
+.g-up { color: var(--res-sheep); }
+.g-down { color: #ef6a3c; }
+.g-coming { display: flex; flex-wrap: wrap; gap: 4px; }
+.g-coming span { min-width: 26px; padding: 3px 0; border-radius: 6px; background: #f5e6c8; color: #3b1f0e; font-weight: 700; text-align: center; }
+.g-coming .g-seven { background: #2a2d33; color: #fff; }
+.g-board-top { position: absolute; top: 24px; right: 24px; z-index: 11; display: flex; gap: 8px; }
+
+.g-both { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--g-bg); }
+.g-both-head, .g-both-foot { display: flex; align-items: center; gap: 14px; padding: 12px 18px; background: var(--g-panel); flex-shrink: 0; }
+.g-both-head .g-btn { margin-left: auto; flex-shrink: 0; }
+.g-both-head .g-split { flex: 0 1 760px; }
+.g-both-head .g-split > span { font-size: 17px; }
+.g-both-boards { flex: 1 1 auto; min-height: 0; display: flex; gap: 12px; padding: 12px; }
+.g-both-side { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.g-both-side h2 { margin: 0; font-size: 24px; color: var(--g-text); text-align: center; }
+.g-both-board { flex: 1 1 auto; min-height: 0; border-radius: 12px; background: #2a6d9e; }
+.g-both-board svg { width: 100%; height: 100%; }
+.g-both-score { display: flex; gap: 8px; }
+.g-both-score > div { flex: 1 1 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 10px; padding: 8px 6px; border-radius: 8px; border-top: 6px solid; background: var(--g-panel); font-size: 16px; }
+/* Small cards: a picture over its count, ringed when the other game differs. */
+.g-minis { display: flex; flex-wrap: wrap; gap: 5px; }
+.g-mini { display: flex; flex-direction: column; align-items: center; min-width: 27px; padding: 2px; border: 2px solid transparent; border-radius: 7px; font-size: 16px; line-height: 1.15; color: var(--g-text); }
+.g-mini-art { display: grid; place-items: center; width: 25px; height: 21px; border-radius: 4px; font-size: 14px; }
+.g-mini-art svg { width: 19px; height: 15px; }
+.g-mini-ring { border-color: #fff; }
+.g-mini .g-change { font-size: 15px; }
+.g-both-score .g-minis { flex: 1 1 100%; justify-content: center; gap: 1px; }
+.g-both-vp { font-size: 28px; font-weight: 800; white-space: nowrap; }
+.g-both-vp .g-change { margin-left: 6px; font-size: 20px; }
+.g-both-vp small { font-size: 14px; color: var(--g-text-dim); }
+.g-both-foot input { flex: 1 1 auto; min-width: 0; }
+.g-both-roll { display: inline-flex; align-items: center; gap: 10px; min-width: 210px; font-size: 18px; font-weight: 700; }
+@media (max-width: 720px) {
+  .g-both-head, .g-both-foot { padding: 8px 10px; gap: 8px; }
+  .g-both-head { flex-wrap: wrap; }
+  .g-both-head .g-split { flex: 1 1 100%; }
+  .g-both-head .g-split > span { font-size: 14px; }
+  .g-both-head .g-btn { margin: 0; width: 100%; }
+  .g-both-side h2 { font-size: 18px; }
+  .g-both-score > div { font-size: 13px; padding: 4px 2px; }
+  .g-both-vp { font-size: 20px; }
+  .g-both-score { gap: 4px; }
+  .g-both-score .g-mini { min-width: 0; padding: 1px; font-size: 13px; }
+  .g-both-score .g-mini-art { width: 21px; height: 17px; font-size: 11px; }
+  .g-both-roll { min-width: 0; font-size: 14px; }
+  .g-home-top { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
+  .g-home-top > div:first-child { flex: none; }
+  .g-home-board { flex: none; width: 180px; align-self: center; }
+  .g-board-top { top: 8px; right: 8px; }
+  .g-board-top .g-btn { padding: 7px 12px; font-size: 14px; }
+  .g-show-main { flex-direction: column; padding: 8px; gap: 8px; overflow-y: auto; }
+  .g-show-main .g-both-board { flex: 0 0 46svh; }
+  .g-show-players { flex: none; width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .g-show-players .g-rcards { gap: 2px; }
+  .g-show-players .g-rcard-art { width: 100%; min-width: 0; }
+  .g-show-players .g-rcard-art svg { width: 100%; }
+  .g-show-players section { padding: 6px 8px; }
+  .g-show-players h2 { font-size: 15px; }
+  .g-show-players .g-rcard { min-width: 0; padding: 0; }
+  .g-show-players .g-rcard-count { font-size: 15px; }
+  .g-show-text { font-size: 14px; }
+  .g-show .g-both-foot { flex-wrap: wrap; }
+  .g-show-hint { order: -1; flex: 1 1 100%; font-size: 14px; }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .g-both-boards { flex-direction: column; padding: 8px; }
 }

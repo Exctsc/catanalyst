@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { boardTarget } from '../game/targets';
 import {
   EDGES, VERTICES, HEX_CENTERS, HEX_TO_VERTICES, BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y,
 } from '../game/gameRules.js';
+import { HIDDEN_TILE } from '../game/twist.js';
 import { TerrainArt, SeaAndBeach, Settlement, City, Robber, PortArt, Pier } from './BoardArt.jsx';
 
 const RESOURCE_COLORS = {
@@ -11,6 +13,7 @@ const RESOURCE_COLORS = {
   fields:    '#F4D03F',
   pasture:   '#90EE90',
   desert:    '#DEB887',
+  hidden:    '#4a5468',
 };
 
 // HEX_TO_VERTICES lists each hex's corners in angle order, so they trace the
@@ -25,7 +28,40 @@ function hexPoints(hexIndex, scale = 1) {
 const ART_Y = -24;
 const TOKEN_Y = 9;
 
-function Token({ cx, cy, number }) {
+// A token still face down (Flip the pips): the same disc with a question mark.
+function HiddenToken({ cx, cy }) {
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r={18} fill="#F5E6C8" stroke="#8B7355" strokeWidth={1.5} />
+      <text x={cx} y={cy + 1} textAnchor="middle" dominantBaseline="central" fontSize={22} fontWeight="bold" fill="#8B7355">?</text>
+    </g>
+  );
+}
+
+// Land still face down (Flip the hexes).
+function HiddenLand({ x, y }) {
+  return <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={24} fontWeight="bold" fill="#fff" fillOpacity={0.75} pointerEvents="none">?</text>;
+}
+
+// One hex on its own at any size, for the small pictures on buttons. Without a
+// number the terrain's picture fills it.
+export function Hex({ x, y, size, terrain, number = null, numberHidden = false }) {
+  const bare = number === null && !numberHidden;
+  const points = Array.from({ length: 6 }, (_, k) => {
+    const a = Math.PI / 6 + (k * Math.PI) / 3;
+    return `${50 * Math.cos(a)},${50 * Math.sin(a)}`;
+  }).join(' ');
+  return (
+    <g transform={`translate(${x},${y}) scale(${size / 50})`}>
+      <polygon points={points} fill={RESOURCE_COLORS[terrain]} stroke="#15181f" strokeWidth={3} />
+      {terrain === HIDDEN_TILE ? <HiddenLand x={0} y={ART_Y - 1} /> : <TerrainArt terrain={terrain} x={0} y={bare ? 0 : ART_Y} scale={bare ? 1.8 : 1.2} />}
+      {numberHidden && <HiddenToken cx={0} cy={TOKEN_Y} />}
+      {number !== null && !numberHidden && <Token cx={0} cy={TOKEN_Y} number={number} />}
+    </g>
+  );
+}
+
+export function Token({ cx, cy, number }) {
   const pips = 6 - Math.abs(7 - number);
   const isRed = number === 6 || number === 8;
   const color = isRed ? '#CC0000' : '#3B1F0E';
@@ -98,13 +134,12 @@ function edgeEndpoints(edgeIndex, shrink) {
   };
 }
 
-function RoadSlot({ edgeIndex, onEdgeClick, glow = false }) {
+function RoadSlot({ edgeIndex, glow = false }) {
   const [hovered, setHovered] = useState(false);
   const { x1, y1, x2, y2 } = edgeEndpoints(edgeIndex, 0.62);
   return (
     <g
       data-edge={edgeIndex}
-      onClick={() => onEdgeClick(edgeIndex)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{ cursor: 'pointer' }}
@@ -128,13 +163,14 @@ function RoadSlot({ edgeIndex, onEdgeClick, glow = false }) {
   );
 }
 
-function Road({ edgeIndex, colour }) {
+function Road({ edgeIndex, colour, clickable }) {
   const { x1, y1, x2, y2 } = edgeEndpoints(edgeIndex, 0.72);
   return (
-    <g>
+    <g data-edge={edgeIndex} style={clickable ? { cursor: 'pointer' } : undefined}>
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#222" strokeWidth={9} strokeLinecap="round" />
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={colour} strokeWidth={5.5} strokeLinecap="round" />
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fff" strokeOpacity={0.3} strokeWidth={1.6} strokeLinecap="round" />
+      {clickable && <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={HIT_STROKE} strokeLinecap="round" />}
     </g>
   );
 }
@@ -146,12 +182,26 @@ const VB_H = BOARD_HEIGHT;
 const VB_MIN_X = BOARD_MIN_X;
 const VB_MIN_Y = BOARD_MIN_Y;
 
-export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, selectedHex = null, selectedPort = null }) {
+export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, marks = [], selectedHex = null, selectedPort = null, children = null }) {
   const settlementMap = new Map(placements.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
   const roadMap = new Map(roads.map(({ edgeIndex, colour }) => [edgeIndex, colour]));
   const cityMap = new Map(cities.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
   // Legal spots to glow. Given an edge list, only those edges get road slots.
   const glowEdges = highlightEdges ? new Set(highlightEdges) : null;
+  // What a press on the board can mean: only edges while a road is placed, only corners
+  // while a building is, either in the position editor, neither while hexes are picked.
+  const placingRoad = glowEdges !== null && glowEdges.size > 0;
+  const corners = Boolean(onIntersectionClick) && !onHexClick && !placingRoad;
+  const edges = Boolean(onEdgeClick) && !onHexClick && (glowEdges === null || placingRoad);
+  function handlePress(e) {
+    const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse());
+    const spot = boardTarget({ x, y }, { corners, edges, legal: placingRoad ? highlightEdges : highlightVertices });
+    if (spot?.vertex !== undefined) onIntersectionClick(spot.vertex);
+    if (spot?.edge !== undefined) onEdgeClick(spot.edge);
+  }
+  // Numbers still face down, and which layer to flip in when they are dealt.
+  const covered = new Set(hidden?.kind === 'pips' ? hidden.hexes : []);
+  const flip = (layer, i) => (dealt === layer ? { className: 'g-dealt', style: { animationDelay: `${i * 45}ms` } } : {});
   const hexes = HEX_CENTERS.map(({ cx, cy }, i) => ({
     x: cx, y: cy, resource: board.tiles[i], number: board.numbers[i],
   }));
@@ -164,7 +214,8 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       width={VB_W}
       height={VB_H}
       viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`}
-      style={{ display: 'block', overflow: 'visible' }}
+      onClick={corners || edges ? handlePress : undefined}
+      style={{ display: 'block', overflow: 'visible', userSelect: 'none', WebkitUserSelect: 'none' }}
     >
       {hexOpacity === 1 && <SeaAndBeach hexes={hexes} hexPoints={hexPoints} />}
       {/* Board editor tracing: a screenshot drawn under the hexes, in board units. */}
@@ -190,12 +241,16 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
             />
             {art && <polygon points={hexPoints(i, 0.86)} fill="none" stroke="#fff" strokeOpacity={0.22} strokeWidth={2} pointerEvents="none" />}
             {art && robberHex !== i && (
-              number !== null
-                ? <TerrainArt terrain={resource} x={x} y={y + ART_Y} scale={1.2} />
-                : <TerrainArt terrain={resource} x={x} y={y} scale={1.8} />
+              resource === HIDDEN_TILE ? <HiddenLand x={x} y={y + ART_Y - 1} />
+                : <g {...flip('hexes', i)}>
+                  {number !== null || covered.has(i)
+                    ? <TerrainArt terrain={resource} x={x} y={y + ART_Y} scale={1.2} />
+                    : <TerrainArt terrain={resource} x={x} y={y} scale={1.8} />}
+                </g>
             )}
-            {art && number !== null && <Token cx={x} cy={y + TOKEN_Y} number={number} />}
-            {robberHex === i && <Robber x={x} y={number !== null ? y + ART_Y + 2 : y} />}
+            {art && covered.has(i) && <HiddenToken cx={x} cy={y + TOKEN_Y} />}
+            {art && number !== null && <g {...flip('pips', i)} opacity={robberHex === i ? 0.45 : undefined}><Token cx={x} cy={y + TOKEN_Y} number={number} /></g>}
+            {robberHex === i && <Robber x={x} y={number !== null || covered.has(i) ? y + ART_Y + 2 : y} />}
           </g>
         );
       })}
@@ -204,9 +259,10 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       ))}
       {EDGES.map((_, edgeIndex) => {
         const colour = roadMap.get(edgeIndex);
-        if (colour) return <Road key={edgeIndex} edgeIndex={edgeIndex} colour={colour} />;
-        if (!onEdgeClick || (glowEdges && !glowEdges.has(edgeIndex))) return null;
-        return <RoadSlot key={edgeIndex} edgeIndex={edgeIndex} onEdgeClick={onEdgeClick} glow={!!glowEdges} />;
+        // Without a list of legal edges (the position editor) placed roads can be clicked too.
+        if (colour) return <Road key={edgeIndex} edgeIndex={edgeIndex} colour={colour} clickable={edges && !glowEdges} />;
+        if (!edges || (glowEdges && !glowEdges.has(edgeIndex))) return null;
+        return <RoadSlot key={edgeIndex} edgeIndex={edgeIndex} glow={!!glowEdges} />;
       })}
       {VERTICES.map(({ x, y }, i) => {
         const cityColour = cityMap.get(i);
@@ -226,6 +282,22 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           pointerEvents="none"
         />
       ))}
+      {/* Rings round what to notice: { vertex }, { edge }, { hex } (the robber), { number: hex } or { port: index }. */}
+      {marks.map(({ vertex, edge, hex, number, port }, i) => {
+        const r = number === undefined && port === undefined ? 17 : 26;
+        const [a, b] = edge !== undefined ? EDGES[edge].map(v => VERTICES[v]) : [];
+        const { x, y } = vertex !== undefined ? VERTICES[vertex]
+          : a ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+            : port !== undefined ? board.ports[port]
+            : number !== undefined ? { x: HEX_CENTERS[number].cx, y: HEX_CENTERS[number].cy + TOKEN_Y / 2 }
+            : { x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy + (board.numbers[hex] !== null ? ART_Y + 2 : 0) };
+        return (
+          <g key={i} fill="none" pointerEvents="none">
+            <circle cx={x} cy={y} r={r} stroke="#15181f" strokeWidth={7} />
+            <circle cx={x} cy={y} r={r} stroke="#fff" strokeWidth={4} />
+          </g>
+        );
+      })}
       {/* Analysis overlay: pip value at each open intersection. Never clickable. */}
       {pipLabels && pipLabels.map(({ vertex, pips }) => (
         <g key={`pip-${vertex}`} pointerEvents="none">
@@ -235,19 +307,18 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           </text>
         </g>
       ))}
-      {/* Hit targets only — no fill, drawn last so they sit above every visual
-          (including the road slots, which keep their clear middle section). */}
-      {onIntersectionClick && VERTICES.map(({ x, y }, i) => (
+      {/* No fill: they show where a press counts. What it means is up to handlePress. */}
+      {corners && VERTICES.map(({ x, y }, i) => (
         <circle
           key={`hit-${i}`}
           data-vertex={i}
           cx={x} cy={y}
           r={HIT_RADIUS}
           fill="transparent"
-          onClick={() => onIntersectionClick(i)}
           style={{ cursor: 'pointer' }}
         />
       ))}
+      {children}
     </svg>
   );
 }

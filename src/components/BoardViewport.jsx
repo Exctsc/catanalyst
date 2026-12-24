@@ -24,9 +24,10 @@ function hintSeen() {
  * (Recomputing the SVG viewBox instead would work too, but anything that
  * translated screen→board coordinates by hand would be a bug farm.)
  *
- * `contentWidth`/`contentHeight` are the board's unscaled pixel size.
+ * `contentWidth`/`contentHeight` are the board's unscaled pixel size. `hint`
+ * false keeps the zoom hint off a board someone is only looking at.
  */
-export default function BoardViewport({ contentWidth, contentHeight, children }) {
+export default function BoardViewport({ contentWidth, contentHeight, hint = true, children }) {
   const frameRef = useRef(null);
   const [view, setView] = useState(() => ({ zoom: 1, x: 0, y: 0 }));
   const [grabbing, setGrabbing] = useState(false);
@@ -45,7 +46,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
   const dragRef = useRef(null);          // { startX, startY, startPan, moved }
   const pinchRef = useRef(null);         // { distance } between the two touches
   const suppressClickRef = useRef(false);
-  const initialisedRef = useRef(false);
+  const fittedRef = useRef(true); // still showing the automatic fit
 
   const fitView = useCallback(() => ({
     zoom: fitZoom(sizeRef.current, contentRef.current),
@@ -63,12 +64,9 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
       const rect = frame.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       sizeRef.current = { w: rect.width, h: rect.height };
-      if (initialisedRef.current) {
-        setView(v => clampView(v, sizeRef.current, contentRef.current));
-      } else {
-        initialisedRef.current = true;
-        setView(fitView());
-      }
+      // Until someone zooms or pans, keep the whole board in view.
+      if (fittedRef.current) setView(fitView());
+      else setView(v => clampView(v, sizeRef.current, contentRef.current));
     }
 
     measure();
@@ -97,6 +95,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
       // ctrlKey is how macOS reports a trackpad pinch as a wheel event.
       const factor = zoomFactorFromWheel(event.deltaY, event.ctrlKey);
       setView(v => zoomAt(v, v.zoom * factor, point, sizeRef.current, contentRef.current));
+      fittedRef.current = false;
       dismissHint();
     }
 
@@ -186,6 +185,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
       if (previous > 0 && spread > 0) {
         pinchRef.current.distance = spread;
         const centre = midpoint(a, b);
+        fittedRef.current = false;
         setView(v => zoomAt(v, v.zoom * (spread / previous), centre, sizeRef.current, contentRef.current));
         dismissHint();
       }
@@ -201,6 +201,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
     if (!drag.moved) {
       if (!exceedsDragThreshold(dx, dy)) return;
       drag.moved = true;
+      fittedRef.current = false;
       capturePointer(event);
       setGrabbing(true);
       dismissHint();
@@ -237,6 +238,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
   }
 
   const zoomByButton = useCallback(factor => {
+    fittedRef.current = false;
     setView(v => zoomAt(
       v, v.zoom * factor,
       { x: sizeRef.current.w / 2, y: sizeRef.current.h / 2 }, // anchor on centre
@@ -267,7 +269,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
         </div>
       </div>
 
-      {showHint && (
+      {hint && showHint && (
         <div className="g-board-hint" role="note">
           <span>Scroll or pinch to zoom, drag to move the board, or use the buttons below.</span>
           <button className="g-board-hint-close" onClick={dismissHint} aria-label="Dismiss hint">×</button>
@@ -297,7 +299,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
         </button>
         <button
           className="g-zoom-btn g-zoom-fit"
-          onClick={() => setView(fitView())}
+          onClick={() => { fittedRef.current = true; setView(fitView()) }}
           title="Fit the whole board"
           aria-label="Fit the whole board"
         >

@@ -49,6 +49,11 @@ src/
     saveFile.js              export/import format, autosave library (de)serialisation
     analysis.js              pips, expected income, roll histogram, income breakdown
     boardImage.js            screenshot tracing: colour → terrain, two-click alignment
+    pieceImage.js            roads, settlements and cities from an aligned screenshot
+    targets.js               what a press on the board means: the nearest corner or edge that fits
+    arrows.js                arrows and rings on the Big board
+    moments.js               turns worth another look, for "What cost the game?"
+    reasons.js               what held a player back over the whole game, for the same panel
     viewport.js              zoom/pan maths
     online.js                online protocol: seats, who may act, host/guest message reducers (pure)
   net/
@@ -180,7 +185,7 @@ and tells a guest when the host is gone.
   to move and whether they have rolled; "Done" resumes normal rules.
 - **Replay viewer**: first / back / forward / last, a slider, "Jump to" any turn, "Play from here"
   branches into a new game (original kept), "Back to live game".
-- **Save / load / export**: every game autosaves to `localStorage` (`catanalyst.games`, wrapped in
+- **Save / load / export**: every game autosaves to `localStorage` (`catanalyst.games.v2`, wrapped in
   try/catch); Home lists them with Resume / Delete; Export downloads `.json`; Import validates
   structure and replays every action, rejecting bad files with a specific message.
 - **Analysis tab**: pip overlay on every open intersection; pips per resource per player; expected
@@ -309,7 +314,117 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 
 ---
 
+## Added 2026-12-24 (branch `rival-study-and-flip-modes`)
+
+- **What if** (`src/game/whatif.js`, `WhatIf.jsx`): a line is an ordinary game that starts with the
+  parent's first `at` actions and then `setDiceLine` (the parent's later rolls) or `freshLuck` (a new
+  seed). While a dice line lasts, `drawDice` still makes the game's own draw and throws it away, so
+  the rng moves exactly as it did in the parent: repeat the same moves and you get the same steals and
+  the same dev cards. The library entry's `parent` is now `{ id, at }`.
+- **Flip modes** (`src/game/twist.js`): `options.twist` is `'pips'` or `'hexes'`. While hidden,
+  `state.board` has `null` numbers or `'hidden'` tiles and `state.hidden` holds the loose pieces in
+  sorted order. The last setup road deals them from the game's rng.
+- **Share links** (`src/game/shareLink.js`): `#game=<code>`, a compact text form of the game, deflated
+  and base64url. It is in the hash, so the host's logs never see it. Any move the compact letters can't
+  say exactly is written as JSON, so a link never changes a game. A note (200 characters at most) is the last
+  item, only there if one was written, so older versions of the site still open the link. It is shown as text, never as HTML.
+- **Rules version** (`RULES` in `gameState.js`, `options.rules`): files with no number replay under
+  rules 1 (seat-order payment, and the game ends the moment anyone has 10), so games saved before this
+  branch still replay move for move and keep their winner. Bump it whenever a rule changes
+  what an old action list would do.
+- **Two tabs** (`mergeLibrary`, `takeStored`): a save writes only the games changed in this tab on top of
+  what is stored, and the `storage` event brings in the other tab's games, moves and deletions. A game
+  that can't be read is left in storage, not dropped.
+- **Storage slot** (`openLibrary`): games now live under `catanalyst.games.v2`. The site before this branch
+  rewrites all of `catanalyst.games` on every save, so a tab still running it would have wiped newer games.
+  The old slot is read on every load (new games, and moves added since) and left alone, unless the browser has no
+  room for both copies. So going back
+  a version loses nothing. **Use a new slot again if a later version stores something this one would drop.**
+- **Undo** drops the last action. Undoing the editor's "Done" opens the editor again (`leftEditing`), since
+  the edits are still there but not settled. It is off online and in the replay, and a what-if line can't undo past
+  the moment it was cut at.
+- **Comparing** (`compareLines`, `piecesOnlyIn`): the two games are lined up by rolls since the cut. A line
+  that has only repeated the real moves is put against the very same moment, so it starts level. A share
+  link from a line carries the real game's later moves too and opens on both boards.
+- **Real turn** (`compareLines().turn`, `playReal`): on a same-dice line, the rest of the current player's
+  turn as it went in the real game. Turns match by how many have ended since the cut. A move that is not
+  possible is left out and named (`leftOut`). It stops only at a choice nobody made (`waiting`: discard,
+  robber, steal, free road, setup), which the player makes by hand; `placeIn` then finds where the real turn
+  goes on. Not offered once the turn has gone another way. `playRound` does this for everyone up to the next
+  turn of the player whose move was changed (`cmp.mover`).
+- **Dev pile**: under rules 2 an edit keeps the pile to what the 25 cards leave (`trimDeck`). `editProblem`
+  refuses impossible hands in the editor; `positionWarnings` only points out impossible pieces.
+- **Browser Back** goes from a game or the editor to Home (`history.state.inside` in `App.jsx`). It first closes what lies
+  on top: the comparison or Big board, then the replay. `history.state.over` in `GameScreen.jsx` counts those steps, and
+  Home goes back over all of them at once.
+- **Ways out**: the header has "✕ Close replay" and "✓ Done editing" while either is open.
+- **Presses on the board** go through one click handler on the svg and `boardTarget`: the nearest corner or edge, with
+  the spots that fit counted as nearer. Only edges while a road is placed, only corners while a building is.
+- **Greyed tiles** can be pressed: `aboutTile` says why, with the cost as cards and a tick on those in the hand.
+- **`useGains`**: a green +n on the cards that came in with the last move.
+- **Pieces from a screenshot** (`readPieces`, `piecesFor`, `pieceEdits`): the bare borders show how far the two clicks were
+  off, which is put right first. An edge where the border does not show has a road; the colours of those edges are the
+  players; a building is a player's colour spread out from a corner, a city a bigger one. Borders come in two kinds, one
+  with a colour of its own and a thin line with land right up to it, and the kind that explains more edges is used. Each
+  colour goes to the player it looks most like. A reading that breaks the rules a lot (roads that lead to no building)
+  is dropped whole. The robber, hands and dev cards are not read.
+- **Reload** opens the same game again, at the shared moment if it came from a link (`sessionStorage`, `catanalyst.open`).
+- **What cost the game?** (`reasons.js`, `moments.js`, `Moments.jsx`, Analysis tab): both players' final points and when the winner went
+  ahead for good, how close the last turn came to a tenth point (`missed` or `short`), what a player never produced, how late they grew, dice against average, the robber. Then the turns: turns that ended with a city or settlement still
+  possible, cards lost to a 7 (with the hand the turn ended on), Longest Road or Largest Army lost. Facts, no verdict.
+- **Log lines are buttons**: each opens the replay just before that move. In a replay the lines still to come are faint.
+- **Undo** takes back a whole real turn played in one press.
+- **Names**: ✏️ on Home renames a saved game; a second what if from the same turn gets a number.
+- **Doubtful ports** (`unsurePorts`): an icon unlike the measured ones is ringed, and three or more mean another site's
+  drawings, so all nine are.
+- **Position editor**: `clickEdit` turns a board click into an edit (tools `build`, `robber`, `remove`).
+  `setName` names a player. A game left in the middle of an edit opens in the editor again.
+- **Replay stops** (`replayStops`): one visit to the editor is a single step. The arrow keys step.
+- **Big board** (`ShowBoard.jsx`) shows every hand, so it is not offered in online games.
+- **Arrows and rings** (`arrows.js`, `Drawing.jsx`): on the Big board only, gone when the position changes, not saved with the game.
+  `savePicture.js` turns the board's svg into a PNG; that works because the board is drawn with plain attributes, so keep it that way.
+- **A win let go** (`winningMove` in `moments.js`): one settlement, city, road or knight, after at most two bank trades, at any moment of the
+  player's own turns. Dev cards are left out: what is on top of the deck is luck.
+- **How it was won** (`finish.js`): the winning move, the roll that brought its cards, and the robber on every hex on the loser's last turn,
+  each played on with everyone's real moves to the end. Every victim and every card that could be stolen is tried, and then anything the winner
+  could still build after two trades with the bank. A line that gets stuck proves nothing and is not counted. A knight never played is tried at the end
+  of that last turn only.
+- **Trades on a what if** (`playReal`): a real settlement or city that no longer fits is built after one or two bank trades if those
+  pay for it (assumption: nobody lets a point go for that). Roads and dev cards are left out instead.
+- **Lining up a picture** (`lineUp.js`): `settle` follows the borders and is exact, but only finds them within 0.15 of a hex. In between, a
+  search for the spot where each hex has one colour finds the board up to 0.45 of a hex away.
+- **A crooked line-up** (`readingProblem`): land more than two hexes over what a normal board has is refused, with "Use it anyway".
+- **Turn number**: `setTurn` takes `turn`; only changing the number keeps the turn's dev card as played.
+- **Turn order of a screenshot**: no picture shows it for sure, so the board editor asks. `setColour` swaps two players' colours; seats and names stay.
+- **`since`** in `compareLines`: whole turns after the first new move, and how many went move for move as in the real game.
+- **Board editor** (`BoardPalette.jsx`): pick a picture, click the board. No dropdowns.
+- **Screenshot check** (`hexesOutside`, `readingProblem`): a reading with hexes outside the picture, or with
+  fewer than half the numbers, is held back and explained. "Use it anyway" still applies it.
+- **Doubtful numbers** (`settleNumbers`): the 18 tokens of a real board are known (6 and 8 in red, one 2, one 12,
+  two of the rest), so a number read once too often is shared out the way that fits best, and every hex it could be
+  is ringed for the player to check. Tokens in small pictures are read enlarged.
+- **Real turn** skips a line's change of luck (`isLuck`) and is only offered to the player whose turn it was.
+- **Comparison and Real turn are off in online games**: they show every hand.
+
 ## Assumptions
+
+**Rival study run (2026-12-24)**
+- **You can only win on your own turn** (official rule). A player who reaches 10 on someone else's turn,
+  for example when a road is broken, wins at the start of their own turn if they still have it.
+- **Short bank**: when a roll owes more of a resource than the bank holds, nobody gets that resource,
+  unless only one player is owed, who takes what is left (official rule). Before, seat order decided.
+- **Same dice covers every random thing it can**: rolls always match. Steals and dev cards match only
+  until the line does something different, because after that the hands and the deck are different.
+- **When the real rolls run out**, a same-dice line goes on with its own dice.
+- **Flip modes keep ports and the desert in sight.** The desert is the only hex with no number, so in
+  Flip the hexes the numbers already give it away. The desert does not move.
+- **Flip the pips on a balanced board deals a balanced board** (no touching 6/8, no touching equal
+  numbers). On a random board the deal is random too.
+- **Flip the hexes pays starting cards after the deal**, for each player's second settlement.
+- **Leaving Edit position during a flipped setup deals the board** and keeps the hands as typed.
+- **Hands typed in Edit position can't ask for more than the 19 cards of a resource that exist.**
+- **Player names** are 1 to 20 characters and no two are the same. Log lines keep the name from when they
+  were written.
 
 **Finish run (2026-11-08)**
 - **Turn counter = round number.** `turn` starts at 1 when play begins and advances each time play wraps back to Player 1; setup is not counted (the header shows "Setup" instead). The log marks each new round with `Turn N — …`.
@@ -320,8 +435,8 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Scripted dice**: a scripted total becomes a fixed pair (`max(1, t−6)` + rest, e.g. 9 → 3+6); an exact pair is typed `3+4`. The queue can be replaced at any time, and the edit is a recorded action so replays match.
 - **Sandbox resume always lands in play phase** (setup counters are dropped), clears any pending robber / trade / Road Building step, sets each bank pile to 19 minus what the hands hold, and recomputes Largest Army, Longest Road, VP and the winner from scratch. A sandbox "has rolled" turn has no dice values; the tray shows "rolled". Sandbox placement ignores costs, placement rules and supply limits.
 - **Sandbox dev cards** come out of the draw pile when it has that type; removed ones go to the bottom of the pile, so the next draw is unaffected.
-- **Replay steps are actions, not turns.** "Jump to" lands on the first state of a turn. "Play from here" adds the branch as a new game and leaves the original as it was.
-- **Autosave covers every game in the session** (branches and imports included). A reload lands on Home with the list rather than reopening a game, so `?board=` links still open the editor. A saved entry that no longer replays is dropped instead of breaking the rest.
+- **Replay steps are actions, not turns.** "Jump to" lands on the first state of a turn. "Same dice" and "New dice" (once "Play from here") add the line as a new game and leave the original as it was.
+- **Autosave covers every game in the session** (branches and imports included). (Changed 2026-12-24: a reload used to land on Home; it now stays in the game that was open.) A saved entry that no longer replays is dropped instead of breaking the rest.
 - **Export/import format**: `{ format: 'catanalyst-game', version: 1, name, options: { seed, board, diceMode, diceQueue }, actions }`. Import fully replays the actions, so an illegal move is rejected with the failing action named.
 - **Analysis numbers**: pip totals are structural (the robber is ignored), while "expected cards per roll" skips the robbed hex and ignores bank shortages. Income is attributed by the action that caused each hand change; spending on builds, cards given in trades and sandbox edits are not counted.
 - **Native `<select>` dropdowns** (still in the sandbox, replay and Home) were driven with the browser tool's form input during verification (the preview pane cannot drive a native select popup with clicks or keys). Board clicks always used real pointer travel.
@@ -336,6 +451,6 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - The dev deck is the standard 25 (14 Knight, 5 VP, 2 each Road Building / Year of Plenty / Monopoly).
 - A Knight uses the robber flow at the move stage (no discard); its Largest Army recompute happens first, so an army-driven win skips the move. Hidden VP cards count toward the win the moment they are drawn.
 - Longest Road's tie/handoff rule also strips a holder whose chain drops below 5.
-- Buying a dev card is allowed before rolling (only building and trading are gated).
+- Dev cards are not sold before the roll, as in the rulebook and on Colonist (changed 2026-12-24: it used to be allowed). Games saved under rules 1 or 2 replay as they were played.
 - Panning works from anywhere on the board; a press becomes a pan only past 12px of travel.
 - Zoom is 0.5×–3×; initial/reset view is fit-to-frame. A win plays only the win fanfare.

@@ -3,8 +3,8 @@
 // createGame(options) followed by the actions in order, and because every
 // random draw comes from the seeded rng in state, the result is identical.
 import * as A from './gameActions.js';
-import { createGame } from './gameState.js';
-import { setDiceQueue } from './dice.js';
+import { createGame, RULES } from './gameState.js';
+import { setDiceQueue, setDiceLine, freshLuck } from './dice.js';
 import { sandboxEdit } from './sandbox.js';
 import { EDGES, VERTICES } from './gameRules.js';
 
@@ -31,6 +31,8 @@ const HANDLERS = {
   acceptTrade: (s, a) => A.acceptTrade(s, a.player),
   declineTrade: (s, a) => A.declineTrade(s, a.player),
   setDiceQueue: (s, a) => setDiceQueue(s, a.queue),
+  setDiceLine: (s, a) => setDiceLine(s, a.rolls),
+  freshLuck: (s, a) => freshLuck(s, a.seed),
   sandbox: (s, a) => sandboxEdit(s, a.edit),
 };
 
@@ -67,17 +69,32 @@ export function applyAction(game, action) {
 }
 
 export function newGame(options) {
-  return { options, actions: [], state: createGame(options) };
+  const full = { rules: RULES, ...options };
+  return { options: full, actions: [], state: createGame(full) };
 }
 
-// Index of the first state of each play-phase turn, for "jump to turn".
-// Setup is listed as turn 0 at index 0.
-export function turnStarts(states) {
-  const starts = [{ turn: 0, index: 0 }];
-  states.forEach((s, i) => {
-    if (s.phase === 'play' && !starts.some(t => t.turn === s.turn)) starts.push({ turn: s.turn, index: i });
+// Where each player's turn starts in a replay: [{ turn, player, index }]. Setup
+// is one entry, turn 0 with no player. `stops`: the states to look at, so that
+// one inside a visit to the position editor is not taken for a turn.
+export function playerTurns(states, stops = states.map((_, i) => i)) {
+  const turns = [{ turn: 0, player: null, index: 0 }];
+  stops.forEach(index => {
+    const s = states[index], last = turns.at(-1);
+    if (s.phase === 'play' && (s.turn !== last.turn || s.currentPlayerIndex !== last.player)) turns.push({ turn: s.turn, player: s.currentPlayerIndex, index });
   });
-  return starts;
+  return turns;
+}
+
+const isOpenEdit = a => a?.type === 'sandbox' && a.edit.op !== 'resume';
+
+// Whether the moves stop in the middle of an edit: edits made, "Done" not pressed.
+export const leftEditing = actions => isOpenEdit(actions.at(-1));
+
+// Where the replay stops: after every action, except that one visit to the
+// position editor (a run of edits up to its "resume") is a single step.
+export function replayStops(actions) {
+  const inside = i => isOpenEdit(actions[i - 1]) && actions[i]?.type === 'sandbox';
+  return Array.from({ length: actions.length + 1 }, (_, i) => i).filter(i => !inside(i));
 }
 
 // A new game that shares the first `index` actions with `game` and continues
@@ -87,6 +104,14 @@ export function branchGame(game, index) {
   const { states, error } = replay(game.options, actions);
   if (error) return error;
   return { options: game.options, actions, state: states.at(-1) };
+}
+
+// The game without its last action, or null at `floor` actions or fewer (a
+// "what if" line keeps the actions it was cut with).
+export function undo(game, floor = 0) {
+  if (game.actions.length <= floor) return null;
+  const back = branchGame(game, game.actions.length - 1);
+  return typeof back === 'string' ? null : back;
 }
 
 // What each purchase costs; the rules in gameActions charge the same (a test
@@ -116,10 +141,11 @@ export function bankTradePlan(state, give, get) {
   const player = state.currentPlayerIndex;
   const types = Object.keys(give).filter(r => give[r] > 0);
   const wanted = Object.keys(get).flatMap(r => Array(get[r] > 0 ? get[r] : 0).fill(r));
-  if (types.length !== 1 || wanted.length === 0) return 'give one kind of card and pick what you get';
+  if (types.length !== 1) return types.length ? 'give one kind of card at a time' : 'pick the cards you give';
   const [res] = types;
   const rate = A.portRate(state, player, res);
-  if (give[res] % rate) return `the bank trades ${res} at ${rate}:1`;
+  if (give[res] % rate) return `it wants ${rate} ${res} for 1 card. Add ${rate - (give[res] % rate)} more ${res}`;
+  if (wanted.length === 0) return 'now pick what you get';
   if (give[res] / rate !== wanted.length) return `${give[res]} ${res} buys ${give[res] / rate} card${give[res] / rate === 1 ? '' : 's'}`;
   if (wanted.includes(res)) return 'pick a different resource to get';
   return wanted.map(receive => ({ type: 'bankTrade', player, give: res, receive }));

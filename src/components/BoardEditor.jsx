@@ -1,17 +1,20 @@
 import { useState, useEffect } from 'react'
-import { BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, TILE_TO_RESOURCE, EDGES, COAST_RING, portSlot } from '../game/gameRules'
-import { detectTerrains, detectNumbers, detectPorts, alignFromHexes, toImagePixel } from '../game/boardImage'
-import { generateBoard, validateBoard, TERRAINS, NUMBER_TOKENS, PORT_TYPES } from '../game/boardGen'
+import { BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, EDGES, COAST_RING, portSlot } from '../game/gameRules'
+import { detectTerrains, readNumbers, readPorts, alignFromHexes, toImagePixel, hexesOutside, readingProblem, landOdds } from '../game/boardImage'
+import { lineUp } from '../game/lineUp'
+import { readPieces, piecesFor, drawnPieces } from '../game/pieceImage'
+import { generateBoard, validateBoard } from '../game/boardGen'
 import { createRng, randomSeed } from '../game/rng'
 import { encodeBoard, boardLink } from '../game/boardCode'
 import DiceSetup from './DiceSetup'
+import TwistPicker from './TwistPicker'
 import { diceOptions } from '../game/dice'
 import HexBoard from './HexBoard'
 import BoardViewport from './BoardViewport'
 import FilePicker from './FilePicker'
-
-const terrainLabel = t => (TILE_TO_RESOURCE[t] ? `${t} (${TILE_TO_RESOURCE[t]})` : t)
-const portLabel = t => (t === 'generic' ? '3:1 any' : `2:1 ${t}`)
+import BoardPalette from './BoardPalette'
+import { Settlement } from './BoardArt'
+import { COLOURS } from '../game/gameState'
 
 const CENTER_X = BOARD_MIN_X + BOARD_WIDTH / 2
 const CENTER_Y = BOARD_MIN_Y + BOARD_HEIGHT / 2
@@ -33,10 +36,9 @@ function loadImage(file) {
 const TRACE_STEPS = {
   top: 'Click the middle of the top-left hex in your screenshot.',
   bottom: 'Now click the middle of the bottom-right hex.',
-  done: 'Terrain, numbers and ports read. Check them against your screenshot.',
 }
 
-function TracePanel({ trace, onLoad, onRealign, onRemove }) {
+function TracePanel({ trace, tiles, order, onOrder, onLoad, onRealign, onUse, onRemove }) {
   if (!trace) {
     return (
       <div className="g-side-section">
@@ -46,22 +48,82 @@ function TracePanel({ trace, onLoad, onRealign, onRemove }) {
       </div>
     )
   }
+  const { step, problem, check, checkPorts, portsRead, pieces } = trace
+  if (step === 'doubt') {
+    return (
+      <div className="g-side-section">
+        <strong>That doesn't look right</strong>
+        <span className="g-errors">{problem}</span>
+        <div className="g-row">
+          <button className="g-btn g-btn-primary" onClick={onRealign}>Click again</button>
+          <button className="g-btn" onClick={onUse}>Use it anyway</button>
+          <button className="g-btn" onClick={onRemove}>Remove image</button>
+        </div>
+      </div>
+    )
+  }
+  if (step === 'done') {
+    const odds = landOdds(tiles) // of the board as it is now, so it goes when put right
+    const read = [odds ? null : 'the land', check.length === 0 ? 'every number' : null, portsRead && checkPorts.length === 0 ? 'the ports' : null].filter(Boolean)
+    return (
+      <div className="g-side-section">
+        <strong>Screenshot read</strong>
+        {read.length > 0 && <span className="g-ok">Read {read.length > 1 ? `${read.slice(0, -1).join(', ')} and ${read.at(-1)}` : read[0]}. Check against your screenshot.</span>}
+        {odds && <span className="g-errors">Found {odds}. Look for the wrong one and paint over it.</span>}
+        {check.length > 0 && <span className="g-errors">{check.length === 1 ? 'One number is' : `${check.length} numbers are`} hard to read. Look at the ringed {check.length === 1 ? 'hex' : 'hexes'} and paint in what your picture says.</span>}
+        {checkPorts.length > 0 && <span className="g-errors">{checkPorts.length > 4 ? `The ports are a guess. Check all ${checkPorts.length} ringed ones against your picture, and paint in the wrong ones.` : `${checkPorts.length === 1 ? 'One port is' : `${checkPorts.length} ports are`} hard to read. Look at the ringed ${checkPorts.length === 1 ? 'one' : 'ones'} too.`}</span>}
+        {pieces && (
+          <span className="g-ok">
+            Also found {many(pieces.roads.length, 'road')}, {many(pieces.buildings.filter(b => !b.city).length, 'settlement')} and {many(pieces.buildings.filter(b => b.city).length, 'city', 'cities')} of {many(new Set([...pieces.roads, ...pieces.buildings].map(p => p.player)).size, 'player')}. <b>Set up a position on it</b> starts with them on the board.
+            {pieces.doubt.length > 0 && ' The ringed ones are worth a look.'} Robber and cards are yours to add.
+          </span>
+        )}
+        {pieces && <TurnOrder order={order} onOrder={onOrder} />}
+        {!portsRead && <span className="g-errors">The ports could not be read. The ones on the board are not from your picture: paint them in below.</span>}
+        <div className="g-row">
+          <button className="g-btn" onClick={onRealign}>Line up again</button>
+          <button className="g-btn" onClick={onRemove}>Remove image</button>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="g-side-section">
-      <strong>{trace.step === 'done' ? 'Screenshot read' : 'Line up the screenshot'}</strong>
-      <span className={trace.step === 'done' ? 'g-ok' : undefined}>{TRACE_STEPS[trace.step]}</span>
-      {trace.step === 'done' && !trace.portsRead && (
-        <span className="g-errors">Ports could not be found in this screenshot: click each port to set it.</span>
-      )}
-      {trace.step === 'done' && trace.unread > 0 && (
-        <span className="g-errors">{trace.unread} number{trace.unread > 1 ? 's' : ''} could not be read: click {trace.unread > 1 ? 'those hexes' : 'that hex'} to set {trace.unread > 1 ? 'them' : 'it'}.</span>
-      )}
-      {trace.step !== 'done' && <span className="g-dim">Zoom with the wheel or the + button if the hexes are small.</span>}
+      <strong>Line up the screenshot</strong>
+      <span>{TRACE_STEPS[step]}</span>
+      <span className="g-dim">Zoom in with + if the hexes are small.</span>
       <div className="g-row">
-        {trace.step === 'done' && <button className="g-btn" onClick={onRealign}>Line up again</button>}
         <button className="g-btn" onClick={onRemove}>Remove image</button>
       </div>
     </div>
+  )
+}
+
+const many = (n, one, more = `${one}s`) => `${n === 0 ? 'no' : n} ${n === 1 ? one : more}`
+
+const COLOUR_NAMES = ['red', 'blue', 'green', 'orange']
+
+// Who plays first, second and so on. Press two colours to swap them.
+function TurnOrder({ order, onOrder }) {
+  const [picked, setPicked] = useState(null) // the seat pressed first
+  const press = seat => {
+    if (picked === null) { setPicked(seat); return }
+    const next = [...order]
+    ;[next[picked], next[seat]] = [next[seat], next[picked]]
+    onOrder(next)
+    setPicked(null)
+  }
+  return (
+    <>
+      <span><b>Is this the order they play in?</b> {picked === null ? 'A picture of the board does not say, so check yours. Press two houses to swap them.' : 'Now press the one to swap it with.'}</span>
+      <div className="g-row">
+        {order.map((colour, seat) => (
+          <button key={seat} className={`g-btn g-seat${seat === picked ? ' g-seat-picked' : ''}`} aria-pressed={seat === picked} aria-label={`Seat ${seat + 1}: ${COLOUR_NAMES[colour]}`} onClick={() => press(seat)}>
+            {seat + 1}<svg viewBox="-20 -20 40 40" width={34} height={34} aria-hidden="true"><g transform="scale(1.9)"><Settlement x={0} y={0} colour={COLOURS[colour]} /></g></svg>
+          </button>
+        ))}
+      </div>
+    </>
   )
 }
 
@@ -80,10 +142,12 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
   const [board, setBoard] = useState(initialBoard)
   const [trace, setTrace] = useState(null)
   const [traceError, setTraceError] = useState(null)
-  const [selected, setSelected] = useState({ kind: 'hex', index: 0 })
+  const [brush, setBrush] = useState(null) // the picture picked in the palette
+  const [selectedPort, setSelectedPort] = useState(null) // last port clicked, to slide along the coast
   // A shared non-standard board opens in free mode rather than looking broken.
   const [free, setFree] = useState(() => validateBoard(initialBoard).length > 0)
   const [copied, setCopied] = useState(false)
+  const [twist, setTwist] = useState(null)
   const [dice, setDice] = useState({ diceMode: 'balanced', script: '' })
   const options = diceOptions(dice)
   const errors = validateBoard(board, { free })
@@ -98,34 +162,45 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
     }
   }
 
-  const setHex = patch => edit(b => ({
-    ...b,
-    tiles: 'tile' in patch ? b.tiles.map((t, i) => (i === selected.index ? patch.tile : t)) : b.tiles,
-    numbers: 'number' in patch ? b.numbers.map((n, i) => (i === selected.index ? patch.number : n)) : b.numbers,
-  }))
   const edit = fn => { setCopied(false); setBoard(fn) }
-  const setPort = type => edit(b => ({ ...b, ports: b.ports.map((p, i) => (i === selected.index ? { ...p, type } : p)) }))
+  const put = (list, at, value) => list.map((x, i) => (i === at ? value : x))
+
+  // A click with a picture picked puts it there; without one it only selects.
+  function handleHex(index) {
+    setSelectedPort(null)
+    if (brush?.kind === 'tile') edit(b => ({ ...b, tiles: put(b.tiles, index, brush.value), numbers: brush.value === 'desert' ? put(b.numbers, index, null) : b.numbers }))
+    if (trace && (brush?.kind === 'number' || brush?.value === 'desert')) setTrace({ ...trace, check: trace.check.filter(h => h !== index) })
+    if (brush?.kind === 'number' && board.tiles[index] !== 'desert') edit(b => ({ ...b, numbers: put(b.numbers, index, brush.value) }))
+  }
+  function handlePort(index) {
+    setSelectedPort(index)
+    if (trace && brush?.kind === 'port') setTrace({ ...trace, checkPorts: trace.checkPorts.filter(i => i !== index) })
+    if (brush?.kind === 'port') edit(b => ({ ...b, ports: put(b.ports, index, { ...b.ports[index], type: brush.value }) }))
+  }
 
   // Slide the selected port to the next free coastal edge (dir 1 or -1).
   function movePort(dir) {
-    const port = board.ports[selected.index]
-    const others = new Set(board.ports.filter((_, i) => i !== selected.index).flatMap(p => p.vertices))
+    const port = board.ports[selectedPort]
+    const others = new Set(board.ports.filter((_, i) => i !== selectedPort).flatMap(p => p.vertices))
     const at = COAST_RING.findIndex(e => EDGES[e].includes(port.vertices[0]) && EDGES[e].includes(port.vertices[1]))
     for (let step = 1; step < COAST_RING.length; step++) {
       const edge = COAST_RING[(at + dir * step + COAST_RING.length) % COAST_RING.length]
       if (EDGES[edge].some(v => others.has(v))) continue
-      edit(b => ({ ...b, ports: b.ports.map((p, i) => (i === selected.index ? { ...portSlot(edge), type: p.type } : p)) }))
+      edit(b => ({ ...b, ports: b.ports.map((p, i) => (i === selectedPort ? { ...portSlot(edge), type: p.type } : p)) }))
       return
     }
   }
   const shuffleBoard = balanced => edit(() => generateBoard(createRng(randomSeed()), { balanced })[0])
 
-  const lining = trace !== null && trace.step !== 'done'
+  const pieces = trace?.step === 'done' ? trace.pieces : null
+  const [order, setOrder] = useState([0, 1, 2, 3]) // the picture's colours in turn order
+  const lining = trace !== null && (trace.step === 'top' || trace.step === 'bottom')
   const startTrace = img => setTrace({ ...img, placement: fitPlacement(img.naturalWidth, img.naturalHeight), step: 'top' })
 
   async function loadTrace(file) {
     try {
       startTrace(await loadImage(file))
+      setOrder([0, 1, 2, 3])
       setTraceError(null)
     } catch (e) {
       setTraceError(e.message)
@@ -149,13 +224,18 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
     const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse())
     const q = toImagePixel(pt, trace.placement, trace.naturalWidth)
     if (trace.step === 'top') { setTrace({ ...trace, q0: q, step: 'bottom' }); return }
-    const placement = alignFromHexes(trace.q0, q, trace.naturalWidth)
-    setTrace({ ...trace, placement, step: 'done', ...detect(placement) })
+    const { reading, placement, ...found } = detect(alignFromHexes(trace.q0, q, trace.naturalWidth))
+    const problem = readingProblem(found)
+    const next = { ...trace, placement, reading, check: found.check, checkPorts: found.checkPorts, portsRead: reading.ports !== null, pieces: problem ? null : found.pieces, problem, step: problem ? 'doubt' : 'done' }
+    if (!problem) applyReading(reading)
+    setTrace(next)
   }
 
-  // Read every pixel once, then read each hex's terrain and number token.
-  // Returns how many non-desert hexes had no readable number.
-  function detect(placement) {
+  const applyReading = ({ tiles, numbers, ports }) => edit(b => ({ ...b, tiles, numbers, ports: ports ?? b.ports }))
+
+  // Read every pixel once, put the two clicks right, then each hex's terrain and number token, and the
+  // ports. Changes nothing: the reading is checked before it goes on the board.
+  function detect(clicked) {
     const canvas = document.createElement('canvas')
     canvas.width = trace.naturalWidth
     canvas.height = trace.naturalHeight
@@ -167,12 +247,18 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
       const i = (py * canvas.width + px) * 4
       return [data[i], data[i + 1], data[i + 2]]
     }
+    const placement = lineUp(getPixel, clicked, trace.naturalWidth)
     const tiles = detectTerrains(getPixel, placement, trace.naturalWidth, board.tiles)
-    const read = detectNumbers(getPixel, placement, trace.naturalWidth)
-    const ports = detectPorts(getPixel, placement, trace.naturalWidth)
-    const numbers = tiles.map((t, i) => (t === 'desert' ? null : read[i]))
-    edit(b => ({ ...b, tiles, numbers, ports: ports ?? b.ports }))
-    return { unread: numbers.filter((n, i) => n === null && tiles[i] !== 'desert').length, portsRead: ports !== null }
+    const read = readNumbers(getPixel, placement, trace.naturalWidth)
+    const ports = readPorts(getPixel, placement, trace.naturalWidth)
+    const numbers = tiles.map((t, i) => (t === 'desert' ? null : read.numbers[i]))
+    return {
+      placement, reading: { tiles, numbers, ports: ports?.ports ?? null }, tiles, numbers,
+      checkPorts: ports?.unsure ?? [],
+      pieces: piecesFor(readPieces(getPixel, placement, trace.naturalWidth)),
+      outside: hexesOutside(getPixel, placement, trace.naturalWidth),
+      check: tiles.flatMap((t, i) => (t !== 'desert' && (numbers[i] === null || read.unsure.includes(i)) ? [i] : [])),
+    }
   }
 
   return (
@@ -180,7 +266,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home">⬡ Catanalyst</button>
         <span className="g-turn">Board Editor</span>
-        <span className="g-phase">· click a hex or a port to edit it</span>
+        <span className="g-phase">Pick a picture, then click the board</span>
       </header>
 
       <div className="g-body">
@@ -191,11 +277,12 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
                 board={board}
                 underlay={trace && { href: trace.href, ...withHeight(trace.placement, trace) }}
                 hexOpacity={trace ? 0.3 : 1}
+                marks={trace?.step === 'done' ? [...trace.check.map(number => ({ number })), ...trace.checkPorts.map(port => ({ port })), ...(pieces?.doubt ?? [])] : []}
+                {...(pieces ? drawnPieces(pieces) : {})}
                 robberHex={board.tiles.indexOf('desert')}
-                onHexClick={lining ? undefined : index => setSelected({ kind: 'hex', index })}
-                onPortClick={lining ? undefined : index => setSelected({ kind: 'port', index })}
-                selectedHex={!lining && selected.kind === 'hex' ? selected.index : null}
-                selectedPort={!lining && selected.kind === 'port' ? selected.index : null}
+                onHexClick={lining ? undefined : handleHex}
+                onPortClick={lining ? undefined : handlePort}
+                selectedPort={lining ? null : selectedPort}
               />
             </div>
           </BoardViewport>
@@ -204,45 +291,25 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
         <aside className="g-sidebar">
           <TracePanel
             trace={trace}
+            tiles={board.tiles}
             onLoad={loadTrace}
+            order={order}
+            onOrder={setOrder}
             onRealign={() => startTrace(trace)}
+            onUse={() => { applyReading(trace.reading); setTrace({ ...trace, step: 'done' }) }}
             onRemove={() => setTrace(null)}
           />
           {traceError && <ul className="g-errors g-side-section"><li>{traceError}</li></ul>}
-          <div className="g-side-section">
-            {selected.kind === 'hex' ? (
-              <>
-                <strong>Hex {selected.index + 1}</strong>
-                <label className="g-field">Terrain
-                  <select value={board.tiles[selected.index]} onChange={e => setHex({ tile: e.target.value })}>
-                    {TERRAINS.map(t => <option key={t} value={t}>{terrainLabel(t)}</option>)}
-                  </select>
-                </label>
-                <label className="g-field">Number
-                  <select
-                    value={board.numbers[selected.index] ?? ''}
-                    onChange={e => setHex({ number: e.target.value === '' ? null : Number(e.target.value) })}
-                  >
-                    <option value="">none</option>
-                    {NUMBER_TOKENS.map(n => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </label>
-              </>
-            ) : (
-              <>
-                <strong>Port {selected.index + 1}</strong>
-                <label className="g-field">Type
-                  <select value={board.ports[selected.index].type} onChange={e => setPort(e.target.value)}>
-                    {PORT_TYPES.map(t => <option key={t} value={t}>{portLabel(t)}</option>)}
-                  </select>
-                </label>
-                <div className="g-row">
-                  <button className="g-btn" onClick={() => movePort(-1)} aria-label="Move port back along the coast">◀ Move</button>
-                  <button className="g-btn" onClick={() => movePort(1)} aria-label="Move port on along the coast">Move ▶</button>
-                </div>
-              </>
-            )}
-          </div>
+          <BoardPalette board={board} brush={brush} onPick={setBrush} />
+          {selectedPort !== null && (
+            <div className="g-side-section">
+              <strong>Slide this port along the coast</strong>
+              <div className="g-row">
+                <button className="g-btn" onClick={() => movePort(-1)} aria-label="Move port back along the coast">◀ Move</button>
+                <button className="g-btn" onClick={() => movePort(1)} aria-label="Move port on along the coast">Move ▶</button>
+              </div>
+            </div>
+          )}
 
           <div className="g-side-section">
             <label className="g-field">
@@ -270,9 +337,13 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
               <button className="g-btn" onClick={() => shuffleBoard(false)}>Random</button>
               <button className="g-btn" onClick={() => shuffleBoard(true)}>Balanced</button>
             </div>
+            <TwistPicker value={twist} onChange={setTwist} />
             <DiceSetup value={dice} onChange={setDice} />
-            <button className="g-btn g-btn-primary" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, ...options })}>
+            <button className="g-btn g-btn-primary" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, twist, ...options })}>
               Start game on this board
+            </button>
+            <button className="g-btn" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, ...options, editing: true, picture: trace?.step === 'done' ? { roads: [], buildings: [], doubt: [], ...pieces, order, href: trace.href, ...withHeight(trace.placement, trace) } : null })}>
+              Set up a position on it
             </button>
           </div>
         </aside>

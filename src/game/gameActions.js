@@ -1,5 +1,6 @@
 import { nextInt } from './rng.js';
 import { drawDice } from './dice.js';
+import { revealBoard, payStartingCards } from './twist.js';
 import { VERTEX_TO_HEXES, VERTEX_ADJACENCY, EDGES, HEX_TO_VERTICES, TILE_TO_RESOURCE } from './gameRules.js';
 
 const RESOURCE_TYPES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
@@ -42,50 +43,58 @@ export function endTurn(gameState) {
   );
   // `turn` counts rounds: it advances when play wraps back to the first player.
   const turn = next === 0 ? gameState.turn + 1 : gameState.turn;
-  return log({
+  return recomputeVictory(log({
     ...gameState, players, currentPlayerIndex: next, dice: null, turn,
     devCardPlayedThisTurn: false, roadBuilding: null, tradeOffer: null,
-  }, next, next === 0 ? `Turn ${turn} — ${gameState.players[next].name}'s turn` : `${gameState.players[next].name}'s turn`);
+  }, next, next === 0 ? `Turn ${turn}: ${gameState.players[next].name}'s turn` : `${gameState.players[next].name}'s turn`));
 }
 
-// Each settlement is at an intersectionIndex; check all adjacent hexes for production.
+// What each player is owed for a roll: [{ resource: n }], before the bank is asked.
+function owedFor(gameState, diceTotal) {
+  return gameState.players.map(player => {
+    const owed = {};
+    const add = (vertex, amount) => VERTEX_TO_HEXES[vertex].forEach(hexIdx => {
+      if (hexIdx === gameState.robberHex || gameState.board.numbers[hexIdx] !== diceTotal) return;
+      const resource = TILE_TO_RESOURCE[gameState.board.tiles[hexIdx]];
+      if (resource) owed[resource] = (owed[resource] || 0) + amount;
+    });
+    player.settlements.forEach(s => add(s.intersectionIndex, 1));
+    player.cities.forEach(c => add(c.intersectionIndex, 2));
+    return owed;
+  });
+}
+
+// Pay out a roll. When the bank is short of a resource and more than one
+// player is owed it, nobody gets any; a single player takes what is left.
+// Games saved under rules 1 were paid in seat order until the bank ran dry,
+// and must still replay that way.
 export function collectResources(gameState, diceTotal) {
   if (diceTotal === 7) return gameState;
 
+  const owed = owedFor(gameState, diceTotal);
   const bank = { ...gameState.bank };
-  const gains = [];
-
-  const players = gameState.players.map((player, playerIdx) => {
-    const resources = { ...player.resources };
-    const gained = {};
-
-    const buildings = [
-      ...player.settlements.map(s => ({ intersectionIndex: s.intersectionIndex, amount: 1 })),
-      ...player.cities.map(c => ({ intersectionIndex: c.intersectionIndex, amount: 2 })),
-    ];
-    buildings.forEach(({ intersectionIndex, amount }) => {
-      VERTEX_TO_HEXES[intersectionIndex].forEach(hexIdx => {
-        if (hexIdx === gameState.robberHex) return;
-        if (gameState.board.numbers[hexIdx] !== diceTotal) return;
-        const resource = TILE_TO_RESOURCE[gameState.board.tiles[hexIdx]];
-        if (!resource) return;
-        const payout = Math.min(amount, bank[resource]);
-        if (payout <= 0) return;
-        resources[resource] += payout;
-        bank[resource] -= payout;
-        gained[resource] = (gained[resource] || 0) + payout;
-      });
-    });
-
-    if (Object.keys(gained).length) gains.push({ playerIdx, gained });
-    return { ...player, resources };
+  const short = gameState.rules === 1 ? [] : RESOURCE_TYPES.filter(r =>
+    owed.filter(o => o[r]).length > 1 && owed.reduce((sum, o) => sum + (o[r] || 0), 0) > bank[r]);
+  const gained = owed.map(o => {
+    const got = {};
+    for (const r of Object.keys(o)) {
+      const n = short.includes(r) ? 0 : Math.min(o[r], bank[r]);
+      if (n > 0) { got[r] = n; bank[r] -= n; }
+    }
+    return got;
   });
 
-  let s = { ...gameState, players, bank };
-  gains.forEach(({ playerIdx, gained }) => {
-    const detail = Object.entries(gained).map(([r, n]) => `${n} ${r}`).join(', ');
-    s = log(s, playerIdx, `${gameState.players[playerIdx].name} collected ${detail}`);
+  let s = {
+    ...gameState, bank,
+    players: gameState.players.map((p, i) => ({
+      ...p, resources: Object.fromEntries(RESOURCE_TYPES.map(r => [r, p.resources[r] + (gained[i][r] || 0)])),
+    })),
+  };
+  gained.forEach((got, i) => {
+    const detail = Object.entries(got).map(([r, n]) => `${n} ${r}`).join(', ');
+    if (detail) s = log(s, i, `${gameState.players[i].name} collected ${detail}`);
   });
+  short.forEach(r => { s = log(s, null, `The bank is short of ${r}, so nobody gets any`); });
   return s;
 }
 
@@ -104,27 +113,28 @@ function publicVP(gameState, playerIndex) {
   return vp;
 }
 
-function vpCardCount(player) {
+export function vpCardCount(player) {
   return player.devCards.filter(c => c.type === 'victoryPoint').length;
 }
 
-// Recompute every player's public VP, then declare a winner at 10 — where the
-// win check counts hidden VP cards on top of the public total. The acting
-// player wins ties (only one player's total changes per action anyway).
-function recomputeVictory(gameState, actingPlayerIndex) {
-  const players = gameState.players.map((p, i) => ({ ...p, victoryPoints: publicVP(gameState, i) }));
-  let s = { ...gameState, players };
-  if (gameState.winner !== null) return s;
-
-  const order = actingPlayerIndex == null
-    ? players.map((_, i) => i)
-    : [actingPlayerIndex, ...players.map((_, i) => i).filter(i => i !== actingPlayerIndex)];
-  let winner = null;
-  for (const i of order) {
-    if (players[i].victoryPoints + vpCardCount(players[i]) >= 10) { winner = i; break; }
-  }
-  if (winner !== null) s = log({ ...s, winner }, winner, `🏆 ${players[winner].name} wins with 10 victory points!`);
+// Recompute every player's public VP, then declare a winner at 10, where the
+// win check counts hidden VP cards on top of the public total. Only the player
+// whose turn it is can win: someone pushed to 10 by another player's move
+// (Longest Road changing hands) wins when their own turn starts, see endTurn.
+// Games saved under rules 1 ended the moment anyone got there, and still do.
+function recomputeVictory(gameState) {
+  let s = withPublicVP(gameState);
+  if (s.winner !== null) return s;
+  const now = s.currentPlayerIndex;
+  const order = s.rules === 1 ? [now, ...s.players.keys()] : [now];
+  const i = order.find(p => s.players[p].victoryPoints + vpCardCount(s.players[p]) >= 10);
+  if (i !== undefined)
+    s = log({ ...s, winner: i }, i, `🏆 ${s.players[i].name} wins with 10 victory points!`);
   return s;
+}
+
+export function withPublicVP(gameState) {
+  return { ...gameState, players: gameState.players.map((p, i) => ({ ...p, victoryPoints: publicVP(gameState, i) })) };
 }
 
 // Largest Army: 3+ knights and strictly more than the current holder. Ties keep
@@ -212,7 +222,7 @@ function recomputeLongestRoad(gameState) {
 
 // Recompute Longest Road (which a new road OR a road-breaking settlement can
 // change), log any handover, then recompute VP + win. Used after every build.
-function finalizeBuild(gameState, playerIndex) {
+function finalizeBuild(gameState) {
   const longestRoad = recomputeLongestRoad(gameState);
   let s = gameState;
   if (longestRoad !== s.longestRoad) {
@@ -220,7 +230,7 @@ function finalizeBuild(gameState, playerIndex) {
     if (longestRoad === null) s = log(s, null, 'Longest Road is now unclaimed');
     else s = log(s, longestRoad, `${s.players[longestRoad].name} takes Longest Road (2 VP)`);
   }
-  return recomputeVictory(s, playerIndex);
+  return recomputeVictory(s);
 }
 
 // Recompute Largest Army, Longest Road, public VP and the winner from scratch
@@ -231,7 +241,7 @@ export function recomputeAwards(gameState) {
   if (s.largestArmy !== null && (s.players[s.largestArmy].knightsPlayed || 0) < 3) s = { ...s, largestArmy: null };
   s = { ...s, largestArmy: recomputeLargestArmy(s) };
   s = { ...s, longestRoad: recomputeLongestRoad(s) };
-  return recomputeVictory(s, s.currentPlayerIndex);
+  return recomputeVictory(s);
 }
 
 function isOccupied(gameState, intersectionIndex) {
@@ -250,7 +260,7 @@ export function placeSettlement(gameState, playerIndex, intersectionIndex) {
   // In play phase, no manual building before the dice are rolled.
   if (gameState.phase === 'play' && gameState.dice === null) return 'Roll the dice first';
   if (gameState.players[playerIndex].settlements.length >= PIECE_LIMITS.settlements)
-    return `No settlements left (${PIECE_LIMITS.settlements} max) — upgrade one to a city`;
+    return `No settlements left (${PIECE_LIMITS.settlements} max). Upgrade one to a city`;
   if (isOccupied(gameState, intersectionIndex)) return 'Intersection already occupied';
   if (VERTEX_ADJACENCY[intersectionIndex].some(adj => isOccupied(gameState, adj)))
     return 'Too close to another settlement';
@@ -311,7 +321,7 @@ export function placeSettlement(gameState, playerIndex, intersectionIndex) {
     if (detail) s = log(s, playerIndex, `${playerName} received starting resources: ${detail}`);
   }
   // A settlement on a previously-empty vertex can sever an opponent's road chain.
-  return finalizeBuild(s, playerIndex);
+  return finalizeBuild(s);
 }
 
 export function placeRoad(gameState, playerIndex, edgeIndex) {
@@ -371,8 +381,9 @@ export function placeRoad(gameState, playerIndex, edgeIndex) {
     const roadsPlaced = gameState.setup.roadsPlaced.map((n, idx) => idx === playerIndex ? n + 1 : n);
     const turnIndex = gameState.setup.turnIndex + 1;
     if (turnIndex === 8) {
+      if (s.hidden) s = s.hidden.kind === 'hexes' ? payStartingCards(revealBoard(s)) : revealBoard(s);
       s = log({ ...s, phase: 'play', currentPlayerIndex: 0, setup: null },
-        null, `Setup complete — ${gameState.players[0].name} begins the game`);
+        null, `Setup complete. ${gameState.players[0].name} begins the game`);
     } else {
       const nextPlayer = setupPlayerFor(turnIndex);
       s = log({
@@ -390,7 +401,7 @@ export function placeRoad(gameState, playerIndex, edgeIndex) {
   }
 
   // Recompute Longest Road + VP after every road placement.
-  return finalizeBuild(s, playerIndex);
+  return finalizeBuild(s);
 }
 
 // Owner of the building at a vertex, or null.
@@ -465,7 +476,7 @@ export function upgradeToCity(gameState, playerIndex, intersectionIndex) {
 
   const s = log({ ...gameState, players, bank }, playerIndex,
     `${gameState.players[playerIndex].name} upgraded a settlement to a city`);
-  return finalizeBuild(s, playerIndex);
+  return finalizeBuild(s);
 }
 
 // Best bank-trade rate for giving away `resource`: 2 with the matching 2:1
@@ -737,6 +748,7 @@ export function buyDevCard(gameState, playerIndex) {
   if (gameState.phase === 'setup') return 'Cannot buy dev cards during setup';
   if (gameState.robber) return 'Resolve the robber first';
   if (gameState.roadBuilding) return 'Finish placing your free roads first';
+  if (gameState.dice === null && gameState.rules >= 3) return 'Roll the dice first';
   if (gameState.devCardDeck.length === 0) return 'The dev card deck is empty';
 
   const res = gameState.players[playerIndex].resources;
@@ -758,7 +770,7 @@ export function buyDevCard(gameState, playerIndex) {
   const s = log({ ...gameState, players, bank, devCardDeck }, playerIndex,
     `${gameState.players[playerIndex].name} bought a development card`);
   // A Victory Point card can complete a win the instant it is drawn.
-  return recomputeVictory(s, playerIndex);
+  return recomputeVictory(s);
 }
 
 // Shared play-time guards. Returns an error string or null. Victory Point cards
@@ -801,7 +813,7 @@ export function playKnight(gameState, playerIndex) {
   }
 
   // Largest Army may itself be the 10th point — recompute win before the move.
-  s = recomputeVictory(s, playerIndex);
+  s = recomputeVictory(s);
   if (s.winner !== null) return s;
 
   s = { ...s, robber: { stage: 'move' } };

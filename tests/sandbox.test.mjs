@@ -58,7 +58,7 @@ check('resume enters play phase', r.phase === 'play' && r.setup === null && r.ro
 check('bank holds what the hands do not', r.bank.ore === 14 && r.bank.brick === 17 && r.bank.wood === 19);
 check('largest army awarded from edited knights', r.largestArmy === 2);
 check('VP recomputed', r.players[2].victoryPoints === 2 && r.players[1].victoryPoints === 2);
-check('resume is logged', r.log.at(-1).text.startsWith('Position edited in sandbox'));
+check('resume is logged', r.log.at(-1).text.startsWith('Position edited: Player '));
 check('rolled player can end the turn', dispatch(r, { type: 'endTurn' }).currentPlayerIndex === 2);
 check('rolled player cannot roll again', dispatch(r, { type: 'roll' }) === r);
 const notRolled = edit(edit(s, { op: 'setTurn', player: 1, rolled: false }), { op: 'resume' });

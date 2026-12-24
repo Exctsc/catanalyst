@@ -1,9 +1,13 @@
-import { useState, useEffect, useRef } from 'react'
-import { newGame } from './game/engine'
+import { useState, useEffect, useEffectEvent, useRef } from 'react'
+import { flushSync } from 'react-dom'
+import { newGame, applyAction } from './game/engine'
+import { pieceEdits } from './game/pieceImage'
+import { whatIf, freshBranch } from './game/whatif'
 import { createRng, randomSeed } from './game/rng'
 import { generateBoard } from './game/boardGen'
 import { decodeBoard } from './game/boardCode'
-import { exportGame, importGame, serializeLibrary, parseLibrary, STORAGE_KEY } from './game/saveFile'
+import { exportGame, importGame, openLibrary, saveLibrary, takeStored, freeName, renamed, STORAGE_KEY } from './game/saveFile'
+import { encodeShare, decodeShare, shareLink, readShareHash } from './game/shareLink'
 import { createRoom, hostAct, hostReceive, hostLeave, hostReclaim, guestReceive, emptyView } from './game/online'
 import { hostRoom, joinRoom, cleanRoomCode } from './net/peer'
 import Home from './components/Home'
@@ -27,9 +31,22 @@ function boardFromUrl() {
 // games, switch to per-game keys if it ever gets slow.
 function loadLibrary() {
   try {
-    return parseLibrary(window.localStorage.getItem(STORAGE_KEY))
+    return openLibrary(window.localStorage)
   } catch {
     return { games: [], currentId: null }
+  }
+}
+
+// The game this tab had open, if the page was only reloaded: { id, at? }. The mark
+// in the history tells a reload from a new visit.
+const OPEN_KEY = 'catanalyst.open'
+function gameBeforeReload(games) {
+  if (!window.history.state?.inside || readShareHash(window.location.hash) !== null) return null
+  try {
+    const open = JSON.parse(window.sessionStorage.getItem(OPEN_KEY))
+    return games.some(g => g.id === open?.id) ? open : null
+  } catch {
+    return null
   }
 }
 
@@ -49,11 +66,13 @@ const stamp = () => new Date().toLocaleString([], { dateStyle: 'medium', timeSty
 
 export default function App() {
   const [linked] = useState(boardFromUrl)
-  const [screen, setScreen] = useState(linked.board ? 'editor' : 'home') // 'home' | 'editor' | 'game'
-  // Every game this session, newest first: { id, name, game }. Branches are new entries.
+  // Every game this session, newest first: { id, name, game, parent? }. A branch is a
+  // new entry whose parent is { id, at }: the game it was cut from and after how many actions.
   const [library] = useState(loadLibrary)
   const [games, setGames] = useState(library.games)
-  const [currentId, setCurrentId] = useState(library.currentId)
+  const [reopen] = useState(() => gameBeforeReload(library.games))
+  const [screen, setScreen] = useState(reopen ? 'game' : linked.board ? 'editor' : 'home') // 'home' | 'editor' | 'game'
+  const [currentId, setCurrentId] = useState(reopen?.id ?? library.currentId)
   const [importError, setImportError] = useState(null)
   const [screenshot, setScreenshot] = useState(null) // image file handed from Home to the editor
   const [joinCode] = useState(joinFromUrl)
@@ -65,24 +84,97 @@ export default function App() {
   const guestRef = useRef(null) // { link, view }
   useEffect(() => () => { hostRef.current?.link.close(); guestRef.current?.link.close() }, [])
 
+  // Other tabs save to the same place, so only what changed here is written, and
+  // what they write is taken in. `synced`: the games as last read or written, by id.
+  const synced = useRef(null)
   useEffect(() => {
+    synced.current ??= new Map(library.games.map(g => [g.id, g.game]))
     try {
-      window.localStorage.setItem(STORAGE_KEY, serializeLibrary(games, currentId))
+      saveLibrary(window.localStorage, games, currentId, synced.current)
+      for (const g of games) synced.current.set(g.id, g.game)
     } catch {
       // storage unavailable: keep playing without persistence
     }
-  }, [games, currentId])
+  }, [library, games, currentId])
+  const takeFromOtherTab = useEffectEvent(e => {
+    if (e.key !== STORAGE_KEY) return
+    const next = takeStored(window.localStorage.getItem(STORAGE_KEY), games, synced.current, hosting?.gameId)
+    // At once, so the next event starts from this list and not the old one.
+    if (next !== games) flushSync(() => setGames(next))
+  })
+  useEffect(() => {
+    window.addEventListener('storage', takeFromOtherTab)
+    return () => window.removeEventListener('storage', takeFromOtherTab)
+  }, [])
   const current = games.find(g => g.id === currentId) ?? null
 
-  function addGame(name, game) {
+  function addGame(name, game, parent) {
     const id = `${Date.now()}-${games.length}`
-    setGames(list => [{ id, name, game }, ...list])
+    setGames(list => [{ id, name, game, parent }, ...list])
     setCurrentId(id)
     setScreen('game')
+    return id
   }
 
-  function startGame({ board, diceMode, diceQueue }) {
-    addGame(`Game · ${stamp()}`, newGame({ seed: randomSeed(), board, diceMode, diceQueue }))
+  // A #game=<code> link holds a whole game and the moment to open it at. The
+  // code is taken out of the address, so a reload goes on with the saved copy.
+  const [openAt, setOpenAt] = useState(Number.isInteger(reopen?.at) ? reopen : null) // { id, at, note } for a game opened from a link
+  useEffect(() => {
+    try {
+      if (screen === 'game') window.sessionStorage.setItem(OPEN_KEY, JSON.stringify(openAt?.id === currentId ? openAt : { id: currentId }))
+    } catch {
+      // storage unavailable: a reload goes to Home
+    }
+  }, [screen, currentId, openAt])
+  const openShared = useEffectEvent(shared => {
+    stopHosting()
+    leaveGuest()
+    if (typeof shared === 'string') { setImportError(shared); setScreen('home'); return }
+    // The same link twice opens the same saved games, unless they were played on.
+    const added = []
+    const keep = ({ name, game }, parent) => {
+      const same = games.find(g => g.parent?.id === parent?.id && JSON.stringify([g.game.options, g.game.actions]) === JSON.stringify([game.options, game.actions]))
+      if (same) return same.id
+      const id = `${Date.now()}-${games.length + added.length}`
+      added.unshift({ id, name, game, parent })
+      return id
+    }
+    const { at, real, note } = shared
+    const id = keep(shared, real ? { id: keep(real), at: real.at } : undefined)
+    setGames(list => [...added, ...list])
+    setCurrentId(id)
+    setOpenAt({ id, at, note })
+    setScreen('game')
+  })
+  useEffect(() => {
+    const read = async () => {
+      const code = readShareHash(window.location.hash)
+      if (code === null) return
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      openShared(await decodeShare(code))
+    }
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+
+  // The link that opens the current game after `at` moves, or null if it is too
+  // long. A what-if line brings its real game along, to compare the two.
+  async function shareCurrent(at, note) {
+    const origin = current.parent && games.find(g => g.id === current.parent.id)
+    const code = await encodeShare({ name: current.name, game: current.game, at, note, real: origin ? { ...origin, at: current.parent.at } : null })
+    return code && shareLink(code, window.location.origin + window.location.pathname)
+  }
+
+  // `editing` opens the new game in the position editor, with the pieces that were found
+  // in a `picture` of it on the board and the picture itself under it.
+  const [editFirst, setEditFirst] = useState(null) // { id, picture } of a game to open that way
+  function startGame({ board, diceMode, diceQueue, twist, editing = false, picture = null }) {
+    const title = { pips: 'Flip the pips', hexes: 'Flip the hexes' }[twist] ?? 'Game'
+    const bare = newGame({ seed: randomSeed(), board, diceMode, diceQueue, ...(twist ? { twist } : {}) })
+    const game = picture ? pieceEdits(picture, picture.order).reduce((g, edit) => applyAction(g, { type: 'sandbox', edit }), bare) : bare
+    const id = addGame(`${title} · ${stamp()}`, game)
+    setEditFirst(editing ? { id, picture } : null)
   }
 
   function saveGame(id, game) {
@@ -152,9 +244,32 @@ export default function App() {
     setGuest(null)
   }
 
+  // The browser's Back goes from a game or the editor to Home, not off the site,
+  // and the Home button takes the same step back, so it leaves no extra one behind.
+  const shownScreen = useRef(screen)
+  useEffect(() => {
+    const inside = Boolean(window.history.state?.inside), moved = shownScreen.current !== screen
+    shownScreen.current = screen
+    if (screen !== 'home' && !inside) window.history.pushState({ inside: true }, '')
+    if (screen === 'home' && inside) {
+      if (moved) window.history.go(-1 - (window.history.state.over ?? 0))
+      else window.history.replaceState(null, '') // reloaded where there is nothing to open again
+    }
+  }, [screen, currentId])
+  const onBrowserBack = useEffectEvent(() => {
+    // `inside`: only a full-screen view was closed, and the game is still open.
+    if (screen !== 'home' && !window.history.state?.inside && readShareHash(window.location.hash) === null) goHome()
+  })
+  useEffect(() => {
+    window.addEventListener('popstate', onBrowserBack)
+    return () => window.removeEventListener('popstate', onBrowserBack)
+  }, [])
+
   function goHome() {
     stopHosting()
     leaveGuest()
+    setOpenAt(null)
+    setEditFirst(null)
     setScreen('home')
   }
 
@@ -170,10 +285,15 @@ export default function App() {
     download(`catanalyst-${safe || 'game'}.json`, exportGame(current.game, current.name))
   }
 
-  function branch(game, position) {
-    const at = position.phase === 'setup' ? 'setup' : `turn ${position.turn}`
+  // Cut a new line from `entry` after `at` actions, on the same dice or new ones.
+  // Returns an error message if it can't.
+  function branch(entry, at, fresh) {
+    const game = fresh ? freshBranch(entry.game, at, randomSeed()) : whatIf(entry.game, at)
+    if (typeof game === 'string') return game
+    const where = game.state.phase === 'setup' ? 'setup' : `turn ${game.state.turn}`
     stopHosting()
-    addGame(`${current.name} ↳ branch at ${at}`, game)
+    addGame(freeName(`${entry.name} ↳ what if at ${where}`, games.map(g => g.name)), game, { id: entry.id, at })
+    return null
   }
 
   if (screen === 'guest' && guest) {
@@ -209,7 +329,7 @@ export default function App() {
   }
 
   if (screen === 'editor') {
-    return <BoardEditor initialBoard={linked.board ?? current?.game.state.board ?? randomBoard(true)} initialImageFile={screenshot} onStart={startGame} onHome={() => { setScreenshot(null); setScreen('home') }} />
+    return <BoardEditor initialBoard={linked.board ?? (current?.game.state.hidden ? current.game.options.board : current?.game.state.board) ?? randomBoard(true)} initialImageFile={screenshot} onStart={startGame} onHome={() => { setScreenshot(null); setScreen('home') }} />
   }
   if (screen === 'game' && current) {
     const online = hosting && hosting.gameId === current.id ? {
@@ -218,7 +338,21 @@ export default function App() {
       onStop: stopHosting,
       onReclaim: seat => hostRef.current && hostUpdate(hostReclaim(hostRef.current.room, seat)),
     } : null
-    return <GameScreen key={current.id} game={current.game} setGame={setGame} online={online} onHostOnline={startHosting} onHome={goHome} onBranch={branch} onExport={handleExport} />
+    const origin = current.parent && games.find(g => g.id === current.parent.id)
+    return (
+      <GameScreen
+        key={openAt?.id === current.id ? `${current.id} at ${openAt.at}` : current.id}
+        startAt={openAt?.id === current.id ? openAt.at : null}
+        startNote={openAt?.id === current.id ? openAt.note : null}
+        startEditing={editFirst?.id === current.id} picture={editFirst?.id === current.id ? editFirst.picture : null}
+        game={current.game} setGame={setGame} online={online} onShare={shareCurrent}
+        parent={current.parent ? { game: origin?.game, at: current.parent.at } : null}
+        onWhatIf={(at, fresh) => branch(current, at, fresh)}
+        onRetry={() => origin && branch(origin, current.parent.at, false)}
+        onOpenParent={() => { if (origin) { stopHosting(); setEditFirst(null); setCurrentId(origin.id) } }}
+        onHostOnline={startHosting} onHome={goHome} onExport={handleExport}
+      />
+    )
   }
   return (
     <Home
@@ -232,7 +366,8 @@ export default function App() {
         setGames(list => list.filter(g => g.id !== id))
         if (id === currentId) setCurrentId(null)
       }}
-      onNewGame={({ balanced, ...dice }) => startGame({ board: randomBoard(balanced), ...dice })}
+      onRename={(id, name) => setGames(list => renamed(list, id, name))}
+      onNewGame={({ balanced, ...options }) => startGame({ board: randomBoard(balanced), ...options })}
       onEditor={() => { setScreenshot(null); setScreen('editor') }}
       onScreenshot={file => { setScreenshot(file); setScreen('editor') }}
     />

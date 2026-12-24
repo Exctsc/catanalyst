@@ -1,7 +1,7 @@
 import initialGameState from '../src/game/gameState.js';
 import {
   endTurn, placeSettlement, placeRoad, upgradeToCity, bankTrade,
-  playKnight, playRoadBuilding,
+  playKnight, playRoadBuilding, buyDevCard,
 } from '../src/game/gameActions.js';
 import { EDGES, VERTICES, VERTEX_ADJACENCY } from '../src/game/gameRules.js';
 
@@ -39,7 +39,11 @@ check('road blocked before rolling', placeRoad(play(null), 0, edgeAt0) === 'Roll
 check('city blocked before rolling', upgradeToCity(play(null), 0, 0) === 'Roll the dice first')
 check('bank trade blocked before rolling', bankTrade(play(null), 0, 'brick', 'wood') === 'Roll the dice first')
 
+check('dev card not for sale before rolling', buyDevCard(play(null), 0) === 'Roll the dice first')
+check('but a game saved under the older rules replays as it was played', typeof buyDevCard({ ...play(null), rules: 2 }, 0) !== 'string')
+
 // After rolling, the same actions are permitted
+check('dev card for sale after rolling', typeof buyDevCard(play(ROLLED), 0) !== 'string')
 check('road allowed after rolling', typeof placeRoad(play(ROLLED), 0, edgeAt0) !== 'string')
 check('city allowed after rolling', typeof upgradeToCity(play(ROLLED, { resources: { ...R(5), wheat: 2, ore: 3 } }), 0, 0) !== 'string')
 check('bank trade allowed after rolling', typeof bankTrade(play(ROLLED), 0, 'brick', 'wood') !== 'string')

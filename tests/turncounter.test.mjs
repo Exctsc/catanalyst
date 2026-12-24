@@ -19,7 +19,7 @@ for (let i = 0; i < 9; i++) {
 check('turn stays put within a round', seen.slice(0, 3).join(' ') === '1:1 2:1 3:1');
 check('turn advances when play wraps to player 1', seen[3] === '0:2');
 check('two full rounds later it is turn 3', seen[7] === '0:3' && seen[8] === '1:3');
-check('round start is logged', s.log.some(e => e.text.startsWith('Turn 2 — Player 1')));
+check('round start is logged', s.log.some(e => e.text.startsWith('Turn 2: Player 1')));
 check('endTurn before rolling does not advance', endTurn({ ...s, dice: null }).turn === s.turn);
 
 console.log(`\n${pass} passed, ${fail} failed`);

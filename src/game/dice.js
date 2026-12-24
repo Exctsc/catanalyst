@@ -4,7 +4,7 @@
 //             reshuffling the full deck once fewer than BALANCED_RESHUFFLE_AT remain
 //   scripted  pop the next entry of diceQueue (a total or an exact pair);
 //             an empty queue falls back to random
-import { nextInt, shuffle } from './rng.js';
+import { createRng, nextInt, shuffle } from './rng.js';
 
 export const DICE_MODES = ['random', 'balanced', 'scripted'];
 export const BALANCED_RESHUFFLE_AT = 13;
@@ -20,7 +20,17 @@ function entryToDice(entry) {
 }
 
 // Returns [dice, patch] where patch holds the state fields the draw consumed.
+// A "what if" line rolls the dice of the game it came from (diceLine). The
+// game's own draw still happens underneath and is thrown away, so repeating
+// the original moves also repeats the original steals and later rolls.
 export function drawDice(state) {
+  const [own, patch] = drawOwnDice(state);
+  const line = state.diceLine || [];
+  if (line.length === 0) return [own, patch];
+  return [entryToDice(line[0]), { ...patch, diceLine: line.slice(1) }];
+}
+
+function drawOwnDice(state) {
   const queue = state.diceQueue || [];
   if (state.diceMode === 'scripted' && queue.length > 0) {
     return [entryToDice(queue[0]), { diceQueue: queue.slice(1) }];
@@ -67,6 +77,21 @@ export function setDiceQueue(state, queue) {
   if (state.diceMode !== 'scripted') return 'Dice queue only applies to scripted dice';
   if (!Array.isArray(queue) || !queue.every(isEntry)) return 'Invalid dice queue';
   return { ...state, diceQueue: queue.map(e => ('die1' in e ? { die1: e.die1, die2: e.die2 } : { total: e.total })) };
+}
+
+// The rolls a "what if" line will repeat, as exact pairs. Works in every mode.
+export function setDiceLine(state, rolls) {
+  if (!Array.isArray(rolls) || !rolls.every(r => isEntry(r) && 'die1' in r)) return 'Invalid dice line';
+  return { ...state, diceLine: rolls.map(({ die1, die2 }) => ({ die1, die2 })) };
+}
+
+// New luck from here on: another seed, and everything face down is mixed
+// again. A balanced deck keeps the combinations it has left.
+export function freshLuck(state, seed) {
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xFFFFFFFF) return 'Seed must be a whole number';
+  const [diceDeck, afterDice] = shuffle(createRng(seed), state.diceDeck || []);
+  const [devCardDeck, rng] = shuffle(afterDice, state.devCardDeck);
+  return { ...state, rng, diceDeck, devCardDeck, diceQueue: [], diceLine: [] };
 }
 
 export const DICE_LABELS = {

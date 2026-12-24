@@ -1,4 +1,4 @@
-import { classifyColor, detectTerrains, samplePoints, toLab, alignFromHexes, toImagePixel } from '../src/game/boardImage.js';
+import { landOdds, hexesOutside, readingProblem, classifyColor, detectTerrains, samplePoints, toLab, alignFromHexes, toImagePixel } from '../src/game/boardImage.js';
 import { HEX_CENTERS, SIZE, DEFAULT_BOARD } from '../src/game/gameRules.js';
 import { generateBoard } from '../src/game/boardGen.js';
 import { createRng } from '../src/game/rng.js';
@@ -75,6 +75,24 @@ check('alignment recovers position and size', Math.abs(got.x - truth.x) < 1e-6 &
 const sloppy = alignFromHexes({ x: q0.x + 3, y: q0.y - 2 }, { x: q18.x - 2, y: q18.y + 3 }, 800);
 const sloppyTiles = detectTerrains(screenshot(DEFAULT_BOARD, truth, 800 / 1024), sloppy, 800);
 check('a few pixels of click error still detects every hex', sloppyTiles.join() === DEFAULT_BOARD.tiles.join());
+
+// --- saying when a reading can't be right (playtest: a wrong click was called "Screenshot read")
+const at = p => screenshot(DEFAULT_BOARD, p, scale);
+check('a lined up picture holds all 19 hexes', hexesOutside(at(placement), placement, 2000) === 0);
+const cropped = (px, py) => (py > 1000 ? null : at(placement)(px, py)); // only the top rows are in the picture
+check('a cropped picture is noticed', hexesOutside(cropped, placement, 2000) > 0);
+const numbers = n => DEFAULT_BOARD.numbers.map((x, i) => (i < n ? x : null));
+check('a good reading has no problem', readingProblem({ outside: 0, tiles: DEFAULT_BOARD.tiles, numbers: DEFAULT_BOARD.numbers }) === null);
+check('a couple of unread numbers are fine', readingProblem({ outside: 0, tiles: DEFAULT_BOARD.tiles, numbers: numbers(15) }) === null);
+check('hexes outside the picture are named', readingProblem({ outside: 7, tiles: DEFAULT_BOARD.tiles, numbers: numbers(9) }).includes('7 of the 19 hexes'));
+{
+  const land = (...swaps) => { const tiles = [...DEFAULT_BOARD.tiles]; for (const [from, to] of swaps) tiles[tiles.indexOf(from)] = to; return readingProblem({ outside: 0, tiles, numbers: DEFAULT_BOARD.numbers }); };
+  check('two hexes read wrong are for the player to put right', land(['forest', 'hills'], ['pasture', 'hills']) === null);
+  const odd = (...swaps) => { const tiles = [...DEFAULT_BOARD.tiles]; for (const [from, to] of swaps) tiles[tiles.indexOf(from)] = to; return landOdds(tiles); };
+  check('land that does not add up is named', odd() === null && odd(['pasture', 'fields']) === '5 wheat and 3 sheep hexes. A normal board has 4 wheat and 4 sheep' && odd(['desert', 'fields']) === '5 wheat hexes and no desert. A normal board has 4 wheat and 1 desert');
+  check('land that no board has means it is not lined up', /5 brick hexes, and a normal board has 3/.test(land(['forest', 'hills'], ['pasture', 'hills'], ['fields', 'desert'])));
+}
+check('hardly any numbers means it is not lined up', /3 of 18 numbers/.test(readingProblem({ outside: 0, tiles: DEFAULT_BOARD.tiles, numbers: numbers(3) })));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

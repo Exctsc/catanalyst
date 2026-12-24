@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { replay, turnStarts, branchGame, applyAction } from '../src/game/engine.js';
+import { replay, playerTurns, replayStops, branchGame, applyAction } from '../src/game/engine.js';
 import { playGame } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -20,11 +20,21 @@ for (const a of game.actions.slice(0, mid)) manual = applyAction(manual, a);
 check('stepping forward k times equals states[k]', isDeepStrictEqual(manual.state, states[mid]));
 
 // Jump to turn
-const starts = turnStarts(states);
+const turns = playerTurns(states);
+const starts = turns.filter((t, i) => i === 0 || t.turn !== turns[i - 1].turn);
 check('setup listed first', starts[0].turn === 0 && starts[0].index === 0);
+check("every player's turn is listed, not only the first of the round", turns.slice(1).every((t, i) => t.player === i % 4 && states[t.index].currentPlayerIndex === t.player && states[t.index].turn === t.turn));
+check('and lands before their roll', turns.slice(1).every(t => states[t.index].dice === null) && turns.length > starts.length * 3);
 check('every play turn listed once, in order', starts.slice(1).every((t, i) => t.turn === i + 1));
 check('a jump lands on the first state of that turn', starts.slice(1).every(t => states[t.index].turn === t.turn && (t.index === 0 || states[t.index - 1].turn !== t.turn || states[t.index - 1].phase !== 'play')));
 check('turn 1 starts when setup ends', states[starts[1].index].phase === 'play' && states[starts[1].index - 1].phase === 'setup');
+
+// Trying "to move" on two players in the position editor is not two turns.
+const turnAt = turns[9].index, passTo = player => ({ type: 'sandbox', edit: { op: 'setTurn', player, rolled: false } });
+const now = states[turnAt].currentPlayerIndex;
+const edited = [passTo((now + 1) % 4), passTo((now + 3) % 4), { type: 'sandbox', edit: { op: 'resume' } }].reduce(applyAction, branchGame(game, turnAt));
+const listed = playerTurns(replay(edited.options, edited.actions).states, replayStops(edited.actions)).slice(9);
+check('the jump list shows the turn before an edit and the one after, not those in between', listed.map(t => t.player).join() === `${now},${(now + 3) % 4}` && listed[1].index === edited.actions.length);
 
 // Branch: play from here
 const before = JSON.stringify(game);

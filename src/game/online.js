@@ -8,8 +8,9 @@
 // view  (guest): { game | null, seats, names, error, stale }
 import { applyAction, ACTION_TYPES } from './engine.js';
 import { rebuildGame } from './saveFile.js';
+import { DEFAULT_BOARD } from './gameRules.js';
 
-const HOST_ONLY = new Set(['sandbox', 'setDiceQueue']);
+const HOST_ONLY = new Set(['sandbox', 'setDiceQueue', 'setDiceLine', 'freshLuck']);
 const MAX_BATCH = 12;
 const cleanName = name => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Guest';
 
@@ -24,9 +25,9 @@ export function createRoom(game) {
   return { game, seats: game.state.players.map(() => null), names: {} };
 }
 
-// Options can leave the board implicit (the default); the board never changes
-// in play, so the state's copy is sent.
-const sync = room => ({ t: 'sync', options: { ...room.game.options, board: room.game.options.board ?? room.game.state.board }, actions: room.game.actions, seats: room.seats, names: room.names });
+// Options can leave the board implicit (the default), but the message can't.
+// The state's copy won't do: a twist keeps part of it hidden, then deals it.
+const sync = room => ({ t: 'sync', options: { ...room.game.options, board: room.game.options.board ?? DEFAULT_BOARD }, actions: room.game.actions, seats: room.seats, names: room.names });
 const seatsMsg = room => ({ t: 'seats', seats: room.seats, names: room.names });
 
 // Applies a batch for `who` (a guest id, or null for the host, who may act
