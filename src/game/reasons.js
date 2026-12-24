@@ -1,7 +1,7 @@
 // What held a player back over a whole game. Facts only, like the moments: what they
 // never produced, how soon they grew, what the dice gave them, what the robber took.
 import { VERTEX_TO_HEXES, TILE_TO_RESOURCE } from './gameRules.js';
-import { RESOURCES, playerPips, expectedPerRoll } from './analysis.js';
+import { RESOURCES, playerPips, expectedPerRoll, openIntersectionPips, vertexPips } from './analysis.js';
 import { vpCardCount } from './gameActions.js';
 import { legalSpots, BUILD_COSTS } from './engine.js';
 import { tradesFor } from './moments.js';
@@ -45,7 +45,7 @@ function lastPoint(states, actions, player, start) {
 //            for good with (null if they were ahead from the start)
 //   missed   { build, trades, turn, index }  the tenth point was there on their last turn, after these bank trades
 //   short    { build, missing, turn, index }  or else the cards it still needed when that turn ended
-//   missing  { resources, until, index }  no pips on these at the start, until that turn (null: never).
+//   missing  { resources, until, index, free, yours }  no pips on these at the start, until that turn (null: never).
 //            `index` is their second settlement, null if the position was set up by hand
 //   slow     { turn, best: { player, turn } }  first new settlement or city (null: none), against the quickest
 //   dice     { got, expected, winner }  cards from rolls, against what their numbers bring on average, and the
@@ -72,7 +72,12 @@ export function reasons(states, actions, player) {
   const second = lastSetUp(actions) >= 0 ? -1 : actions.findIndex((a, i) => a.type === 'placeSettlement' && states[i].phase === 'setup'
     && states[i].currentPlayerIndex === player && states[i].players[player].settlements.length === 1);
   for (const [until, resources] of [...waits].sort((a, b) => (b[0] ?? Infinity) - (a[0] ?? Infinity))) {
-    out.push({ kind: 'missing', resources, until, index: second < 0 ? null : second });
+    const then = second < 0 || states[second].hidden ? null : states[second];
+    const has = ({ vertex }) => VERTEX_TO_HEXES[vertex].some(h => resources.includes(TILE_TO_RESOURCE[then.board.tiles[h]]));
+    out.push({
+      kind: 'missing', resources, until, index: second < 0 ? null : second,
+      free: then && openIntersectionPips(then).filter(has).sort((a, b) => b.pips - a.pips), yours: then && vertexPips(then.board, actions[second].vertex),
+    });
   }
 
   const grew = since[0].players.map((p, i) => since.find(s => size(s.players[i]) > size(p))?.turn ?? null);

@@ -42,6 +42,16 @@ function Points({ of, player }) {
 const either = list => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0])
 
 // One thing that held a player back: what to show, the fact, and a second line.
+// What else there was to pick at the second settlement.
+function cornerWords({ free, yours, resources }) {
+  if (free === null) return 'Go back to the second settlement'
+  if (free.length === 0) return `At the second settlement, no free corner had ${either(resources)} any more`
+  return `At the second settlement, ${free.length} free corner${free.length === 1 ? '' : 's'} had ${either(resources)}. ${free.length === 1 ? 'It' : 'The best'} had ${free[0].pips} pips, theirs ${yours}`
+}
+
+// The corners worth a ring on the board when it opens there: { marks, text }.
+const cornersOf = r => (r.free?.length ? { marks: r.free.slice(0, 5).map(({ vertex }) => ({ vertex })), text: `Ringed: ${r.free.length > 5 ? 'the five best' : 'the'} free corners with ${either(r.resources)}` } : null)
+
 function reasonWords(r, who, players, from) {
   if (r.kind === 'end') return [
     null,
@@ -61,7 +71,7 @@ function reasonWords(r, who, players, from) {
   if (r.kind === 'missing') return [
     <span key="p" className="g-minis">{r.resources.map(res => <MiniCard key={res} card={res} count={0} />)}</span>,
     `No ${either(r.resources)} ${r.until === null ? (from === null ? 'all game' : 'since then') : `until turn ${r.until}`}`,
-    r.index === null ? 'None of their settlements touched it' : `Go back to ${players[who].name}'s second settlement`,
+    r.index === null ? 'None of their settlements touched it' : cornerWords(r),
   ]
   if (r.kind === 'slow') return [
     <Picture key="p" kind="settlement" colour={players[r.best.player].colour} />,
@@ -103,7 +113,7 @@ export default function Moments({ states, actions, moments, players, onOpen }) {
         const [picture, fact, more] = reasonWords(r, who, players, from)
         const body = <>{picture && <span className="g-moment-pictures">{picture}</span>}<span><b>{fact}</b>{more}</span></>
         return Number.isInteger(r.index)
-          ? <button key={i} className="g-moment" style={{ borderColor: players[who].colour }} onClick={() => onOpen(r.index)}>{body}<span className="g-moment-go" aria-hidden="true">›</span></button>
+          ? <button key={i} className="g-moment" style={{ borderColor: players[who].colour }} onClick={() => onOpen(r.index, cornersOf(r))}>{body}<span className="g-moment-go" aria-hidden="true">›</span></button>
           : <div key={i} className="g-moment" style={{ borderColor: players[who].colour }}>{body}</div>
       })}
       {who !== null && <strong>{list.length ? 'Turns worth another look' : 'No single turn stands out'}</strong>}

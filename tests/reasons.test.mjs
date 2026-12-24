@@ -2,7 +2,7 @@
 import { replay, newGame, applyAction, dispatch, legalSpots, BUILD_COSTS } from '../src/game/engine.js';
 import { reasons, countedFrom } from '../src/game/reasons.js';
 import { tradesFor } from '../src/game/moments.js';
-import { playerPips } from '../src/game/analysis.js';
+import { playerPips, vertexPips } from '../src/game/analysis.js';
 import { VERTEX_TO_HEXES, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { playGame } from './bot.mjs';
 
@@ -17,7 +17,7 @@ const edit = e => ({ type: 'sandbox', edit: e });
 const kindOf = (list, kind) => list.filter(r => r.kind === kind);
 
 // Whole games, every player.
-let games = 0, missing = 0, slow = 0, robbed = 0, dice = 0, true1 = true, true2 = true, true3 = true, true4 = true;
+let games = 0, missing = 0, slow = 0, robbed = 0, dice = 0, true1 = true, true2 = true, true3 = true, true4 = true, free = true, corners = 0;
 for (let seed = 1; seed <= 12; seed++) {
   const g = playGame({ seed, diceMode: 'random' }), { states } = replay(g.options, g.actions);
   const start = states.findIndex(s => s.phase === 'play'), grown = p => p.settlements.length + 2 * p.cities.length;
@@ -41,6 +41,13 @@ for (let seed = 1; seed <= 12; seed++) {
         : then !== undefined && m.resources.every(r => playerPips(states.findLast(s => s.turn === m.until))[player][r] > 0 && playerPips(states.findLast(s => s.turn === m.until - 1))[player][r] === 0));
       true1 &&= g.actions[m.index].type === 'placeSettlement' && states[m.index].phase === 'setup' && states[m.index].currentPlayerIndex === player && states[m.index].players[player].settlements.length === 1;
     }
+    // The free corners it rings: every one legal then with some of what was missing, best first.
+    for (const m of kindOf(list, 'missing')) {
+      const then = states[m.index], brings = v => VERTEX_TO_HEXES[v].some(h => m.resources.includes(TILE_TO_RESOURCE[then.board.tiles[h]]));
+      const legal = [...Array(54).keys()].filter(vertex => typeof dispatch(then, { type: 'placeSettlement', player, vertex }) !== 'string' && brings(vertex));
+      corners += legal.length;
+      free &&= JSON.stringify(m.free.map(f => f.vertex).toSorted((x, y) => x - y)) === JSON.stringify(legal) && m.free.every((f, i) => f.pips === vertexPips(then.board, f.vertex) && (i === 0 || f.pips <= m.free[i - 1].pips)) && m.yours === vertexPips(then.board, g.actions[m.index].vertex);
+    }
     for (const s of kindOf(list, 'slow')) { slow++; true2 &&= s.turn === firstGrown[player] && s.best.turn === firstGrown[s.best.player] && firstGrown.every(t => t === null || t >= s.best.turn) && (s.turn === null || s.turn > s.best.turn); }
     for (const d of kindOf(list, 'dice')) {
       dice++;
@@ -50,6 +57,7 @@ for (let seed = 1; seed <= 12; seed++) {
     for (const r of kindOf(list, 'robber')) { robbed++; true4 &&= r.stolen === stolen[player] && r.blocked === kept[player] && r.most === (stolen[player] + kept[player] === Math.max(...stolen.map((x, i) => x + kept[i]))); }
   }
 }
+check(`the corners that had them and were still free (${corners})`, free && corners > 50);
 check(`missing resources are missing, and for as long as it says (${missing} in ${games})`, true1 && missing > 0);
 check(`the first growth is on that turn, and the fastest is the fastest (${slow})`, true2 && slow > 0 && slow < games);
 check(`every player with rolls has their dice, counted right (${dice})`, true3 && dice === games);
@@ -111,7 +119,7 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   const place = (player, vertex) => edit({ op: 'setBuilding', player, vertex, kind: 'settlement' });
   const g = run(scripted([12, 12]), [place(0, 0), place(1, 20), place(2, 40), place(3, 50), edit({ op: 'setTurn', player: 0, rolled: false }), edit({ op: 'resume' }), { type: 'roll' }]);
   const [m] = kindOf(reasonsOf(g, 0), 'missing');
-  check('a position set up by hand has no opening to go back to', m !== undefined && m.index === null && m.until === null);
+  check('a position set up by hand has no opening to go back to', m !== undefined && m.index === null && m.until === null && m.free === null);
   // The same player with a settlement on each kind of land has nothing missing.
   const spots = ['brick', 'wood', 'ore', 'wheat', 'sheep'].map(r => VERTEX_TO_HEXES.findIndex(hs => hs.some(h => TILE_TO_RESOURCE[g.state.board.tiles[h]] === r)));
   const all = run(g, [...spots.map(v => place(0, v)), edit({ op: 'resume' })]);

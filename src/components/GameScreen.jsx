@@ -697,8 +697,11 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
   // The replay, open at a move, with its buttons in sight.
   const sidebar = useRef(null)
-  function openReplay(index) {
+  const [ringed, setRinged] = useState(null) // spots a reason points at, while the replay stands there: { at, marks, text }
+  const rings = replaying && ringed?.at === replayAt ? ringed : null
+  function openReplay(index, rings = null) {
     setReplayAt(stops[stopOf(index)])
+    setRinged(rings && { ...rings, at: stops[stopOf(index)] })
     sidebar.current.scrollTop = 0
     setMenuOpen(false)
     setTradeOpen(false)
@@ -1048,6 +1051,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
       <div className="g-body">
         <main className="g-center">
+          {rings && <div className="g-toast g-toast-ok" role="status">{rings.text}</div>}
           {copied && <div className="g-toast g-toast-ok" role="status">{copied} <button className="g-btn" onClick={() => { setCopied(null); setNoting(true) }}>💬 Add a note</button></div>}
           {noting && (
             <form className="g-toast g-copy-link" onSubmit={e => { e.preventDefault(); copyLinkWith(e.target.elements.note.value) }}>
@@ -1076,7 +1080,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               dealt={justDealt ? game.options.twist : null}
               pipLabels={showPips && gameState.hidden?.kind !== 'pips' ? openIntersectionPips(gameState) : null}
               {...boardPieces(gameState)}
-              marks={sandbox ? [...warnings.flatMap(w => w.marks), ...doubt] : []}
+              marks={sandbox ? [...warnings.flatMap(w => w.marks), ...doubt] : rings?.marks ?? []}
               underlay={sandbox && tracing ? picture : null}
               hexOpacity={sandbox && tracing ? 0.3 : 1}
               robberHex={gameState.robberHex}
