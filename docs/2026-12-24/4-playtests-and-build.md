@@ -67,7 +67,7 @@ Both work with friends online, in replays, in "What if?" and in share links.
 ## What the reviewer found
 
 A fresh reviewer read all the code and tried to break it. They built 90 games with the live site's code and opened them with the new
-code: none was lost. They found five bugs, all fixed and checked again in a browser.
+code: none was lost. They and a second reviewer found seven bugs, all fixed and checked again in a browser.
 
 | Bug | Now |
 |---|---|
@@ -76,9 +76,15 @@ code: none was lost. They found five bugs, all fixed and checked again in a brow
 | 4 of the 90 old games lost their winner | All 90 keep it |
 | A "what if" said its real game was deleted when it had only been undone | It says the game was changed |
 | The Undo row was twice as tall as it should be on a phone | One line |
+| On a phone, "Done" still dropped a refused number (second reviewer) | It stays open there too |
+| After Undo or a reload, changing whose turn it is also changed whose pieces you were placing (second reviewer) | It stays on the player you picked |
 
 They also warned that two open tabs could overwrite each other's games. Share links open new tabs, so that is fixed too: both tabs
 keep everything.
+
+A second reviewer then tried to break that fix, and found one serious problem: **a tab still open on today's live site would have
+deleted games made in the new version.** The new version now saves in its own place, and copies today's games across the first time.
+We checked it with the real live site and the new version open side by side: both kept everything, and the live site still opens its games.
 
 ## Not checked
 

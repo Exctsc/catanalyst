@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { exportGame, importGame, serializeLibrary, parseLibrary, rebuildGame, mergeLibrary, takeStored } from '../src/game/saveFile.js';
+import { exportGame, importGame, serializeLibrary, parseLibrary, rebuildGame, mergeLibrary, takeStored, openLibrary, STORAGE_KEY, OLD_KEY } from '../src/game/saveFile.js';
 import { applyAction } from '../src/game/engine.js';
 import { generateBoard } from '../src/game/boardGen.js';
 import { createRng } from '../src/game/rng.js';
@@ -94,6 +94,48 @@ check('take: a game deleted in the other tab goes away', takeStored(serializeLib
 check('take: but not one that was never saved', takeStored(serializeLibrary([], null), here, new Map()) === here);
 check('take: storage that was cleared or damaged takes nothing away', takeStored(null, here, syncedWith(here)) === here && takeStored('{nope', here, syncedWith(here)) === here);
 check('take: a game deleted here does not come back', takeStored(other2, [], new Map([['g', start], ['new', other]])).length === 0);
+
+// --- moving to the new storage slot, which a tab still running the old site can't overwrite
+const storage = (items = {}, room = Infinity) => ({
+  items,
+  getItem: k => items[k] ?? null,
+  setItem(k, v) {
+    if (Object.entries({ ...items, [k]: v }).reduce((n, [, x]) => n + x.length, 0) > room) throw new Error('QuotaExceededError');
+    items[k] = v;
+  },
+  removeItem(k) { delete items[k]; },
+});
+// The old site stored no rules, twist or parent.
+const oldText = (games, currentId = null) => JSON.stringify({ version: 1, currentId, games: games.map(({ id, name, game: { options: { seed, board: b, diceMode, diceQueue }, actions } }) => ({ id, name, options: { seed, board: b, diceMode, diceQueue }, actions })) });
+const names = lib => lib.games.map(e => `${e.id}:${e.game.actions.length}`).join();
+const shorter = playGame({ seed: 9, board }, 12);
+check('the new slot is not the old one', STORAGE_KEY !== OLD_KEY && OLD_KEY === 'catanalyst.games');
+let box = storage({ [OLD_KEY]: oldText([entry('g', shorter), entry('h', other)], 'h') });
+const before = box.items[OLD_KEY];
+let lib = openLibrary(box);
+check('first visit: every old game is there, under the old rules', names(lib) === 'g:12,h:30' && lib.currentId === 'h' && lib.games.every(e => e.game.options.rules === 1));
+check('first visit: the old slot is left as it was', box.items[OLD_KEY] === before);
+const saveNew = (games, was) => box.setItem(STORAGE_KEY, mergeLibrary(box.getItem(STORAGE_KEY), games, null, syncedWith(was)));
+saveNew([entry('new', start), lib.games[0]], lib.games); // made one, deleted h
+check('a game deleted since does not come back', names(openLibrary(box)) === 'new:20,g:12');
+box.items[OLD_KEY] = oldText([entry('g', start), entry('late', other)]);
+lib = openLibrary(box);
+check('moves and games from a tab still on the old site come in', names(lib) === 'late:30,new:20,g:20');
+check('and only once', names(openLibrary(box)) === 'late:30,new:20,g:20');
+const forked = applyAction(lib.games[2].game, { type: 'sandbox', edit: { op: 'setRobber', hex: 5 } });
+saveNew([...lib.games.slice(0, 2), { ...lib.games[2], game: forked }], lib.games);
+box.items[OLD_KEY] = oldText([entry('g', playGame({ seed: 9, board }, 25)), entry('late', other)]);
+lib = openLibrary(box);
+check('a game played on in both tabs is kept both ways', lib.games.length === 4 && lib.games.some(e => e.id === 'g' && e.game.actions.length === 21) && lib.games.some(e => e.id !== 'g' && e.name.startsWith('g ') && e.game.actions.length === 25));
+box = storage({ [OLD_KEY]: oldText([entry('g', start)]) }); box.setItem(STORAGE_KEY, serializeLibrary([entry('g', later)], 'g'));
+check('an old tab that is behind changes nothing', names(openLibrary(box)) === 'g:21');
+box = storage({ [OLD_KEY]: before }, before.length * 1.5);
+lib = openLibrary(box);
+check('no room for both copies: the games move over', names(lib) === 'g:12,h:30' && names(parseLibrary(box.items[STORAGE_KEY])) === 'g:12,h:30' && !(OLD_KEY in box.items));
+box = storage({ [OLD_KEY]: before }, before.length); // not even that
+check('no room at all: nothing is lost', names(openLibrary(box)) === 'g:12,h:30' && box.items[OLD_KEY] === before);
+check('a first-time visitor gets an empty library', names(openLibrary(storage())) === '');
+check('a damaged old slot is ignored', names(openLibrary(storage({ [OLD_KEY]: '{nope' }))) === '');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

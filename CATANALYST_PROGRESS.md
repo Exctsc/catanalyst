@@ -180,7 +180,7 @@ and tells a guest when the host is gone.
   to move and whether they have rolled; "Done" resumes normal rules.
 - **Replay viewer**: first / back / forward / last, a slider, "Jump to" any turn, "Play from here"
   branches into a new game (original kept), "Back to live game".
-- **Save / load / export**: every game autosaves to `localStorage` (`catanalyst.games`, wrapped in
+- **Save / load / export**: every game autosaves to `localStorage` (`catanalyst.games.v2`, wrapped in
   try/catch); Home lists them with Resume / Delete; Export downloads `.json`; Import validates
   structure and replays every action, rejecting bad files with a specific message.
 - **Analysis tab**: pip overlay on every open intersection; pips per resource per player; expected
@@ -329,6 +329,10 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Two tabs** (`mergeLibrary`, `takeStored`): a save writes only the games changed in this tab on top of
   what is stored, and the `storage` event brings in the other tab's games, moves and deletions. A game
   that can't be read is left in storage, not dropped.
+- **Storage slot** (`openLibrary`): games now live under `catanalyst.games.v2`. The site before this branch
+  rewrites all of `catanalyst.games` on every save, so a tab still running it would have wiped newer games.
+  The old slot is read on every load (new games, and moves added since) and never written, so going back
+  a version loses nothing. **Use a new slot again if a later version stores something this one would drop.**
 - **Undo** drops the last action. Undoing the editor's "Done" opens the editor again (`leftEditing`), since
   the edits are still there but not settled. It is off online and in the replay, and a what-if line can't undo past
   the moment it was cut at.

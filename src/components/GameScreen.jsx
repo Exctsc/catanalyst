@@ -158,7 +158,7 @@ function EditTools({ players, sandbox, setSandbox }) {
             key={pl.id}
             className={`g-btn${i === sandbox.player ? ' g-btn-primary' : ''}`}
             style={{ borderColor: pl.colour }}
-            onClick={() => setSandbox({ ...sandbox, player: i })}
+            onClick={() => setSandbox({ ...sandbox, player: i, draft: {} })}
           >
             {pl.name}
           </button>
@@ -179,10 +179,9 @@ function EditTools({ players, sandbox, setSandbox }) {
 // Sandbox editor: pieces are placed by clicking the board with the chosen
 // player and tool; hands, dev cards, knights and the turn are set here.
 // Every change is a recorded sandbox action.
-function SandboxPanel({ state, sandbox, setSandbox, onEdit, onDone }) {
+function SandboxPanel({ state, sandbox, setSandbox, draft, setDraft, onEdit, onDone }) {
   const p = state.players[sandbox.player]
-  // Only what is being typed; kept (recorded) as soon as focus leaves the group.
-  const [draft, setDraft] = useState({})
+  // `draft` is only what is being typed; recorded as soon as focus leaves the group.
   const hand = draft.hand ?? p.resources
   const dev = draft.dev ?? Object.fromEntries(DEV_ORDER.map(t => [t, p.devCards.filter(c => c.type === t).length]))
   const knights = draft.knights ?? p.knightsPlayed
@@ -228,7 +227,7 @@ function SandboxPanel({ state, sandbox, setSandbox, onEdit, onDone }) {
           <input type="checkbox" checked={state.dice !== null} onChange={e => onEdit({ op: 'setTurn', player: state.currentPlayerIndex, rolled: e.target.checked })} />
           has rolled this turn
         </label>
-        <button className="g-btn g-btn-primary" onClick={() => onDone(draftEdits(state, sandbox.player, draft))}>Done: play from here</button>
+        <button className="g-btn g-btn-primary" onClick={onDone}>Done: play from here</button>
       </div>
     </>
   )
@@ -536,11 +535,11 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const [replayFrom, setReplayAt] = useState(startAt !== null && startAt < game.actions.length ? startAt : null)
   const replaying = replayFrom !== null
   const replayAt = replaying ? Math.min(replayFrom, game.actions.length) : null // another tab may have undone moves
-  // null | { player, tool }. While the game stands in the middle of an edit (left
+  // null | { player, tool, draft }. While the game stands in the middle of an edit (left
   // that way, or "Done" was undone) the editor is open: nothing else is safe to play.
-  const editor = { player: game.state.currentPlayerIndex, tool: 'build' }
-  const [editing, setSandbox] = useState(startEditing && !guest ? editor : null)
-  const sandbox = editing ?? (leftEditing(game.actions) && !guest && !replaying ? editor : null)
+  const editor = { player: game.state.currentPlayerIndex, tool: 'build', draft: {} }
+  const [sandbox, setSandbox] = useState(startEditing && !guest ? editor : null)
+  if (!sandbox && leftEditing(game.actions) && !guest && !replaying) setSandbox(editor)
   const [copyLink, setCopyLink] = useState(null) // a share link the browser would not copy
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -697,6 +696,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     const back = undo(game, undoFloor)
     if (!back) return
     setGame(back)
+    if (!leftEditing(back.actions)) setSandbox(null)
     setMessage(null)
     setTradeOpen(false)
     setBuildMode(null)
@@ -711,8 +711,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     act({ type: 'endTurn' })
   }
 
-  function finishSandbox(edits) {
-    if (sandboxEdit([...edits, { op: 'resume' }])) setSandbox(null)
+  // Both Done buttons: a value that was refused is tried again, and keeps the editor open.
+  function finishSandbox() {
+    if (sandboxEdit([...draftEdits(gameState, sandbox.player, sandbox.draft), { op: 'resume' }])) setSandbox(null)
   }
 
   // Header status chip: reflects robber/discard/road-building state or the setup prompt.
@@ -854,7 +855,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       <button className="g-btn" onClick={() => { setMenuOpen(false); setReplayAt(game.actions.length); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
         Replay
       </button>
-      <button className="g-btn" onClick={() => { setSandbox({ player: gameState.currentPlayerIndex, tool: 'build' }); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
+      <button className="g-btn" onClick={() => { setSandbox(editor); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
         Edit position
       </button>
     </>
@@ -955,6 +956,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               state={gameState}
               sandbox={sandbox}
               setSandbox={setSandbox}
+              draft={sandbox.draft}
+              setDraft={draft => setSandbox({ ...sandbox, draft })}
               onEdit={sandboxEdit}
               onDone={finishSandbox}
             />
@@ -1110,7 +1113,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             <div className="g-row g-replay-end">
               <button className="g-btn" onClick={() => setMenuOpen(true)}>Cards and turn</button>
               {canUndo && <button className="g-btn" onClick={handleUndo}>↶ Undo</button>}
-              <button className="g-btn g-btn-primary" onClick={() => finishSandbox([])}>Done</button>
+              <button className="g-btn g-btn-primary" onClick={finishSandbox}>Done</button>
             </div>
           </div>
         )}

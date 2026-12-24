@@ -5,7 +5,7 @@ import { whatIf, freshBranch } from './game/whatif'
 import { createRng, randomSeed } from './game/rng'
 import { generateBoard } from './game/boardGen'
 import { decodeBoard } from './game/boardCode'
-import { exportGame, importGame, mergeLibrary, parseLibrary, takeStored, STORAGE_KEY } from './game/saveFile'
+import { exportGame, importGame, mergeLibrary, openLibrary, takeStored, STORAGE_KEY } from './game/saveFile'
 import { encodeShare, decodeShare, shareLink, readShareHash } from './game/shareLink'
 import { createRoom, hostAct, hostReceive, hostLeave, hostReclaim, guestReceive, emptyView } from './game/online'
 import { hostRoom, joinRoom, cleanRoomCode } from './net/peer'
@@ -30,7 +30,7 @@ function boardFromUrl() {
 // games, switch to per-game keys if it ever gets slow.
 function loadLibrary() {
   try {
-    return parseLibrary(window.localStorage.getItem(STORAGE_KEY))
+    return openLibrary(window.localStorage)
   } catch {
     return { games: [], currentId: null }
   }

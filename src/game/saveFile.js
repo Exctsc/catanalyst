@@ -9,7 +9,10 @@ import { DICE_MODES, parseDiceScript, formatDiceQueue } from './dice.js';
 
 export const FILE_FORMAT = 'catanalyst-game';
 export const FILE_VERSION = 1;
-export const STORAGE_KEY = 'catanalyst.games';
+export const STORAGE_KEY = 'catanalyst.games.v2';
+// Where the site kept games before 2026-12-24. A tab still running that version
+// rewrites this whole slot with only what it can read, so it is read, never written.
+export const OLD_KEY = 'catanalyst.games';
 
 export function exportGame(game, name = 'Catanalyst game') {
   const { seed, board, diceMode = 'random', diceQueue = [], rules = RULES, twist } = game.options;
@@ -83,11 +86,11 @@ function readEntry(entry) {
   return typeof game === 'string' ? null : { id: entry.id, name: String(entry.name ?? 'Saved game'), game, ...readParent(entry.parent) };
 }
 
-// The stored entries as they are, or null if there is no library in the text.
-function storedEntries(text) {
+// The stored library as it is, unread, or null if there is none in the text.
+function rawLibrary(text) {
   try {
-    const { games } = JSON.parse(text);
-    return games.filter(e => typeof e?.id === 'string');
+    const lib = JSON.parse(text);
+    return { ...lib, games: lib.games.filter(e => typeof e?.id === 'string') };
   } catch {
     return null;
   }
@@ -98,17 +101,17 @@ function storedEntries(text) {
 
 // What to store: this tab's changes on top of whatever is there now.
 export function mergeLibrary(storedText, games, currentId, synced) {
-  const stored = storedEntries(storedText) ?? [];
+  const { games: stored, old } = rawLibrary(storedText) ?? { games: [] };
   const added = stored.filter(e => !synced.has(e.id) && !games.some(g => g.id === e.id));
   const mine = games.map(g => (synced.get(g.id) === g.game && stored.find(e => e.id === g.id)) || packEntry(g));
-  return JSON.stringify({ version: FILE_VERSION, currentId, games: [...added, ...mine] });
+  return JSON.stringify({ version: FILE_VERSION, currentId, old, games: [...added, ...mine] });
 }
 
 // The library after another tab stored `storedText`: its new games, moves and
 // deletions, except where this tab has moves of its own to save or is hosting
 // the game (`hostedId`). Marks what it takes as synced. The same list if nothing changed.
 export function takeStored(storedText, games, synced, hostedId = null) {
-  const stored = storedEntries(storedText);
+  const stored = rawLibrary(storedText)?.games;
   if (!stored) return games;
   const mine = g => g.id === hostedId || synced.get(g.id) !== g.game;
   const take = e => {
@@ -125,6 +128,44 @@ export function takeStored(storedText, games, synced, hostedId = null) {
   const added = stored.filter(e => !synced.has(e.id) && !games.some(g => g.id === e.id)).map(take).filter(Boolean);
   const same = !added.length && next.length === games.length && next.every((g, i) => g === games[i]);
   return same ? games : [...added, ...next];
+}
+
+// The library with the old slot's games in it. `old` remembers how many moves each
+// had when it was taken in: that version could only add moves, so more means new ones.
+function withOldGames(text, oldText) {
+  const from = rawLibrary(oldText), lib = rawLibrary(text) ?? { ...from, games: [] };
+  const fresh = (from?.games ?? []).filter(e => Array.isArray(e.actions) && lib.old?.[e.id] !== e.actions.length);
+  if (!fresh.length) return text;
+  const startsWith = (long, short) => JSON.stringify(long.slice(0, short.length)) === JSON.stringify(short);
+  const games = [...lib.games], added = [];
+  for (const e of fresh) {
+    const i = games.findIndex(g => g.id === e.id);
+    if (i < 0) added.push(e);
+    else if (startsWith(e.actions, games[i].actions)) games[i] = { ...games[i], actions: e.actions };
+    else if (!startsWith(games[i].actions, e.actions)) added.push({ ...e, id: `${e.id}-old-${e.actions.length}`, name: `${e.name} (other tab)` });
+  }
+  const old = { ...lib.old, ...Object.fromEntries(fresh.map(e => [e.id, e.actions.length])) };
+  return JSON.stringify({ ...lib, old, games: [...added, ...games] });
+}
+
+// Reads the library when the site opens. The old slot is left alone, so nothing is
+// lost if the site ever goes back a version, unless there is no room for both.
+export function openLibrary(storage) {
+  const stored = storage.getItem(STORAGE_KEY), oldText = storage.getItem(OLD_KEY);
+  const text = withOldGames(stored, oldText);
+  if (text !== stored) {
+    try {
+      storage.setItem(STORAGE_KEY, text);
+    } catch {
+      storage.removeItem(OLD_KEY);
+      try {
+        storage.setItem(STORAGE_KEY, text);
+      } catch {
+        storage.setItem(OLD_KEY, oldText);
+      }
+    }
+  }
+  return parseLibrary(text);
 }
 
 // Which game a branch was cut from and after how many actions.
