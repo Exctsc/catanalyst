@@ -21,6 +21,13 @@ export function nearest(places, now, [dx, dy]) {
   return best?.place ?? now;
 }
 
+// Where the cursor stands when the places change under it: the one nearest to where it was.
+export function closest(places, was) {
+  if (!was) return null;
+  const from = at(was), far = p => Math.hypot(at(p).x - from.x, at(p).y - from.y);
+  return places.reduce((best, p) => (best && far(best) <= far(p) ? best : p), null);
+}
+
 const land = (board, hex) => [TILE_TO_RESOURCE[board.tiles[hex]] ?? board.tiles[hex], board.numbers[hex]].filter(Boolean).join(' ');
 export function sayPlace({ vertex, edge, hex }, board) {
   if (hex !== undefined) return land(board, hex);

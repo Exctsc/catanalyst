@@ -1,5 +1,5 @@
 // Playing the board by keyboard: the arrows go from place to place, and each place can be said aloud.
-import { nearest, sayPlace } from '../src/game/cursor.js';
+import { nearest, closest, sayPlace } from '../src/game/cursor.js';
 import { VERTICES, EDGES, DEFAULT_BOARD, HEX_TO_VERTICES, HEX_CENTERS } from '../src/game/gameRules.js';
 
 let pass = 0, fail = 0;
@@ -26,6 +26,11 @@ check('every edge can be reached', reach(edges) === edges.length);
 check('every tile can be reached', reach(hexes) === hexes.length);
 check('corners and edges together too (the position editor)', reach([...corners, ...edges]) === corners.length + edges.length);
 for (const some of [[0, 7, 20, 41, 53], [3, 50], [12, 13, 14, 40]]) check(`every one of a few far apart (${some})`, reach(some.map(v => corners[v])) === some.length);
+
+check('a place that is still there stays', closest(corners, { vertex: 20 }) === corners[20]);
+check('after a house the cursor goes to a road beside it', EDGES[closest(edges, { vertex: 20 }).edge].includes(20));
+check('after a road to a corner at its end', EDGES[40].includes(closest(corners, { edge: 40 }).vertex));
+check('with no places there is nowhere to go', closest([], { vertex: 20 }) === null && closest(corners, null) === null);
 
 const inner = VERTICES.findIndex((_, v) => HEX_TO_VERTICES.filter(h => h.includes(v)).length === 3);
 const words = HEX_TO_VERTICES.flatMap((h, i) => (h.includes(inner) ? [DEFAULT_BOARD.numbers[i]] : [])).filter(Boolean);

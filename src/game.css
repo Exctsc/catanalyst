@@ -1372,7 +1372,7 @@ div.g-moment { cursor: default; }
 .g-land { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .g-land + .g-island { transform: translateZ(0); }
 .g-island { position: relative; }
-.g-island:focus { outline: none; }
+.g-island:focus, .g-island:focus-visible { outline: none; } /* the ring round the place says where you are */
 .g-island:not(:focus-visible) .g-cursor { display: none; }
 
 .g-spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1385,7 +1385,7 @@ div.g-moment { cursor: default; }
 .g-swell { position: absolute; width: 6.4%; margin: -1% 0 0 -3.2%; opacity: 0; animation: g-swell 10.8s ease-in-out infinite; }
 @keyframes g-swell { 0%, 100% { transform: translateX(-34%); opacity: 0; } 22%, 42% { opacity: 0.5; } 64% { transform: translateX(34%); opacity: 0; } }
 .g-scrubbing .g-sea { display: none; } /* every frame goes to the pieces */
-@media (prefers-reduced-motion: reduce) { .g-sea { display: none; } .g-water i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .g-sea { display: none; } .g-water i, .g-water i + i { animation: none; } }
 .g-lanterns { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; will-change: transform; }
 .g-lantern { opacity: 0; animation: g-lantern 4.6s linear; }
 @keyframes g-lantern { 0% { transform: none; opacity: 0; } 10% { opacity: 1; } 70% { opacity: 0.9; } 100% { transform: translate(var(--dx), -260px); opacity: 0; } }
@@ -1753,3 +1753,4 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; z-index: 2; height: 22px; background: #0f2b41; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 26' preserveAspectRatio='none'%3E%3Cpath d='M0 14C20 2 40 2 60 14S100 26 120 14S160 2 180 14S220 26 240 14V27H0Z'/%3E%3C/svg%3E") 0 0 / 240px 100% repeat-x; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 26' preserveAspectRatio='none'%3E%3Cpath d='M0 14C20 2 40 2 60 14S100 26 120 14S160 2 180 14S220 26 240 14V27H0Z'/%3E%3C/svg%3E") 0 0 / 240px 100% repeat-x; pointer-events: none; }
 .g-home-more .g-join .g-btn { align-self: end; }
 @media (max-width: 720px) { .g-water { inset: -60% -8%; } } /* no more water than there is screen */
+@media (prefers-reduced-motion: reduce) { .g-game .g-sidebar, .g-game .g-sidebar > *, .g-board-controls { transition: none !important; } }

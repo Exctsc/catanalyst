@@ -5,7 +5,7 @@ import {
 } from '../game/gameRules.js';
 import { HIDDEN_TILE } from '../game/twist.js';
 import { COUNT } from '../game/events.js';
-import { nearest, sayPlace } from '../game/cursor.js';
+import { nearest, closest, sayPlace } from '../game/cursor.js';
 import { scenes, beside, LAND, RISE, SUN } from './land.js';
 import { Tile, TileClip, Slab, SLAB, SLAB_PATH, TerrainArt, SeaBed, Beach, Settlement, City, RoadPiece, Robber, PortArt, Pier } from './BoardArt.jsx';
 
@@ -359,7 +359,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     : onHexClick ? HEX_CENTERS.map((_, hex) => ({ hex, press: () => onHexClick(hex) }))
       : [...(corners ? highlightVertices ?? VERTICES.map((_, v) => v) : []).map(vertex => ({ vertex, press: () => onIntersectionClick(vertex) })),
         ...(edges ? highlightEdges ?? EDGES.map((_, e) => e) : []).map(edge => ({ edge, press: () => onEdgeClick(edge) }))];
-  const now = cursor && places.find(p => p.vertex === cursor.vertex && p.edge === cursor.edge && p.hex === cursor.hex);
+  const now = closest(places, cursor);
   function handleKey(e) {
     if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
