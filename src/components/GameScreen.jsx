@@ -54,6 +54,16 @@ function useGameSounds(gameState) {
   }, [gameState])
 }
 
+// The roll that fell with the very last move: { total, key }, null after any other.
+function useRolled(gameState, at) {
+  const [seen, setSeen] = useState({ at, dice: gameState.dice, roll: null })
+  if (seen.at !== at) {
+    const { dice } = gameState, fell = at === seen.at + 1 && dice && dice !== seen.dice && dice.total && dice.total !== 7
+    setSeen({ at, dice, roll: fell ? { total: dice.total, key: at } : null })
+  }
+  return seen.roll
+}
+
 // Mute toggle + volume slider. Settings live in the audio module (and
 // localStorage), so this component just mirrors them.
 function AudioControls() {
@@ -682,6 +692,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const [yop, setYop] = useState(EMPTY_HAND)
 
   useGameSounds(gameState)
+  const rolled = useRolled(gameState, replaying ? replayAt : game.actions.length)
 
   const currentPlayer = gameState.players[gameState.currentPlayerIndex]
   const isSetup = gameState.phase === 'setup'
@@ -1083,6 +1094,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               dealt={justDealt ? game.options.twist : null}
               pipLabels={showPips && gameState.hidden?.kind !== 'pips' ? openIntersectionPips(gameState) : null}
               {...boardPieces(gameState)}
+              live={!sandbox}
+              roll={rolled}
               marks={sandbox ? [...warnings.flatMap(w => w.marks), ...doubt] : rings?.marks ?? []}
               underlay={sandbox && tracing ? picture : null}
               hexOpacity={sandbox && tracing ? 0.3 : 1}

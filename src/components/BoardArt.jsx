@@ -1,140 +1,126 @@
-// Hand-drawn SVG art for the board: terrain illustrations, the sea and beach,
-// and the playing pieces. All shapes are drawn around (0, 0) in board units and
-// placed with a transform, so they stay sharp at every zoom.
+// The board's pictures as SVG: tiles, the sea and beach, harbours, playing pieces, and the
+// small icons. All shapes are drawn around (0, 0) in board units and placed with a transform,
+// so they stay sharp at every zoom. The light always comes from the top left.
+import { memo } from 'react';
+import { landscape, tone, ICON, LAND } from './land.js';
 
-const INK = '#1d1d1d';
+const INK = '#1b2129';
+const HEX = '0,-50 43.3,-25 43.3,25 0,50 -43.3,25 -43.3,-25';
 
-function Pines() {
-  const tree = (x, y, s) => (
-    <g key={x} transform={`translate(${x},${y}) scale(${s})`}>
-      <rect x={-1.6} y={5} width={3.2} height={5} rx={0.8} fill="#5d3a1a" />
-      <path d="M0,-12 L7.5,-1 L3.8,-1 L9.5,6.5 L-9.5,6.5 L-3.8,-1 L-7.5,-1 Z" fill="#1d5e27" stroke="#0f3a17" strokeWidth={1} strokeLinejoin="round" />
-      <path d="M0,-12 L3,-7.5 L-1,-7.5 Z" fill="#3d8c47" />
-    </g>
-  );
-  return <g>{tree(-10, 2, 0.78)}{tree(10, 2, 0.78)}{tree(0, -1, 1)}</g>;
-}
+const Shapes = ({ list }) => list.map(([d, fill, more], i) => <path key={i} d={d} fill={fill} {...more} />);
 
-function Sheep() {
+// One tile, 50 from the middle to a corner. `clip`: the id of a <TileClip> in the same svg.
+export const Tile = memo(function Tile({ terrain, seed = 0, bare = false, clip, opacity = 1, plain = false }) {
   return (
-    <g>
-      <rect x={-6} y={4} width={2} height={6} rx={0.8} fill="#2b2b2b" />
-      <rect x={3} y={4} width={2} height={6} rx={0.8} fill="#2b2b2b" />
-      <g fill="#fbfbf7" stroke="#6b6b6b" strokeWidth={0.9}>
-        <circle cx={-6} cy={0} r={5} />
-        <circle cx={6} cy={0} r={5} />
-        <circle cx={0} cy={-3} r={5.5} />
-        <circle cx={0} cy={3} r={5} />
-        <circle cx={-2} cy={0} r={5} stroke="none" />
-        <circle cx={3} cy={0} r={5} stroke="none" />
-      </g>
-      <ellipse cx={11} cy={-2} rx={3.4} ry={4} fill="#2b2b2b" />
-      <ellipse cx={9.2} cy={-5} rx={1.6} ry={1} fill="#2b2b2b" transform="rotate(-25 9.2 -5)" />
-    </g>
+    <>
+      <polygon points={HEX} fill={LAND[terrain].base} fillOpacity={opacity} />
+      {opacity === 1 && (
+        <g pointerEvents="none">
+          {!plain && <g clipPath={`url(#${clip})`}><Shapes list={landscape(terrain, seed, bare)} /></g>}
+          {/* A raised edge: lit towards the light, dark away from it. */}
+          <path d="M-41.8,23.6V-24.1L0,-48.2L41.8,-24.1" fill="none" stroke="#fff" strokeOpacity={0.42} strokeWidth={2.4} strokeLinejoin="round" />
+          <path d="M41.8,-24.1V24.1L0,48.2L-41.8,24.1" fill="none" stroke="#0a1420" strokeOpacity={0.3} strokeWidth={3} strokeLinejoin="round" />
+        </g>
+      )}
+      <polygon points={HEX} fill="none" stroke={opacity === 1 ? '#17242c' : '#fff'} strokeOpacity={opacity === 1 ? 0.55 : 1} strokeWidth={opacity === 1 ? 1.4 : 2} pointerEvents="none" />
+    </>
   );
+});
+export const TileClip = ({ id }) => <clipPath id={id}><polygon points={HEX} /></clipPath>;
+
+// A terrain's own picture, centred at (x, y).
+export function TerrainArt({ terrain, x, y, scale = 1 }) {
+  return ICON[terrain] ? <g transform={`translate(${x},${y}) scale(${scale})`} pointerEvents="none"><Shapes list={ICON[terrain]} /></g> : null;
 }
 
-function Wheat() {
-  const stalk = x => (
-    <g key={x} transform={`translate(${x},0)`}>
-      <line x1={0} y1={11} x2={0} y2={-6} stroke="#8a6416" strokeWidth={1.3} strokeLinecap="round" />
-      {[-9, -5.5, -2, 1.5].map((y, i) => (
-        <g key={y}>
-          <ellipse cx={-2.2} cy={y + (i % 2) * 0.6} rx={1.6} ry={3} fill="#a87a14" transform={`rotate(-28 -2.2 ${y})`} />
-          <ellipse cx={2.2} cy={y + 0.8} rx={1.6} ry={3} fill="#c4921c" transform={`rotate(28 2.2 ${y + 0.8})`} />
+// The sea as on a chart: a line for every depth, lighter towards the land, then foam, the beach
+// and the island's own height. `d`: the outline of every tile in one path.
+const DEPTHS = [[176, '#174864'], [128, '#1c5673'], [86, '#256b87'], [50, '#37869a']];
+export const SeaAndBeach = memo(function SeaAndBeach({ d }) {
+  return (
+    <g pointerEvents="none" strokeLinejoin="round">
+      {DEPTHS.map(([width, colour]) => (
+        <g key={width}>
+          <path d={d} fill={colour} stroke="#bfe3e6" strokeWidth={width + 1.6} opacity={0.16} />
+          <path d={d} fill={colour} stroke={colour} strokeWidth={width} />
         </g>
       ))}
-      <ellipse cx={0} cy={-11} rx={1.5} ry={2.8} fill="#c4921c" />
+      <path d={d} fill="none" stroke="#dff3ee" strokeOpacity={0.75} strokeWidth={27} />
+      <path d={d} fill="none" stroke="#5aa3ab" strokeWidth={24.5} />
+      <path d={d} fill="none" stroke="#c9b27e" strokeWidth={20} transform="translate(0,3.4)" />
+      <path d={d} fill="#efdcab" stroke="#efdcab" strokeWidth={18} />
+      <path d={d} fill="#71512f" stroke="#71512f" strokeWidth={3} transform="translate(0,5)" />
     </g>
   );
-  return <g>{stalk(-8)}{stalk(0)}{stalk(8)}</g>;
-}
+});
 
-function Bricks() {
-  const brick = (x, y, w) => <rect key={`${x},${y}`} x={x} y={y} width={w} height={5.5} rx={0.8} fill="#8f2d0b" stroke="#f1c7a6" strokeWidth={0.9} />;
-  return (
-    <g>
-      {[-15, -5, 5].map(x => brick(x, -9.5, 10))}
-      {brick(-15, -4, 5)}{brick(-10, -4, 10)}{brick(0, -4, 10)}{brick(10, -4, 5)}
-      {[-15, -5, 5].map(x => brick(x, 1.5, 10))}
-    </g>
-  );
-}
+// --- playing pieces
 
-function Peaks() {
-  return (
-    <g strokeLinejoin="round">
-      <path d="M-17,9 L-6,-7 L1,3 L7,-11 L17,9 Z" fill="#5c6166" stroke="#33373b" strokeWidth={1} />
-      <path d="M-6,-7 L-3.2,-3 L-5,-3.8 L-7,-2.6 L-8.8,-3 Z" fill="#f7f9fb" />
-      <path d="M7,-11 L10.6,-5.2 L8.5,-6.2 L6.5,-4.6 L4.4,-5.6 Z" fill="#f7f9fb" />
-      <path d="M7,-11 L1,3 L4,9 L7,-2 Z" fill="#000" opacity={0.15} />
-    </g>
-  );
-}
-
-function Cactus() {
-  return (
-    <g stroke="#1f4d24" strokeWidth={1} strokeLinejoin="round" fill="#3f8a3e">
-      <path d="M-2.5,10 V-9 a2.5,2.5 0 0 1 5,0 V10 Z" />
-      <path d="M-2.5,2 H-6 a2,2 0 0 1 -2,-2 V-5 a1.8,1.8 0 0 1 3.6,0 V-1.5 H-2.5" />
-      <path d="M2.5,-1 H6 a2,2 0 0 0 2,-2 V-7 a1.8,1.8 0 0 0 -3.6,0 V-4.5 H2.5" />
-      <ellipse cx={-11} cy={9} rx={3} ry={1.6} fill="#b08d5b" stroke="none" />
-      <ellipse cx={10} cy={8} rx={2.2} ry={1.3} fill="#b08d5b" stroke="none" />
-    </g>
-  );
-}
-
-const ICON = { forest: Pines, pasture: Sheep, fields: Wheat, hills: Bricks, mountains: Peaks, desert: Cactus };
-
-// A terrain's illustration centred at (x, y).
-export function TerrainArt({ terrain, x, y, scale = 1 }) {
-  const Icon = ICON[terrain];
-  return Icon ? <g transform={`translate(${x},${y}) scale(${scale})`} pointerEvents="none"><Icon /></g> : null;
-}
-
-// A sand beach under the land hexes; the sea is the board frame's background.
-export function SeaAndBeach({ hexes, hexPoints }) {
+// A road: a beam lying along its edge, from (x1, y1) to (x2, y2).
+export function RoadPiece({ x1, y1, x2, y2, colour }) {
+  const line = { x1, y1, x2, y2, strokeLinecap: 'round' };
   return (
     <g pointerEvents="none">
-      {hexes.map((_, i) => (
-        <polygon key={i} points={hexPoints(i, 1.14)} fill="#e6cf98" stroke="#e6cf98" strokeWidth={4} strokeLinejoin="round" />
-      ))}
+      <line {...line} stroke="#08131b" strokeOpacity={0.4} strokeWidth={9.5} transform="translate(1.6,3)" />
+      <line {...line} stroke={INK} strokeWidth={10} />
+      <line {...line} stroke={tone(colour, -0.32)} strokeWidth={7.4} />
+      <line {...line} stroke={colour} strokeWidth={5.6} transform="translate(-0.4,-0.9)" />
+      <line {...line} stroke={tone(colour, 0.5)} strokeWidth={1.5} transform="translate(-0.9,-2)" />
     </g>
   );
 }
 
-// A settlement: a little house in the owner's colour.
+// A house with its roof towards you: { x, y } the front corner at the bottom, w half its width.
+function House({ x, y, w, h, roof, colour }) {
+  const lit = tone(colour, 0.42), front = colour, side = tone(colour, -0.4), top = tone(colour, 0.12);
+  return (
+    <>
+      <path d={`M${x - w},${y}V${y - h}L${x - w / 2},${y - h - roof}L${x},${y - h}V${y}Z`} fill={front} />
+      <path d={`M${x},${y}V${y - h}H${x + w}V${y}Z`} fill={side} />
+      <path d={`M${x - w / 2},${y - h - roof}H${x + w / 2}L${x + w},${y - h}H${x}Z`} fill={top} />
+      <path d={`M${x - w / 2},${y - h - roof}H${x + w / 2}L${x + w * 0.62},${y - h - roof * 0.76}H${x - w * 0.38}Z`} fill={lit} />
+    </>
+  );
+}
+
+// A settlement: one little house in the owner's colour.
 export function Settlement({ x, y, colour }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
-      <path d="M-7.5,7.5 V-1 L0,-8.5 L7.5,-1 V7.5 Z" fill={colour} stroke={INK} strokeWidth={1.6} strokeLinejoin="round" />
-      <path d="M0,-8.5 L7.5,-1 L5.5,-1 L0,-6.3 Z" fill="#fff" opacity={0.3} />
-      <rect x={-1.7} y={2.2} width={3.4} height={5.3} fill={INK} opacity={0.75} />
+      <path d="M-9,7.4L10,7.4L15,11L-3,11Z" fill="#08131b" opacity={0.38} />
+      <path d="M-10,8V-1.4L-5,-9H5L10,-1.4V8Z" fill={INK} stroke={INK} strokeWidth={3.4} strokeLinejoin="round" />
+      <House x={0} y={8} w={10} h={9.4} roof={7.6} colour={colour} />
+      <rect x={-6.8} y={2} width={3.6} height={6} fill={INK} opacity={0.8} />
     </g>
   );
 }
 
-// A city: a tall house beside a wider hall.
+// A city: a tower with a flag over two houses, half as big again.
 export function City({ x, y, colour }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
-      <path d="M-12,9 V-3 L-5.5,-10.5 L1,-3 V-0.5 H12 V9 Z" fill={colour} stroke={INK} strokeWidth={1.7} strokeLinejoin="round" />
-      <path d="M-5.5,-10.5 L1,-3 L-1,-3 L-5.5,-8.2 Z" fill="#fff" opacity={0.3} />
-      <rect x={-7.2} y={1} width={3.4} height={8} fill={INK} opacity={0.75} />
-      <rect x={4} y={2.5} width={2.6} height={2.6} fill={INK} opacity={0.6} />
-      <rect x={8} y={2.5} width={2.6} height={2.6} fill={INK} opacity={0.6} />
+      <path d="M-14,9.4L15,9.4L21,13.4L-7,13.4Z" fill="#08131b" opacity={0.38} />
+      <path d="M-15,10V-15.4H-3.4V-5.4L-1,-7H9L15,0.4V10Z" fill={INK} stroke={INK} strokeWidth={3.6} strokeLinejoin="round" />
+      <House x={5} y={10} w={10} h={9.4} roof={7.4} colour={colour} />
+      <path d="M-15,10V-11.6H-9V10Z" fill={tone(colour, 0.12)} />
+      <path d="M-9,10V-11.6H-3.4V10Z" fill={tone(colour, -0.4)} />
+      <path d="M-15.6,-11V-16H-13V-13.6H-10.6V-16H-8V-13.6H-5.6V-16H-2.8V-11Z" fill={tone(colour, 0.42)} />
+      <rect x={-13.4} y={-6} width={2.6} height={4.4} fill={INK} opacity={0.8} />
+      <rect x={-1.8} y={3.4} width={3.6} height={6.6} fill={INK} opacity={0.8} />
     </g>
   );
 }
 
-// The robber: a dark pawn.
+// The robber: a hooded figure with a sack.
 export function Robber({ x, y }) {
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
-      <ellipse cx={0} cy={10} rx={8} ry={2.4} fill="#000" opacity={0.25} />
-      <path d="M-7,10 Q-6.5,-1 -2.6,-3 Q0,-4.2 2.6,-3 Q6.5,-1 7,10 Z" fill="#2a2d33" stroke="#d6d9de" strokeWidth={1} />
-      <circle cx={0} cy={-7} r={4.6} fill="#2a2d33" stroke="#d6d9de" strokeWidth={1} />
-      <circle cx={-1.5} cy={-8.4} r={1.3} fill="#fff" opacity={0.35} />
+      <ellipse cx={3.5} cy={14.5} rx={14} ry={3.6} fill="#08131b" opacity={0.45} />
+      <path d="M-12.4,14C-11.8,3 -8.2,-2.4 -5.4,-6.4C-6,-13 -3,-17.6 1.4,-18.6C5,-16.6 7,-12 6.2,-6.4C9.4,-2 12,4 12.4,14Z" fill="#161b24" stroke="#f3ead6" strokeWidth={1.9} strokeLinejoin="round" />
+      <path d="M-12.4,14C-11.8,3 -8.2,-2.4 -5.4,-6.4C-6,-13 -3,-17.6 1.4,-18.6C-2.4,-12 -2.6,-6 -4,-1C-5.4,4 -6,9 -6.2,14Z" fill="#3a4555" />
+      <path d="M-3.6,-7.6C-3.4,-11.6 -1.2,-13.6 1.2,-13.6S5,-11 5,-7.6C3.4,-5.2 -1.8,-5.2 -3.6,-7.6Z" fill="#05080c" />
+      <path d="M-1.9,-9.2l2.2,0.9M4,-9.4l-1.7,1" stroke="#ffcf5a" strokeWidth={1.5} strokeLinecap="round" />
+      <path d="M5.4,13.6C4.4,8.6 6.6,5.4 9.6,4.6L10.6,2.6L13,2.8L12.8,5C15.6,6.8 16.6,10 15.6,13.6Z" fill="#a9793f" stroke="#f3ead6" strokeWidth={1.2} strokeLinejoin="round" />
     </g>
   );
 }
@@ -144,7 +130,7 @@ const RESOURCE_TERRAIN = { brick: 'hills', wood: 'forest', ore: 'mountains', whe
 // A resource drawn as its terrain's picture, for cards and buttons.
 export function ResourceIcon({ resource, size = 28 }) {
   return (
-    <svg width={size} height={size * 0.75} viewBox="-20 -15 40 30" aria-hidden="true">
+    <svg width={size} height={size * 0.75} viewBox="-21 -17 42 32" aria-hidden="true">
       <TerrainArt terrain={RESOURCE_TERRAIN[resource]} x={0} y={0} />
     </svg>
   );
@@ -219,44 +205,49 @@ export function HourglassIcon() {
 
 // --- harbours
 
-const PORT_BG = { brick: '#C1440E', wood: '#228B22', ore: '#8C8C8C', wheat: '#F4D03F', sheep: '#90EE90', generic: '#f3e6c4' };
+const SAIL = { brick: '#d06a3f', wood: '#3f7f4a', ore: '#9aa6b4', wheat: '#efc552', sheep: '#a5d26c', generic: '#f6ecd4' };
 
 function Anchor() {
   return (
-    <g fill="none" stroke="#2b3a4a" strokeWidth={2} strokeLinecap="round">
-      <circle cx={0} cy={-8} r={2.2} />
-      <line x1={0} y1={-5.8} x2={0} y2={7} />
-      <line x1={-4.5} y1={-3} x2={4.5} y2={-3} />
-      <path d="M-8,1 Q-7,7.5 0,7.5 Q7,7.5 8,1" />
+    <g fill="none" stroke="#33475a" strokeWidth={2.4} strokeLinecap="round">
+      <circle cx={0} cy={-8} r={2.4} />
+      <path d="M0,-5.6V8M-4.8,-2.4H4.8M-8.4,1.6Q-7.4,8.2 0,8.2Q7.4,8.2 8.4,1.6" />
     </g>
   );
 }
 
-// A wooden pier from the harbour to one of the coastal corners it serves.
+// From a harbour to one of the corners it serves: a rope on the water and a jetty at the corner.
 export function Pier({ x1, y1, x2, y2 }) {
+  const far = Math.hypot(x1 - x2, y1 - y2), ux = (x1 - x2) / far, uy = (y1 - y2) / far;
+  const jetty = { x1: x2 + ux * 5, y1: y2 + uy * 5, x2: x2 + ux * 27, y2: y2 + uy * 27 };
   return (
-    <g pointerEvents="none" strokeLinecap="round">
-      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#5b3a1e" strokeWidth={5.5} />
-      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#b9854c" strokeWidth={3.2} />
-      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#5b3a1e" strokeWidth={3.2} strokeDasharray="0.8 5" />
+    <g pointerEvents="none">
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#0d2c3d" strokeOpacity={0.45} strokeWidth={4.6} strokeLinecap="round" transform="translate(1,2)" />
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#f7ecd0" strokeWidth={2.6} strokeDasharray="0.1 5.4" strokeLinecap="round" />
+      <line {...jetty} stroke="#3c2614" strokeWidth={9} />
+      <line {...jetty} stroke="#c8965a" strokeWidth={6.6} />
+      <line {...jetty} stroke="#7a5230" strokeWidth={6.6} strokeDasharray="0.9 3" />
     </g>
   );
 }
 
-// A harbour medallion: the resource's picture (or an anchor for 3:1) over its rate.
+// A harbour: a moored ship. Its sail shows what it trades, the plate on its side at what rate.
 export function PortArt({ x, y, type, selected = false }) {
   const generic = type === 'generic';
   return (
-    <g transform={`translate(${x},${y}) scale(1.25)`}>
-      <circle r={19} fill="#000" opacity={0.25} cy={1.5} />
-      <circle r={18} fill={PORT_BG[type]} stroke={selected ? '#fff' : '#f7f1e1'} strokeWidth={selected ? 4 : 2.5} />
-      <g transform="translate(0,-4)">
-        {generic ? <g transform="scale(0.85)"><Anchor /></g> : <TerrainArt terrain={RESOURCE_TERRAIN[type]} x={0} y={0} scale={0.6} />}
-      </g>
-      <rect x={-12} y={5.5} width={24} height={11} rx={5.5} fill="#fbf6e8" stroke="#5b3a1e" strokeWidth={0.8} />
-      <text y={11.2} textAnchor="middle" dominantBaseline="central" fontSize={9.5} fontWeight={700} fill="#3b2a18">
-        {generic ? '3:1' : '2:1'}
-      </text>
+    <g transform={`translate(${x},${y})`}>
+      <ellipse cx={3} cy={23} rx={27} ry={6} fill="#0b2636" opacity={0.4} />
+      <circle r={30} cy={-1} fill={selected ? 'rgba(255,255,255,0.25)' : 'transparent'} stroke={selected ? '#fff' : 'none'} strokeWidth={3} />
+      <path d="M0,-27V12" stroke="#4a2f19" strokeWidth={2.6} />
+      <path d="M0,-28l11,2.6l-11,2.8Z" fill="#d94f35" />
+      <path d="M-20,-21Q0,-25.5 20,-21Q23.6,-7 20.6,7.6Q0,3.4 -20.6,7.6Q-23.6,-7 -20,-21Z" fill={SAIL[type]} stroke="#1c2a33" strokeWidth={1.8} strokeLinejoin="round" />
+      <path d="M-20,-21Q-23.6,-7 -20.6,7.6Q-15.6,6.4 -12.4,6Q-15,-8 -12.6,-22.4Z" fill="#fff" opacity={0.28} />
+      <path d="M20,-21Q23.6,-7 20.6,7.6Q17,6.6 14,6.1Q17,-7 14.6,-22.1Z" fill="#0b2636" opacity={0.16} />
+      <g transform="translate(0,-8)">{generic ? <Anchor /> : <TerrainArt terrain={RESOURCE_TERRAIN[type]} x={0} y={0} scale={0.78} />}</g>
+      <path d="M-26,8.4H26Q23,24 13,25H-13Q-23,24 -26,8.4Z" fill="#7a4c28" stroke="#1c2a33" strokeWidth={1.8} strokeLinejoin="round" />
+      <path d="M-24.8,9.6H24.8L24,12.8H-24Z" fill="#b57f49" />
+      <rect x={-15} y={10.4} width={30} height={14.6} rx={7.3} fill="#fdf6e3" stroke="#1c2a33" strokeWidth={1.3} />
+      <text y={18} textAnchor="middle" dominantBaseline="central" fontSize={14} fontWeight={900} fill="#22303a">{generic ? '3:1' : '2:1'}</text>
     </g>
   );
 }
