@@ -2,12 +2,13 @@ import { useMemo, useState, useRef } from 'react'
 import { City, Settlement } from './BoardArt'
 import { MiniCard } from './Cards'
 import { reasons, countedFrom } from '../game/reasons'
+import { finish } from '../game/finish'
 
 const byTrading = trades => (trades ? ` by trading ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}` : '')
 const WORDS = {
   city: ({ trades }) => `could still build a city${byTrading(trades)}`,
   settlement: ({ trades }) => `could still build a settlement${byTrading(trades)}`,
-  discard: ({ n, held, times }) => `ended with ${held} card${held === 1 ? '' : 's'}, then ${times === 1 ? 'a 7' : `${times} sevens`} took ${n}`,
+  discard: ({ n, held, had, times }) => `ended with ${held} card${held === 1 ? '' : 's'}, ${times > 1 ? `then ${times} sevens took ${n}` : had === held ? `then a 7 took ${n}` : `had ${had} when a 7 came, and lost ${n}`}`,
   road: () => 'lost Longest Road after this turn',
   army: () => 'lost Largest Army after this turn',
 }
@@ -52,7 +53,25 @@ function cornerWords({ free, yours, resources }) {
 // The corners worth a ring on the board when it opens there: { marks, text }.
 const cornersOf = r => (r.free?.length ? { marks: r.free.slice(0, 5).map(({ vertex }) => ({ vertex })), text: `Ringed: ${r.free.length > 5 ? 'the five best' : 'the'} free corners with ${either(r.resources)}` } : null)
 
+// Where the robber would have stopped the winner, for the board: { marks, text }.
+const hexesOf = (r, players) => (r.robber?.hexes.length ? { marks: r.robber.hexes.map(hex => ({ hex })), text: `Ringed: the robber here would have stopped ${players[r.winner].name}, on the same dice` } : null)
+
+const WON = { city: 'with a city', settlement: 'with a settlement', road: 'with Longest Road', army: 'with Largest Army', card: 'with a victory point card' }
+function finishWords({ winner, how, came, robber }, players) {
+  const name = players[winner].name, cardsFor = came && Object.entries(came.cards).map(([r, n]) => `${n} ${r}`).join(' and ')
+  return [
+    came ? <span key="p" className="g-minis">{Object.entries(came.cards).map(([r, n]) => <MiniCard key={r} card={r} count={`+${n}`} />)}</span> : <span key="p" className="g-moment-lost">🏁</span>,
+    how ? `${name} won ${WON[how]}` : `${name} had the points when their turn came`,
+    [
+      came && `${cardsFor} for it came when ${came.roller === winner ? 'they' : players[came.roller].name} rolled ${came.total}.`,
+      robber && (robber.hexes.length === 0 ? 'On the same dice, no hex for the robber would have stopped it'
+        : `On the same dice, the robber on ${robber.hexes.length === 1 ? 'one other hex' : `any of ${robber.hexes.length} other hexes`} would have stopped it that turn`),
+    ].filter(Boolean).join(' '),
+  ]
+}
+
 function reasonWords(r, who, players, from) {
+  if (r.kind === 'finish') return finishWords(r, players)
   if (r.kind === 'end') return [
     null,
     `${players[r.winner].name} won, ${r.theirs.vp} to ${r.mine.vp}`,
@@ -91,11 +110,16 @@ function reasonWords(r, who, players, from) {
 }
 
 // What held one player back, then their turns worth another look. A press opens the replay there.
-export default function Moments({ states, actions, moments, players, onOpen }) {
+export default function Moments({ game, states, moments, players, onOpen }) {
+  const { actions } = game
   const [who, setWho] = useState(null)
   const section = useRef(null)
   const list = moments.filter(m => m.player === who)
-  const why = useMemo(() => (who === null ? [] : reasons(states, actions, who)), [states, actions, who])
+  const why = useMemo(() => {
+    if (who === null) return []
+    const [end, ...rest] = reasons(states, game.actions, who), won = finish(game, states, who)
+    return won ? [end, { kind: 'finish', ...won }, ...rest] : [end, ...rest].filter(Boolean)
+  }, [states, game, who])
   const from = who === null ? null : countedFrom(states, actions)
   return (
     <div className="g-side-section" ref={section}>
@@ -113,7 +137,7 @@ export default function Moments({ states, actions, moments, players, onOpen }) {
         const [picture, fact, more] = reasonWords(r, who, players, from)
         const body = <>{picture && <span className="g-moment-pictures">{picture}</span>}<span><b>{fact}</b>{more}</span></>
         return Number.isInteger(r.index)
-          ? <button key={i} className="g-moment" style={{ borderColor: players[who].colour }} onClick={() => onOpen(r.index, cornersOf(r))}>{body}<span className="g-moment-go" aria-hidden="true">›</span></button>
+          ? <button key={i} className="g-moment" style={{ borderColor: players[who].colour }} onClick={() => onOpen(r.index, cornersOf(r) ?? hexesOf(r, players))}>{body}<span className="g-moment-go" aria-hidden="true">›</span></button>
           : <div key={i} className="g-moment" style={{ borderColor: players[who].colour }}>{body}</div>
       })}
       {who !== null && <strong>{list.length ? 'Turns worth another look' : 'No single turn stands out'}</strong>}

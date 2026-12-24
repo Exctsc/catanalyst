@@ -102,6 +102,9 @@
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  box-sizing: border-box;
   background: rgba(193, 68, 14, 0.92);
   color: white;
   padding: 8px 16px;

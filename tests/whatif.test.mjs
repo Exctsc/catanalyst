@@ -2,7 +2,7 @@
 // and compare the two lines at the same roll.
 import { isDeepStrictEqual } from 'node:util';
 import { replay, newGame, applyAction, dispatch, branchGame, legalSpots } from '../src/game/engine.js';
-import { whatIf, freshBranch, rollsAfter, compareLines, piecesOnlyIn, moveText, playReal, playRound, leftOut } from '../src/game/whatif.js';
+import { whatIf, freshBranch, rollsAfter, compareLines, piecesOnlyIn, moveText, playReal, playRound, leftOut, tradedFor } from '../src/game/whatif.js';
 import { serializeLibrary, parseLibrary, exportGame, importGame } from '../src/game/saveFile.js';
 import { actorOf } from '../src/game/online.js';
 import { DEFAULT_BOARD, VERTEX_TO_HEXES } from '../src/game/gameRules.js';
@@ -284,13 +284,14 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
       if (ended) { counted &&= c.since.same === whole && c.since.all === all; if (whole < all) byHand++; clean = true; }
       if (!turn && line.state.robber) { asked &&= c.turnProblem !== null; line = quietRobber(line); clean = false; continue; }
       if (!turn) { [line] = quietTurn(line.state.dice ? run(line, [{ type: 'endTurn' }]) : line); if (typeof line === 'string') break; all++; continue; }
-      const { game, done, skipped, stuck } = playReal(line, turn.actions);
+      const { game, done, skipped, stuck, traded } = playReal(line, turn.actions);
       // Every move is made, left out or still to come, in the order of the real turn.
-      let n = 0; const order = turn.actions.map(a => (isDeepStrictEqual(a, done[n]) ? n++ : -1));
-      honest &&= n === done.length && n > 0 && isDeepStrictEqual(game.state, replay(game.options, game.actions).states.at(-1)) && order.filter(x => x < 0).length === (stuck ? turn.actions.length - done.length : skipped.length);
+      const own = done.filter(a => !traded.some(t => t.actions.includes(a)));
+      let n = 0; const order = turn.actions.map(a => (isDeepStrictEqual(a, own[n]) ? n++ : -1));
+      honest &&= n === own.length && n > 0 && isDeepStrictEqual(game.state, replay(game.options, game.actions).states.at(-1)) && order.filter(x => x < 0).length === (stuck ? turn.actions.length - own.length : skipped.length);
       truly &&= skipped.every(s => typeof s.why === 'string' && turn.actions.some(a => isDeepStrictEqual(a, s.action)));
       asked &&= stuck ? Boolean(game.state.robber || game.state.roadBuilding) : game.state.winner !== null || game.actions.at(-1).type === 'endTurn';
-      if (stuck) { stopped++; clean = false; } else { all++; if (skipped.length) partly++; else if (clean) { whole++; fits++; } }
+      if (stuck) { stopped++; clean = false; } else { all++; if (skipped.length || traded.length) partly++; else if (clean) { whole++; fits++; } }
       line = game;
     }
     if (typeof line === 'string') continue;
@@ -299,7 +300,7 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
   }
   check(`real turns: after a change most still fit (${fits} did, ${partly} in part, ${stopped} stopped for a choice)`, fits > 60 && partly > 0 && stopped > 0);
   check(`real turns: how many since the change were real is counted (${byHand} mixed)`, counted && byHand > 0);
-  check('real turns: what is played is exactly the real moves, in order', honest);
+  check('real turns: what is played is exactly the real moves, in order, and trades to still build', honest);
   check('real turns: what is left out says why', truly);
   check('real turns: it stops only for a choice, and goes on after it', asked);
   check('real turns: on the real rolls', sameRolls);
@@ -351,6 +352,50 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
     check('what was left out, in words', leftOut(one.skipped, one.game.state.players) === "Not possible here, so left out: Player 1's trade.");
     check('nothing left out, nothing said', leftOut([], one.game.state.players) === null && leftOut([{ action: { type: 'steal', player: 0, victim: 1 }, why: 'x' }], one.game.state.players) === null);
     check('a long list is cut short', leftOut(['placeRoad', 'upgradeToCity', 'buyDevCard', 'playKnight', 'placeRoad'].map(type => ({ action: { type, player: 2 }, why: 'x' })), one.game.state.players) === "Not possible here, so left out: Player 3's road, Player 3's city, Player 3's dev card and 1 more.");
+  }
+  // A city one trade away is still built: an opponent would not let it go. The trade is named.
+  {
+    const none = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 }, ed = edit => ({ type: 'sandbox', edit });
+    const base = playGame({ seed: 5, diceMode: 'balanced' }, 16), vertex = base.state.players[1].settlements[0].intersectionIndex, city = { type: 'upgradeToCity', player: 1, vertex }, end = { type: 'endTurn' };
+    const holds = cards => run(base, [ed({ op: 'setHand', player: 1, resources: { ...none, ...cards } }), ed({ op: 'setTurn', player: 1, rolled: true }), ed({ op: 'resume' })]);
+    const one = playReal(holds({ ore: 2, wheat: 2, sheep: 4 }), [city, end]);
+    check('real turns: a city one trade away is still built', one.skipped.length === 0 && one.game.state.players[1].cities.length === 1 && one.game.state.currentPlayerIndex === 2);
+    check('real turns: and the trade is one of the moves', one.done.length === one.game.actions.length - holds({}).actions.length && one.done.some(a => a.type === 'bankTrade'));
+    const words = tradedFor(one.traded, one.game.state.players);
+    check(`real turns: it says so (${words})`, /^Player 2 traded [234] sheep for 1 ore, to still build the city\.$/.test(words));
+    const far = playReal(holds({ ore: 0, wheat: 2, sheep: 4 }), [city, end]);
+    check('real turns: one that is too far away is left out', far.skipped.length === 1 && far.traded.length === 0 && far.game.state.players[1].cities.length === 0 && tradedFor(far.traded, far.game.state.players) === null);
+    const paid = playReal(holds({ ore: 3, wheat: 2, sheep: 4 }), [city, end]);
+    check('real turns: no trade when the hand pays', paid.traded.length === 0 && paid.game.state.players[1].resources.sheep === 4);
+    // The rest of that turn is still offered after it, even if the same trade comes later in the real turn.
+    const real2 = run(holds({ ore: 3, wheat: 2, sheep: 8 }), [city, { type: 'bankTrade', player: 1, give: 'sheep', receive: 'ore' }, end]), cut2 = holds({}).actions.length;
+    const now = run(whatIf(real2, cut2), [ed({ op: 'setHand', player: 1, resources: { ...none, ore: 2, wheat: 2, sheep: 8 } }), ed({ op: 'resume' })]);
+    check('real turns: an edited hand is another way', compareLines(real2, cut2, now).turn === null);
+    const traded = run(whatIf(real2, cut2), [{ type: 'bankTrade', player: 1, give: 'sheep', receive: 'brick' }, city]);
+    check('real turns: a trade of your own is not another way', compareLines(real2, cut2, traded).turn?.actions.length === 2);
+    const same = run(whatIf(real2, cut2), [{ type: 'bankTrade', player: 1, give: 'sheep', receive: 'ore' }, city]);
+    check('real turns: the same trade made earlier is that trade', compareLines(real2, cut2, same).turn?.actions.length === 1);
+  }
+  // The real moves in another order: rolling before the knight is still that turn.
+  {
+    let tried = 0, on = true, once = true;
+    for (let seed = 1; seed <= 30 && tried < 6; seed++) {
+      const g = playGame({ seed, diceMode: 'random' }), { states } = replay(g.options, g.actions);
+      const i = g.actions.findIndex((x, k) => x.type === 'playKnight' && states[k].dice === null && k > 0 && g.actions[k - 1].type === 'endTurn');
+      if (i < 0) continue;
+      const end = g.actions.findIndex((x, k) => k > i && x.type === 'endTurn'), rollAt = g.actions.findIndex((x, k) => k > i && x.type === 'roll');
+      let l = applyAction(whatIf(g, i), { type: 'roll' });
+      if (end < 0 || l.state.robber) continue;
+      l = applyAction(l, g.actions[i]);
+      if (typeof l === 'string') continue;
+      while (l.state.robber) l = quietRobber(l);
+      tried++;
+      const { turn } = compareLines(g, i, l);
+      on &&= JSON.stringify(turn?.actions) === JSON.stringify(g.actions.slice(rollAt + 1, end + 1));
+      once &&= compareLines(g, i, applyAction(whatIf(g, i), { type: 'roll' })).turn.actions.every(x => x.type !== 'playKnight');
+    }
+    check(`real turns: rolling before the knight is the same turn (${tried})`, on && tried > 2);
+    check('real turns: a move that was passed over is not made after all', once);
   }
   // A free road that is taken: its owner chooses another. The paid road after it stays paid.
   {

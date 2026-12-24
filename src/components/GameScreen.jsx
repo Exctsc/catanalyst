@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useEffectEvent, useMemo } from 'react'
 import { applyAction, undo, replay, playerTurns, replayStops, leftEditing, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
 import { boardPieces } from '../game/gameState'
-import { compareLines, moveText, playReal, playRound, leftOut } from '../game/whatif'
+import { compareLines, moveText, playReal, playRound, leftOut, tradedFor } from '../game/whatif'
 import { editProblem, draftEdits, clickEdit, NAME_MAX, TURN_MAX, positionWarnings } from '../game/sandbox'
 import { NOTE_MAX } from '../game/shareLink'
 import { DEV_META, DEV_ORDER } from './devMeta'
@@ -693,7 +693,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const winner = gameState.winner !== null ? gameState.players[gameState.winner] : null
 
   // Victory point cards are shown where nobody is playing against them.
-  const openCards = !online && (replaying || winner !== null || Boolean(parent))
+  // Everyone's points in full: a game being studied, one from a link, or a position whose cards were typed in.
+  const openCards = !online && (replaying || winner !== null || Boolean(parent) || startAt !== null || game.actions.some(a => a.type === 'sandbox' && a.edit.op === 'setDevCards'))
 
   // The replay, open at a move, with its buttons in sight.
   const sidebar = useRef(null)
@@ -832,10 +833,10 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
   // On a "what if" line: do what was done in the real game, in this turn or everyone's
   // up to the next turn of the player whose move was changed.
-  function playOn({ game: next, done, skipped, stuck }) {
+  function playOn({ game: next, done, skipped, traded, stuck }) {
     setGame(next, done)
     setPresses(list => [...list, { from: game.actions.length, to: next.actions.length }])
-    setNotice({ at: next.actions, text: [leftOut(skipped, next.state.players), stuck && `${stuck}. Then the real moves go on.`].filter(Boolean).join(' ') })
+    setNotice({ at: next.actions, text: [tradedFor(traded, next.state.players), leftOut(skipped, next.state.players), stuck && `${stuck}. Then the real moves go on.`].filter(Boolean).join(' ') })
     setMessage(null)
     setTradeOpen(false)
     setBuildMode(null)
@@ -1168,7 +1169,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             {tab === 'log' && <GameLog log={game.state.log} shown={gameState.log.length} players={gameState.players} onPick={guest || sandbox ? null : openLogLine} />}
             {tab === 'analysis' && history && (
               <>
-                {!online && !sandbox && <Moments states={allStates} actions={game.actions} moments={moments} players={game.state.players} onOpen={openReplay} />}
+                {!online && !sandbox && <Moments game={game} states={allStates} moments={moments} players={game.state.players} onOpen={openReplay} />}
                 <AnalysisPanel state={gameState} history={history} showPips={showPips} onTogglePips={setShowPips} />
               </>
             )}

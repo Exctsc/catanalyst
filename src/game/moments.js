@@ -25,7 +25,7 @@ export function tradesFor(state, player, cost) {
 // In order: [{ index, turn, player, kinds: [{ kind, n?, held?, trades? }] }]. `index` is the last
 // point where that player could still have done something else: just before their
 // turn ended, also for what happened to them after it. Kinds: 'city' or 'settlement'
-// (could have been built, after these bank trades if any), 'discard' (held so many cards, and `times` 7s took n), 'road' or 'army' (lost
+// (could have been built, after these bank trades if any), 'discard' (held so many cards at the end of the turn, had so many when the 7 came, and `times` 7s took n), 'road' or 'army' (lost
 // Longest Road or Largest Army). Edits of the position are no moments.
 export function keyMoments(states, actions) {
   const found = new Map(), lastEnd = {}; // player → where they last ended a turn
@@ -56,7 +56,7 @@ export function keyMoments(states, actions) {
     }
     if (a.type === 'discard') {
       const index = lastEnd[a.player] ?? lastRoll;
-      note(index, a.player, 'discard', { n: total(a.cards), times: 1, held: total(states[index].players[a.player].resources) });
+      note(index, a.player, 'discard', { n: total(a.cards), times: 1, held: total(states[index].players[a.player].resources), had: total(before.players[a.player].resources) });
     }
     for (const [kind, holder] of [['road', 'longestRoad'], ['army', 'largestArmy']]) {
       if (before[holder] !== null && after[holder] !== before[holder]) note(lastEnd[before[holder]] ?? lastRoll, before[holder], kind);

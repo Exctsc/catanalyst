@@ -77,6 +77,20 @@ for (let seed = 1; seed <= 12; seed++) {
 check(`whole games: each of ${count} moments is true`, honest && count > 0);
 check(`whole games: some were one or two bank trades away (${traded})`, traded > 0);
 check('whole games: in the order they happened', inOrder);
+// A card that came in between the end of the turn and the 7 counts: 7 take three, 9 take four.
+{
+  let right = true, grown = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const g = playGame({ seed, diceMode: 'random' }), { states } = replay(g.options, g.actions), sum = p => Object.values(p.resources).reduce((a, b) => a + b, 0);
+    for (const m of keyMoments(states, g.actions)) for (const k of m.kinds) {
+      if (k.kind !== 'discard' || k.times > 1) continue;
+      const i = g.actions.findIndex((a, n) => n > m.index && a.type === 'discard' && a.player === m.player);
+      right &&= k.had === sum(states[i].players[m.player]) && k.n === Math.floor(k.had / 2);
+      if (k.had !== k.held) grown++;
+    }
+  }
+  check(`what was in hand when the 7 came (${grown} had more or fewer by then)`, right && grown > 3);
+}
 check(`whole games: every discarded card is in the list (${lostSeen})`, lostSeen === lostTotal && lostTotal > 0);
 check(`whole games: losing Longest Road (${roads}) and Largest Army (${armies})`, roads + armies > 0);
 // One bank trade away counts too, and says which.

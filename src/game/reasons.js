@@ -61,7 +61,8 @@ export function reasons(states, actions, player) {
     const level = states.findLastIndex((s, i) => i >= start && points(s.players[winner]) <= points(s.players[player]));
     out.push({ kind: 'end', winner, mine: pointsOf(last, player), theirs: pointsOf(last, winner), turn: level < 0 ? null : states[level].turn, index: level < 0 ? null : level });
     const { trades, missing, ...near } = lastPoint(states, actions, player, start) ?? {};
-    if (near.build) out.push(trades ? { kind: 'missed', ...near, trades } : { kind: 'short', ...near, missing });
+    // More than two cards away is no near miss: they were spent on something else.
+    if (near.build && (trades || total(missing) <= 2)) out.push(trades ? { kind: 'missed', ...near, trades } : { kind: 'short', ...near, missing });
   }
 
   const pipsAt = since.map(s => playerPips(s)[player]), waits = new Map();

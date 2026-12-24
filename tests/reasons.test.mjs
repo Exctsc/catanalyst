@@ -2,6 +2,8 @@
 import { replay, newGame, applyAction, dispatch, legalSpots, BUILD_COSTS } from '../src/game/engine.js';
 import { reasons, countedFrom } from '../src/game/reasons.js';
 import { tradesFor } from '../src/game/moments.js';
+import { finish } from '../src/game/finish.js';
+import { whatIf, playRound } from '../src/game/whatif.js';
 import { playerPips, vertexPips } from '../src/game/analysis.js';
 import { VERTEX_TO_HEXES, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { playGame } from './bot.mjs';
@@ -86,7 +88,7 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   check('the winner has nobody to compare with', none);
 
   // One point short: with just the cards it names, the last turn would have won it.
-  let short = 0, enough = true, needed = true, only9 = true, missed = 0, really = true, honestly = true;
+  let short = 0, enough = true, needed = true, only9 = true, missed = 0, really = true, honestly = true, few = true;
   for (let seed = 1; seed <= 90; seed++) {
     const g = playGame({ seed, diceMode: 'balanced' }), { states } = replay(g.options, g.actions);
     for (let player = 0; player < 4; player++) for (const s of kindOf(reasons(states, g.actions, player), 'missed')) {
@@ -98,6 +100,7 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
       // No trade at the bank would have done it, or it was not short.
       honestly &&= !tradesFor(states[s.index], player, BUILD_COSTS[s.build]);
       short++;
+      few &&= Object.values(s.missing).reduce((a, b) => a + b, 0) <= 2;
       only9 &&= points(states[s.index], player) === 9 && g.state.winner !== player;
       const at = states[s.index], cost = BUILD_COSTS[s.build], add = r => at.players[player].resources[r] + (s.missing[r] ?? 0);
       const paid = give => ({ ...at, players: at.players.map((p, i) => (i === player ? { ...p, resources: Object.fromEntries(Object.keys(p.resources).map(r => [r, give(r)])) } : p)) });
@@ -106,11 +109,52 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
       needed &&= Object.values(s.missing).every(n => n > 0) && Object.entries(s.missing).every(([r, n]) => add(r) === cost[r] && n > 0) && !g.actions.slice(s.index + 1).some((a, i) => a.type === 'endTurn' && states[s.index + 1 + i].currentPlayerIndex === player);
     }
   }
-  check(`one point short: those cards would have won it on the last turn (${short})`, short > 3 && enough);
+  check(`one point short: those cards would have won it on the last turn (${short})`, short > 1 && enough);
   check('and no trade at the bank would have brought them', honestly);
   check(`a win that was there on the last turn is named (${missed})`, missed > 1 && really);
   check('and no card it names was there already', needed);
+  check('and only when it was close: one or two cards', few);
   check('only for someone on nine points when that turn ended', only9);
+}
+
+// The winning move, where its cards came from, and what the robber could have done about it.
+{
+  const COST = { city: { ore: 3, wheat: 2 }, settlement: { brick: 1, wood: 1, wheat: 1, sheep: 1 } };
+  let ends = 0, how = true, came = 0, right = true, chances = 0, stops = 0, held = true;
+  const t0 = Date.now();
+  for (let seed = 1; seed <= 14; seed++) {
+    const g = playGame({ seed, diceMode: 'random' }), { states } = replay(g.options, g.actions), won = g.state.winner;
+    if (won === null) continue;
+    const last = g.actions.at(-1), lastOwn = g.actions.findLastIndex((a, i) => a.type === 'endTurn' && states[i].currentPlayerIndex === won);
+    for (let player = 0; player < 4; player++) {
+      const f = finish(g, states, player);
+      if (player === won) { how &&= f === null; continue; }
+      ends++;
+      how &&= f.winner === won && f.how === ({ upgradeToCity: 'city', placeSettlement: 'settlement', placeRoad: 'road', playKnight: 'army', buyDevCard: 'card' })[last.type];
+      if (f.came) {
+        came++;
+        const { index, cards, roller, total } = f.came;
+        right &&= index > lastOwn && g.actions[index].type === 'roll' && states[index].currentPlayerIndex === roller && states[index + 1].dice.total === total && Object.entries(cards).every(([r, n]) => n > 0 && n === Math.min(COST[f.how][r], states[index + 1].players[won].resources[r] - states[index].players[won].resources[r]));
+      }
+      if (!f.robber) continue;
+      chances++;
+      const { index, hexes } = f.robber;
+      stops += hexes.length;
+      held &&= states[index].currentPlayerIndex === player && index > g.actions.findLastIndex((a, i) => a.type === 'endTurn' && states[i].currentPlayerIndex === player && i < g.actions.findLastIndex((b, j) => b.type === 'endTurn' && states[j].currentPlayerIndex === player));
+      // Played out by hand on every hex it names: nobody has won by that player's next turn.
+      for (const hex of hexes) {
+        let l = whatIf(g, index);
+        if (g.actions[index].type !== 'moveRobber') l = run(l, [{ type: 'playKnight', player }]);
+        l = run(l, [{ type: 'moveRobber', player, hex }]);
+        if (l.state.robber) l = [won, 0, 1, 2, 3].map(victim => applyAction(l, { type: 'steal', player, victim })).find(x => typeof x !== 'string');
+        held &&= playRound(g, index, l, player).game.state.winner === null && hex !== states[index].robberHex && hex !== g.actions[index].hex;
+      }
+    }
+  }
+  check(`how it was won (${ends})`, how && ends > 20);
+  check(`which roll brought the cards (${came})`, right && came > 5);
+  check(`where the robber would have stopped it (${stops} hexes in ${chances} chances)`, held && chances > 5 && stops > 0);
+  console.log(`  ${Math.round((Date.now() - t0) / Math.max(1, ends))} ms each`);
 }
 
 // A set position: one player without brick, wood or sheep.

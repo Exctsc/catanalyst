@@ -1,7 +1,8 @@
 // "What if?" lines: a new game cut from any point of another one that keeps
 // getting the first game's dice, so the only thing that changed is the move.
 // All pure; the library remembers which game a line came from ({ id, at }).
-import { applyAction, branchGame, dispatch, replay } from './engine.js';
+import { applyAction, branchGame, dispatch, replay, BUILD_COSTS } from './engine.js';
+import { tradesFor } from './moments.js';
 import { vpCardCount } from './gameActions.js';
 import { VERTEX_TO_HEXES } from './gameRules.js';
 
@@ -96,18 +97,20 @@ function sinceSplit(real, realActions, mine, lineActions, at) {
 const CHOICES = ['discard', 'moveRobber', 'steal', 'placeRoad', 'placeSettlement'];
 
 // How far into the real turn's `moves` the line's turn has come. A real move it does not
-// have did not fit here. A choice made here stands for the real one of its kind.
-// -1 if the line has gone another way.
-function placeIn(moves, { moves: mine, chosen }) {
-  let place = 0;
-  for (const [k, a] of mine.entries()) {
-    const found = moves.findIndex((b, i) => i >= place && (chosen[k]
-      ? b.type === a.type && (a.type !== 'discard' || a.player === b.player)
-      : JSON.stringify(a) === JSON.stringify(b)));
-    if (chosen[k] ? found >= 0 && moves.slice(place, found).every(b => CHOICES.includes(b.type)) : found >= 0) place = found + 1;
-    else if (!chosen[k]) return -1;
+// have did not fit here, or was passed over; it can still be made by hand. A choice made
+// here stands for the real one of its kind, and a trade with the bank changes nothing
+// about where the turn is going. -1 if the line has gone another way.
+function placeIn(moves, now, k = 0, place = 0, used = []) {
+  if (k === now.moves.length) return place;
+  const a = now.moves[k], same = b => JSON.stringify(a) === JSON.stringify(b), next = (at, i) => placeIn(moves, now, k + 1, at, [...used, i]);
+  if (now.chosen[k]) {
+    const found = moves.findIndex((b, i) => i >= place && b.type === a.type && (a.type !== 'discard' || a.player === b.player));
+    return found >= 0 && moves.slice(place, found).every(b => CHOICES.includes(b.type)) ? next(found + 1, found) : next(place, -1);
   }
-  return place;
+  const found = moves.findIndex((b, i) => i >= place && same(b)), late = moves.findIndex((b, i) => i < place && !used.includes(i) && same(b));
+  const on = found >= 0 ? next(found + 1, found) : -1;
+  if (on >= 0) return on;
+  return late >= 0 ? next(place, late) : a.type === 'bankTrade' ? next(place, -1) : -1;
 }
 
 // The real moves still to come in a turn, up to where the real game was edited by hand.
@@ -121,12 +124,17 @@ function restOfTurn(then, now, state) {
   return actions.length ? actions : null;
 }
 
-// Play real moves on a line. One that is not possible here is left out. Returns the
-// game, the moves `done`, those `skipped` as { action, why }, and what it is `stuck` on,
-// in words: a choice the real moves don't answer (null if they came to their end).
+const BUILDING = { upgradeToCity: 'city', placeSettlement: 'settlement' };
+
+// Play real moves on a line. One that is not possible here is left out, but a settlement
+// or city that one or two trades with the bank still pay for is built: nobody lets a
+// point go for that. Returns the game, the moves `done`, those `skipped` as { action,
+// why }, those trades as `traded` { player, kind, trades, actions }, and what it is
+// `stuck` on, in words: a choice the real moves don't answer (null if they came to
+// their end).
 export function playReal(line, actions) {
   let game = line;
-  const done = [], skipped = [];
+  const done = [], skipped = [], traded = [];
   // Rolling or ending the turn too early changes nothing, and gives no reason.
   const refused = (state, a) => { const next = dispatch(state, a); return typeof next === 'string' ? next : next === state ? 'Not now' : null; };
   for (let i = 0; i < actions.length && game.state.winner === null; i++) {
@@ -134,13 +142,23 @@ export function playReal(line, actions) {
     const answer = actions[i].type === 'proposeTrade' && actions[i + 1]?.type === 'acceptTrade' ? actions[i + 1] : null;
     const why = refused(game.state, actions[i]) ?? (answer && refused(dispatch(game.state, actions[i]), answer));
     if (!why) { game = applyAction(game, actions[i]); done.push(actions[i]); continue; }
+    const kind = BUILDING[actions[i].type], { player } = actions[i];
+    const trades = (kind && !waiting(game.state) && game.state.dice && player === game.state.currentPlayerIndex && tradesFor(game.state, player, BUILD_COSTS[kind])) || [];
+    const swaps = trades.map(({ give, get }) => ({ type: 'bankTrade', player, give, receive: get }));
+    const paid = swaps.reduce((g, a) => (typeof g === 'string' ? g : applyAction(g, a)), game);
+    if (swaps.length && typeof paid !== 'string' && !refused(paid.state, actions[i])) {
+      game = applyAction(paid, actions[i]);
+      done.push(...swaps, actions[i]);
+      traded.push({ player, kind, trades, actions: swaps });
+      continue;
+    }
     // Only another answer to the same question will do: a road paid for later is no free road.
     const answers = actions.slice(i + 1), over = answers.findIndex(a => !CHOICES.includes(a.type));
-    if (waiting(game.state) && (game.state.roadBuilding || answers.slice(0, over < 0 ? undefined : over).every(a => refused(game.state, a)))) return { game, done, skipped, stuck: choice(game.state) };
+    if (waiting(game.state) && (game.state.roadBuilding || answers.slice(0, over < 0 ? undefined : over).every(a => refused(game.state, a)))) return { game, done, skipped, traded, stuck: choice(game.state) };
     skipped.push({ action: actions[i], why });
     if (answer) skipped.push({ action: actions[++i], why });
   }
-  return { game, done, skipped, stuck: null };
+  return { game, done, skipped, traded, stuck: null };
 }
 
 // Everyone's real moves on a line cut from `parent` at `at`, up to `player`'s next turn,
@@ -148,12 +166,12 @@ export function playReal(line, actions) {
 export function playRound(parent, at, line, player) {
   const then = turnsAfter(replay(parent.options, parent.actions).states, parent.actions, at);
   const passed = turnsAfter(replay(line.options, line.actions).states, line.actions, at);
-  const out = { game: line, done: [], skipped: [], stuck: null };
+  const out = { game: line, done: [], skipped: [], traded: [], stuck: null };
   for (let n = passed.length - 1, now = passed[n]; ; n++, now = { moves: [], chosen: [] }) {
     const actions = restOfTurn(then[n], now, out.game.state);
     if (!actions) return out;
-    const { game, done, skipped, stuck } = playReal(out.game, actions);
-    Object.assign(out, { game, stuck, done: [...out.done, ...done], skipped: [...out.skipped, ...skipped] });
+    const { game, done, skipped, traded, stuck } = playReal(out.game, actions);
+    Object.assign(out, { game, stuck, done: [...out.done, ...done], skipped: [...out.skipped, ...skipped], traded: [...out.traded, ...traded] });
     const over = n < then.length - 1 && done.at(-1) === then[n].moves.at(-1);
     if (stuck || !over || game.state.winner !== null || game.state.currentPlayerIndex === player) return out;
   }
@@ -163,6 +181,12 @@ const NAMES = {
   bankTrade: a => `trade of ${a.give} for ${a.receive}`, proposeTrade: () => 'trade', placeRoad: () => 'road', placeSettlement: () => 'settlement',
   upgradeToCity: () => 'city', buyDevCard: () => 'dev card', playKnight: () => 'knight', playMonopoly: () => 'Monopoly', playYearOfPlenty: () => 'Year of Plenty', playRoadBuilding: () => 'Road Building',
 };
+
+// The trades made to still build, in one line; null if there were none.
+export function tradedFor(traded, players) {
+  const all = traded.map(({ player, kind, trades }) => `${players[player].name} traded ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}, to still build the ${kind}.`);
+  return all.join(' ') || null;
+}
 
 // The skipped moves in one line, for whoever pressed; null if none is worth a word.
 export function leftOut(skipped, players) {
