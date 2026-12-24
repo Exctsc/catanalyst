@@ -82,6 +82,7 @@ export default function App() {
     setGames(list => [{ id, name, game, parent }, ...list])
     setCurrentId(id)
     setScreen('game')
+    return id
   }
 
   // A #game=<code> link holds a whole game and the moment to open it at. The
@@ -91,11 +92,18 @@ export default function App() {
     stopHosting()
     leaveGuest()
     if (typeof shared === 'string') { setImportError(shared); setScreen('home'); return }
-    const { name, game, at } = shared
-    // The same link twice opens the same saved game, unless it was played on.
-    const same = games.find(g => !g.parent && JSON.stringify([g.game.options, g.game.actions]) === JSON.stringify([game.options, game.actions]))
-    const id = same?.id ?? `${Date.now()}-${games.length}`
-    if (!same) setGames(list => [{ id, name, game }, ...list])
+    // The same link twice opens the same saved games, unless they were played on.
+    const added = []
+    const keep = ({ name, game }, parent) => {
+      const same = games.find(g => g.parent?.id === parent?.id && JSON.stringify([g.game.options, g.game.actions]) === JSON.stringify([game.options, game.actions]))
+      if (same) return same.id
+      const id = `${Date.now()}-${games.length + added.length}`
+      added.unshift({ id, name, game, parent })
+      return id
+    }
+    const { at, real } = shared
+    const id = keep(shared, real ? { id: keep(real), at: real.at } : undefined)
+    setGames(list => [...added, ...list])
     setCurrentId(id)
     setOpenAt({ id, at })
     setScreen('game')
@@ -112,15 +120,20 @@ export default function App() {
     return () => window.removeEventListener('hashchange', read)
   }, [])
 
-  // The link that opens the current game after `at` moves, or null if it is too long.
+  // The link that opens the current game after `at` moves, or null if it is too
+  // long. A what-if line brings its real game along, to compare the two.
   async function shareCurrent(at) {
-    const code = await encodeShare({ name: current.name, game: current.game, at })
+    const origin = current.parent && games.find(g => g.id === current.parent.id)
+    const code = await encodeShare({ name: current.name, game: current.game, at, real: origin ? { ...origin, at: current.parent.at } : null })
     return code && shareLink(code, window.location.origin + window.location.pathname)
   }
 
-  function startGame({ board, diceMode, diceQueue, twist }) {
+  // `editing` opens the new game in the position editor.
+  const [editFirst, setEditFirst] = useState(null) // id of a game to open that way
+  function startGame({ board, diceMode, diceQueue, twist, editing = false }) {
     const title = { pips: 'Flip the pips', hexes: 'Flip the hexes' }[twist] ?? 'Game'
-    addGame(`${title} · ${stamp()}`, newGame({ seed: randomSeed(), board, diceMode, diceQueue, ...(twist ? { twist } : {}) }))
+    const id = addGame(`${title} · ${stamp()}`, newGame({ seed: randomSeed(), board, diceMode, diceQueue, ...(twist ? { twist } : {}) }))
+    setEditFirst(editing ? id : null)
   }
 
   function saveGame(id, game) {
@@ -194,6 +207,7 @@ export default function App() {
     stopHosting()
     leaveGuest()
     setOpenAt(null)
+    setEditFirst(null)
     setScreen('home')
   }
 
@@ -267,6 +281,7 @@ export default function App() {
       <GameScreen
         key={openAt?.id === current.id ? `${current.id} at ${openAt.at}` : current.id}
         startAt={openAt?.id === current.id ? openAt.at : null}
+        startEditing={editFirst === current.id}
         game={current.game} setGame={setGame} online={online} onShare={shareCurrent}
         parent={current.parent ? { game: origin?.game, at: current.parent.at } : null}
         onWhatIf={(at, fresh) => branch(current, at, fresh)}

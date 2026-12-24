@@ -83,6 +83,14 @@ export function turnStarts(states) {
   return starts;
 }
 
+// Where the replay stops: after every action, except that one visit to the
+// position editor (a run of edits up to its "resume") is a single step.
+export function replayStops(actions) {
+  const isEdit = a => a?.type === 'sandbox';
+  const inside = i => isEdit(actions[i - 1]) && actions[i - 1].edit.op !== 'resume' && isEdit(actions[i]);
+  return Array.from({ length: actions.length + 1 }, (_, i) => i).filter(i => !inside(i));
+}
+
 // A new game that shares the first `index` actions with `game` and continues
 // from there. The original record is not touched.
 export function branchGame(game, index) {

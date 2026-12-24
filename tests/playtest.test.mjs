@@ -1,9 +1,9 @@
 // Bugs found by playtesting the live site on 2026-12-24.
 import { isDeepStrictEqual } from 'node:util';
 import { createGame } from '../src/game/gameState.js';
-import { dispatch, newGame, applyAction, undo } from '../src/game/engine.js';
+import { dispatch, newGame, applyAction, undo, replayStops } from '../src/game/engine.js';
 import { collectResources } from '../src/game/gameActions.js';
-import { handProblem, draftEdits } from '../src/game/sandbox.js';
+import { handProblem, draftEdits, clickEdit } from '../src/game/sandbox.js';
 import { exportGame, importGame, parseLibrary, serializeLibrary } from '../src/game/saveFile.js';
 import { VERTICES, VERTEX_ADJACENCY, VERTEX_TO_HEXES, EDGES, HEX_TO_VERTICES, DEFAULT_BOARD, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { whatIf } from '../src/game/whatif.js';
@@ -102,6 +102,44 @@ const line = whatIf(real, 40);
 check('undo stops where a what-if line begins', undo(line, 41) === null);
 const rolledBack = undo(applyAction(real.actions.slice(0, 16).reduce(applyAction, newGame(real.options)), { type: 'roll' }));
 check('rolling again after undo gives the same roll', isDeepStrictEqual(applyAction(rolledBack, { type: 'roll' }).state.dice, applyAction(real.actions.slice(0, 16).reduce(applyAction, newGame(real.options)), { type: 'roll' }).state.dice));
+
+// --- replay treats one visit to the editor as one step
+{
+  const edit = op => ({ type: 'sandbox', edit: { op } });
+  const moves = [{ type: 'roll' }, edit('setRoad'), edit('setHand'), edit('resume'), { type: 'endTurn' }, edit('setHand'), edit('resume'), edit('setTurn'), edit('resume'), { type: 'roll' }, edit('setRoad')];
+  check('replay stops: an edit is one step', isDeepStrictEqual(replayStops(moves), [0, 1, 4, 5, 7, 9, 10, 11]));
+  check('replay stops: no edits, every action', isDeepStrictEqual(replayStops([{ type: 'roll' }, { type: 'endTurn' }]), [0, 1, 2]));
+  check('replay stops: an empty game has one', isDeepStrictEqual(replayStops([]), [0]));
+}
+
+// --- players can be named, and the name is part of the game
+{
+  const setName = (g, name) => applyAction(g, { type: 'sandbox', edit: { op: 'setName', player: 0, name } });
+  const g = setName(newGame({ seed: 1 }), '  Table four  ');
+  check('a player can be named', g.state.players[0].name === 'Table four');
+  check('the log uses the name', applyAction(g, { type: 'placeSettlement', player: 0, vertex: 20 }).state.log.at(-1).text.startsWith('Table four built'));
+  const bad = name => typeof setName(g, name) === 'string';
+  check('no name, a very long one or a non-text one is refused', bad('   ') && bad('x'.repeat(21)) && bad(7));
+  check('two players cannot share a name', bad('Player 2'));
+}
+
+// --- one tool builds everything: a corner goes settlement, city, clear; an edge goes road, clear
+{
+  let g = newGame({ seed: 1 });
+  const click = (spot, tool = 'build', player = 1) => {
+    const edit = clickEdit(g.state, { player, tool }, spot);
+    if (edit) g = applyAction(g, { type: 'sandbox', edit });
+    const p = g.state.players[player];
+    return `${p.settlements.length} ${p.cities.length} ${p.roads.length}`;
+  };
+  check('build tool: settlement, city, clear', isDeepStrictEqual([1, 2, 3, 4].map(() => click({ vertex: 9 })), ['1 0 0', '0 1 0', '0 0 0', '1 0 0']));
+  check('build tool: road, clear, road', isDeepStrictEqual([1, 2, 3].map(() => click({ edge: 4 })), ['1 0 1', '1 0 0', '1 0 1']));
+  click({ vertex: 9 }, 'build', 2);
+  check('build tool: taking over another player\'s corner starts at a settlement', g.state.players[2].settlements.length === 1 && g.state.players[1].settlements.length === 0);
+  check('remove tool clears any player\'s piece', click({ edge: 4 }, 'remove', 3) && g.state.players[1].roads.length === 0);
+  check('robber tool moves the robber and ignores corners', clickEdit(g.state, { player: 0, tool: 'robber' }, { hex: 3 }).op === 'setRobber' && clickEdit(g.state, { player: 0, tool: 'robber' }, { vertex: 3 }) === null);
+  check('build tool leaves the robber alone', clickEdit(g.state, { player: 0, tool: 'build' }, { hex: 3 }) === null);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

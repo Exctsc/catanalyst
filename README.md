@@ -40,6 +40,15 @@ have had analysis boards for decades. Catan players have screenshots.
 
 ## Features
 
+- **What if, on the same dice**: open any moment of a finished game, play a different move, and
+  the rest of the game's real rolls keep coming. The sidebar scores the new line against the
+  real game, and "See both boards" puts the two side by side with the new pieces ringed.
+  Pick "New dice" instead to see the same spot with fresh luck.
+- **Links that hold a moment**: Share copies a link to the whole game, opened at the exact move
+  on screen. Whoever opens it can step through it or try their own move. The game is packed into
+  the link itself (well under 1,000 characters for a full game), so nothing is uploaded.
+- **Flip the pips, Flip the hexes**: two ways to practise settling. Place on the hexes and then
+  the numbers are dealt, or place on the numbers and then the land is dealt.
 - **Full base-game rules**: snake-order setup, production, robber (discard, move, steal),
   bank and port trades, player-to-player trades, all five development cards, Largest
   Army, Longest Road (with opponents' settlements breaking roads), supply limits
@@ -68,11 +77,12 @@ have had analysis boards for decades. Catan players have screenshots.
   `?board=<code>` opens it.
 - **Dice modes**: Random, Balanced (a 36-combination deck, reshuffled when it runs low),
   or Scripted (type the rolls in advance, like `6 8 3+4`, and edit the queue mid-game).
-- **Sandbox**: from any moment, place or remove pieces for any player, set hands, dev
+- **Undo**: take back moves one at a time, dice included.
+- **Edit position**: from any moment, place or remove pieces for any player, set hands, dev
   cards and knights, move the robber, and pick whose turn it is. Then resume normal rules
   from that position.
-- **Replay and branching**: step through every action, jump to any turn, and "play from
-  here" to branch a new game while the original stays intact.
+- **Replay**: step through every action with the last and next move named, or jump to any turn.
+  On a phone the controls sit under the board.
 - **Save, load, export**: games autosave in the browser; export a game as `.json` (seed +
   board + actions) to move it to another browser or send it to someone, and open it there.
   Imports are fully replayed and validated.
@@ -128,7 +138,7 @@ and join links work).
   steals, the dev deck shuffle, random boards) comes from a counter-based seeded PRNG whose
   seed and position live in game state. A game is just `{ options, actions }`, which is what
   makes replay, branching, autosave and export cheap and exact.
-- **Tests**: 34 Node suites (`tests/*.test.mjs`, about 710 assertions). These include a
+- **Tests**: 38 Node suites (`tests/*.test.mjs`, about 870 assertions). These include a
   scripted bot that plays complete games, which must replay to a deep-equal state.
 - The SVG board sits inside a CSS-transformed viewport, so hit-testing stays exact at
   any zoom.

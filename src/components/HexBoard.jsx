@@ -42,8 +42,10 @@ function HiddenLand({ x, y }) {
   return <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={24} fontWeight="bold" fill="#fff" fillOpacity={0.75} pointerEvents="none">?</text>;
 }
 
-// One hex on its own at any size, for the small pictures on buttons.
-export function Hex({ x, y, size, terrain, number, numberHidden = false }) {
+// One hex on its own at any size, for the small pictures on buttons. Without a
+// number the terrain's picture fills it.
+export function Hex({ x, y, size, terrain, number = null, numberHidden = false }) {
+  const bare = number === null && !numberHidden;
   const points = Array.from({ length: 6 }, (_, k) => {
     const a = Math.PI / 6 + (k * Math.PI) / 3;
     return `${50 * Math.cos(a)},${50 * Math.sin(a)}`;
@@ -51,13 +53,14 @@ export function Hex({ x, y, size, terrain, number, numberHidden = false }) {
   return (
     <g transform={`translate(${x},${y}) scale(${size / 50})`}>
       <polygon points={points} fill={RESOURCE_COLORS[terrain]} stroke="#15181f" strokeWidth={3} />
-      {terrain === HIDDEN_TILE ? <HiddenLand x={0} y={ART_Y - 1} /> : <TerrainArt terrain={terrain} x={0} y={ART_Y} scale={1.2} />}
-      {numberHidden ? <HiddenToken cx={0} cy={TOKEN_Y} /> : <Token cx={0} cy={TOKEN_Y} number={number} />}
+      {terrain === HIDDEN_TILE ? <HiddenLand x={0} y={ART_Y - 1} /> : <TerrainArt terrain={terrain} x={0} y={bare ? 0 : ART_Y} scale={bare ? 1.8 : 1.2} />}
+      {numberHidden && <HiddenToken cx={0} cy={TOKEN_Y} />}
+      {number !== null && !numberHidden && <Token cx={0} cy={TOKEN_Y} number={number} />}
     </g>
   );
 }
 
-function Token({ cx, cy, number }) {
+export function Token({ cx, cy, number }) {
   const pips = 6 - Math.abs(7 - number);
   const isRed = number === 6 || number === 8;
   const color = isRed ? '#CC0000' : '#3B1F0E';
@@ -179,7 +182,7 @@ const VB_H = BOARD_HEIGHT;
 const VB_MIN_X = BOARD_MIN_X;
 const VB_MIN_Y = BOARD_MIN_Y;
 
-export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, mark = null, selectedHex = null, selectedPort = null }) {
+export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, marks = [], selectedHex = null, selectedPort = null }) {
   const settlementMap = new Map(placements.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
   const roadMap = new Map(roads.map(({ edgeIndex, colour }) => [edgeIndex, colour]));
   const cityMap = new Map(cities.map(({ intersectionIndex, colour }) => [intersectionIndex, colour]));
@@ -267,7 +270,19 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           pointerEvents="none"
         />
       ))}
-      {mark && <circle className="g-spot" cx={mark.x} cy={mark.y} r={21} fill="none" stroke="#fff" strokeWidth={4} pointerEvents="none" />}
+      {/* Rings round pieces to notice: { vertex }, { edge } or { hex } (the robber). */}
+      {marks.map(({ vertex, edge, hex }) => {
+        const [a, b] = edge !== undefined ? EDGES[edge].map(v => VERTICES[v]) : [];
+        const { x, y } = vertex !== undefined ? VERTICES[vertex]
+          : a ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+            : { x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy + (board.numbers[hex] !== null ? ART_Y + 2 : 0) };
+        return (
+          <g key={`${x},${y}`} fill="none" pointerEvents="none">
+            <circle cx={x} cy={y} r={17} stroke="#15181f" strokeWidth={7} />
+            <circle cx={x} cy={y} r={17} stroke="#fff" strokeWidth={4} />
+          </g>
+        );
+      })}
       {/* Analysis overlay: pip value at each open intersection. Never clickable. */}
       {pipLabels && pipLabels.map(({ vertex, pips }) => (
         <g key={`pip-${vertex}`} pointerEvents="none">

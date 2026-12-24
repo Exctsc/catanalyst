@@ -89,6 +89,16 @@ function setTurn(state, { player, rolled }) {
   };
 }
 
+export const NAME_MAX = 20;
+
+function setName(state, { player, name }) {
+  if (!isIndex(player, state.players.length)) return 'Invalid player';
+  const clean = typeof name === 'string' ? name.trim() : '';
+  if (!clean || clean.length > NAME_MAX) return `A name is 1 to ${NAME_MAX} characters`;
+  if (state.players.some((p, i) => i !== player && p.name === clean)) return `Another player is already called ${clean}`;
+  return mapPlayer(state, player, p => ({ ...p, name: clean }));
+}
+
 // Back to normal rules: play phase, nothing pending, the bank holds whatever
 // the hands do not, and awards / VP / winner reflect the edited position. A
 // board still hidden by a twist is dealt now; the hands stay as they were typed.
@@ -105,13 +115,29 @@ function resume(state) {
   };
 }
 
-const OPS = { setBuilding, setRoad, setHand, setDevCards, setKnights, setRobber, setTurn, resume };
+const OPS = { setBuilding, setRoad, setHand, setDevCards, setKnights, setRobber, setTurn, setName, resume };
 
 export function sandboxEdit(state, edit) {
   const op = edit && OPS[edit.op];
   if (!op) return `Unknown sandbox edit: ${edit && edit.op}`;
   const next = op(state, edit);
   return typeof next === 'string' ? next : withPublicVP(next);
+}
+
+// The edit a click on the board means in the position editor, or null for none.
+// With the build tool the same corner goes settlement, city, clear, and the same
+// edge road, clear, so a position is built without changing tools.
+export function clickEdit(state, { player, tool }, { vertex, edge, hex }) {
+  if (hex !== undefined) return tool === 'robber' ? { op: 'setRobber', hex } : null;
+  if (tool === 'robber') return null;
+  const remove = tool === 'remove', p = state.players[player];
+  if (edge !== undefined) {
+    const gone = remove || p.roads.some(r => r.edgeIndex === edge);
+    return { op: 'setRoad', edge, player: gone ? null : player };
+  }
+  const has = list => list.some(b => b.intersectionIndex === vertex);
+  if (remove || has(p.cities)) return { op: 'setBuilding', vertex, player: null, kind: null };
+  return { op: 'setBuilding', vertex, player, kind: has(p.settlements) ? 'city' : 'settlement' };
 }
 
 // Why a hand can't be dealt from the 19 cards of each kind, or null if it can.
@@ -126,10 +152,11 @@ export function handProblem(state, player, resources) {
 }
 
 // The edits needed to make a player match what was typed in the editor.
-// `draft` holds only the fields that were touched: { hand, dev, knights }.
-export function draftEdits(state, player, { hand, dev, knights }) {
+// `draft` holds only the fields that were touched: { name, hand, dev, knights }.
+export function draftEdits(state, player, { name, hand, dev, knights }) {
   const p = state.players[player];
   const edits = [];
+  if (name !== undefined && name.trim() && name.trim() !== p.name) edits.push({ op: 'setName', player, name: name.trim() });
   if (hand && RES.some(r => hand[r] !== p.resources[r])) edits.push({ op: 'setHand', player, resources: hand });
   if (dev && DEV_TYPES.some(t => (dev[t] ?? 0) !== p.devCards.filter(c => c.type === t).length)) edits.push({ op: 'setDevCards', player, counts: dev });
   if (knights !== undefined && knights !== p.knightsPlayed) edits.push({ op: 'setKnights', player, count: knights });

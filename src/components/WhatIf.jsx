@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { boardPieces } from '../game/gameState'
-import { EDGES, VERTICES, HEX_CENTERS } from '../game/gameRules'
+import { piecesOnlyIn } from '../game/whatif'
 import HexBoard from './HexBoard'
 import { Die } from './BoardArt'
 
 // A pair of dice; no value draws a question mark instead of pips.
-function DicePair({ dice, size = 26 }) {
+export function DicePair({ dice, size = 26 }) {
   return (
     <svg viewBox="-24 -12 48 24" width={size * 2} height={size} aria-hidden="true">
       <Die value={dice?.die1} x={-11} r={10} />
@@ -102,28 +102,17 @@ export function WhatIfPanel({ cmp, onCompare, onRetry, onParent }) {
   )
 }
 
-// Where an action happened, so both boards can point at the move that changed.
-function spotOf(action) {
-  if (!action) return null
-  if (Number.isInteger(action.vertex)) return VERTICES[action.vertex]
-  if (Number.isInteger(action.hex)) return { x: HEX_CENTERS[action.hex].cx, y: HEX_CENTERS[action.hex].cy }
-  if (Number.isInteger(action.edge)) {
-    const [a, b] = EDGES[action.edge].map(v => VERTICES[v])
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-  }
-  return null
-}
-
-function Side({ title, state, rows, against, mark }) {
+// One board with its score; every piece the other board doesn't have is ringed.
+function Side({ title, state, rows, against, other }) {
   return (
     <section className="g-both-side" aria-label={title}>
       <h2>{title}{state.winner !== null && <span> · 🏆 {state.players[state.winner].name}</span>}</h2>
-      <div className="g-both-board"><HexBoard board={state.board} hidden={state.hidden} robberHex={state.robberHex} mark={mark} {...boardPieces(state)} /></div>
+      <div className="g-both-board"><HexBoard board={state.board} hidden={state.hidden} robberHex={state.robberHex} marks={piecesOnlyIn(state, other)} {...boardPieces(state)} /></div>
       <div className="g-both-score">
         {rows.map((r, i) => (
           <div key={i} style={{ borderColor: state.players[i].colour }}>
             <span className="g-both-vp">{r.vp}<small> VP</small>{against && r.vp !== against[i].vp && <Change real={against[i].vp} line={r.vp} />}</span>
-            <span>🃏 {r.cards}</span>
+            <span>{state.longestRoad === i && <b title="Longest Road">🛣️ </b>}{state.largestArmy === i && <b title="Largest Army">⚔️ </b>}🃏 {r.cards}</span>
           </div>
         ))}
       </div>
@@ -142,8 +131,8 @@ export function CompareBoards({ cmp, onClose }) {
         <button className="g-btn g-btn-primary" onClick={onClose}>Back to the game</button>
       </header>
       <div className="g-both-boards">
-        <Side title="Real game" state={step.real} rows={step.rows.map(r => r.real)} mark={spotOf(cmp.split?.realAction)} />
-        <Side title="What if" state={step.line} rows={step.rows.map(r => r.line)} against={step.rows.map(r => r.real)} mark={spotOf(cmp.split?.lineAction)} />
+        <Side title="Real game" state={step.real} rows={step.rows.map(r => r.real)} other={step.line} />
+        <Side title="What if" state={step.line} rows={step.rows.map(r => r.line)} against={step.rows.map(r => r.real)} other={step.real} />
       </div>
       <footer className="g-both-foot">
         <button className="g-btn" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label="One roll back">◀</button>

@@ -309,7 +309,42 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 
 ---
 
+## Added 2026-12-24 (branch `rival-study-and-flip-modes`)
+
+- **What if** (`src/game/whatif.js`, `WhatIf.jsx`): a line is an ordinary game that starts with the
+  parent's first `at` actions and then `setDiceLine` (the parent's later rolls) or `freshLuck` (a new
+  seed). While a dice line lasts, `drawDice` still makes the game's own draw and throws it away, so
+  the rng moves exactly as it did in the parent: repeat the same moves and you get the same steals and
+  the same dev cards. The library entry's `parent` is now `{ id, at }`.
+- **Flip modes** (`src/game/twist.js`): `options.twist` is `'pips'` or `'hexes'`. While hidden,
+  `state.board` has `null` numbers or `'hidden'` tiles and `state.hidden` holds the loose pieces in
+  sorted order. The last setup road deals them from the game's rng.
+- **Share links** (`src/game/shareLink.js`): `#game=<code>`, a compact text form of the game, deflated
+  and base64url. It is in the hash, so the host's logs never see it. Any move the compact letters can't
+  say exactly is written as JSON, so a link never changes a game.
+- **Rules version** (`RULES` in `gameState.js`, `options.rules`): files with no number replay under
+  rules 1, so games saved before this branch still replay move for move. Bump it whenever a rule changes
+  what an old action list would do.
+- **Undo** drops the last action. It is off online and while editing, and a what-if line can't undo past
+  the moment it was cut at.
+
 ## Assumptions
+
+**Rival study run (2026-12-24)**
+- **You can only win on your own turn** (official rule). A player who reaches 10 on someone else's turn,
+  for example when a road is broken, wins at the start of their own turn if they still have it.
+- **Short bank**: when a roll owes more of a resource than the bank holds, nobody gets that resource,
+  unless only one player is owed, who takes what is left (official rule). Before, seat order decided.
+- **Same dice covers every random thing it can**: rolls always match. Steals and dev cards match only
+  until the line does something different, because after that the hands and the deck are different.
+- **When the real rolls run out**, a same-dice line goes on with its own dice.
+- **Flip modes keep ports and the desert in sight.** The desert is the only hex with no number, so in
+  Flip the hexes the numbers already give it away. The desert does not move.
+- **Flip the pips on a balanced board deals a balanced board** (no touching 6/8, no touching equal
+  numbers). On a random board the deal is random too.
+- **Flip the hexes pays starting cards after the deal**, for each player's second settlement.
+- **Leaving Edit position during a flipped setup deals the board** and keeps the hands as typed.
+- **Hands typed in Edit position can't ask for more than the 19 cards of a resource that exist.**
 
 **Finish run (2026-11-08)**
 - **Turn counter = round number.** `turn` starts at 1 when play begins and advances each time play wraps back to Player 1; setup is not counted (the header shows "Setup" instead). The log marks each new round with `Turn N — …`.
@@ -320,7 +355,7 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Scripted dice**: a scripted total becomes a fixed pair (`max(1, t−6)` + rest, e.g. 9 → 3+6); an exact pair is typed `3+4`. The queue can be replaced at any time, and the edit is a recorded action so replays match.
 - **Sandbox resume always lands in play phase** (setup counters are dropped), clears any pending robber / trade / Road Building step, sets each bank pile to 19 minus what the hands hold, and recomputes Largest Army, Longest Road, VP and the winner from scratch. A sandbox "has rolled" turn has no dice values; the tray shows "rolled". Sandbox placement ignores costs, placement rules and supply limits.
 - **Sandbox dev cards** come out of the draw pile when it has that type; removed ones go to the bottom of the pile, so the next draw is unaffected.
-- **Replay steps are actions, not turns.** "Jump to" lands on the first state of a turn. "Play from here" adds the branch as a new game and leaves the original as it was.
+- **Replay steps are actions, not turns.** "Jump to" lands on the first state of a turn. "Same dice" and "New dice" (once "Play from here") add the line as a new game and leave the original as it was.
 - **Autosave covers every game in the session** (branches and imports included). A reload lands on Home with the list rather than reopening a game, so `?board=` links still open the editor. A saved entry that no longer replays is dropped instead of breaking the rest.
 - **Export/import format**: `{ format: 'catanalyst-game', version: 1, name, options: { seed, board, diceMode, diceQueue }, actions }`. Import fully replays the actions, so an illegal move is rejected with the failing action named.
 - **Analysis numbers**: pip totals are structural (the robber is ignored), while "expected cards per roll" skips the robbed hex and ignores bank shortages. Income is attributed by the action that caused each hand change; spending on builds, cards given in trades and sandbox edits are not counted.

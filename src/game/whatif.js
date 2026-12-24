@@ -54,9 +54,25 @@ export function moveText(states, actions, i) {
   return states[i + 1].log[states[i].log.length]?.text ?? null;
 }
 
+// What stands on board `a` and not on board `b`, as { vertex }, { edge } or
+// { hex } (the robber): the same spot counts only for the same player and piece.
+export function piecesOnlyIn(a, b) {
+  const found = a.players.flatMap((p, i) => {
+    const missing = (kind, id) => p[kind].map(x => x[id]).filter(at => !b.players[i][kind].some(x => x[id] === at));
+    return [
+      ...missing('settlements', 'intersectionIndex').map(vertex => ({ vertex })),
+      ...missing('cities', 'intersectionIndex').map(vertex => ({ vertex })),
+      ...missing('roads', 'edgeIndex').map(edge => ({ edge })),
+    ];
+  });
+  return a.robberHex === b.robberHex || a.robberHex === null ? found : [...found, { hex: a.robberHex }];
+}
+
 // `line` was cut from `parent` after `at` actions. Lines the two games up by
 // number of rolls since the cut: the line as it stands, and the real game at
-// the end of the same roll's turn. Null if `parent` is not where it came from.
+// the end of the same roll's turn. A line that has only repeated the real moves
+// so far is put against the very same moment instead, so it starts out level.
+// Null if `parent` is not where it came from.
 export function compareLines(parent, at, line) {
   if (!canCut(parent, at) || JSON.stringify(parent.actions.slice(0, at)) !== JSON.stringify(line.actions.slice(0, at))
     || JSON.stringify(parent.options) !== JSON.stringify(line.options)) return null;
@@ -65,20 +81,22 @@ export function compareLines(parent, at, line) {
   const rollsOf = (states, actions) => actions.map((_, i) => i).filter(i => i >= at && isRoll(states, actions, i));
   const realRolls = rollsOf(real, parent.actions), lineRolls = rollsOf(mine, line.actions);
   const rolled = lineRolls.length;
+  const moves = line.actions.map((a, i) => [a, i]).filter(([a, i]) => i >= at && a.type !== 'setDiceLine' && a.type !== 'freshLuck');
+  const firstNew = moves.findIndex(([a], n) => JSON.stringify(a) !== JSON.stringify(parent.actions[at + n]));
   // Step k: both games after k rolls, each at the end of that roll's turn.
   const steps = Array.from({ length: rolled + 1 }, (_, k) => {
-    const r = real[realRolls[k] ?? parent.actions.length], l = k === rolled ? line.state : mine[lineRolls[k]];
+    const last = k === rolled;
+    const r = last && firstNew < 0 ? real[at + moves.length] : real[realRolls[k] ?? parent.actions.length];
+    const l = last ? line.state : mine[lineRolls[k]];
     return {
       dice: k === 0 ? null : mine[lineRolls[k - 1] + 1].dice,
       real: r, line: l, rows: l.players.map((_, i) => ({ real: row(r, i), line: row(l, i) })),
     };
   });
 
-  const moves = line.actions.map((a, i) => [a, i]).filter(([a, i]) => i >= at && a.type !== 'setDiceLine' && a.type !== 'freshLuck');
-  const k = moves.findIndex(([a], n) => JSON.stringify(a) !== JSON.stringify(parent.actions[at + n]));
-  const split = k >= 0 && at + k < parent.actions.length ? {
-    real: moveText(real, parent.actions, at + k), realAction: parent.actions[at + k],
-    line: moveText(mine, line.actions, moves[k][1]), lineAction: moves[k][0],
+  const split = firstNew >= 0 && at + firstNew < parent.actions.length ? {
+    real: moveText(real, parent.actions, at + firstNew), realAction: parent.actions[at + firstNew],
+    line: moveText(mine, line.actions, moves[firstNew][1]), lineAction: moves[firstNew][0],
   } : null;
 
   return {

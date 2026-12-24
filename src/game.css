@@ -62,7 +62,6 @@
 .g-header .g-phase {
   font-size: 15px;
   color: var(--g-text-dim);
-  text-transform: capitalize;
 }
 .g-header-right {
   margin-left: auto;
@@ -537,7 +536,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  text-transform: capitalize;
 }
 .g-field select,
 .g-field input[type='text'] {
@@ -1117,12 +1115,48 @@ a.g-btn {
   .g-home-card .g-side-section { padding: 14px; font-size: 15.5px; }
   .g-home-card .g-side-section strong { font-size: 18px; }
   .g-home-card .g-btn { font-size: 15.5px; padding: 10px 14px; }
+  .g-home-top { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
+  .g-home-board { flex: none; width: 210px; align-self: center; }
   .g-home-card h1 { font-size: 32px; }
   .g-field select, .g-field input[type='text'] { min-width: 0; width: 100%; }
   .g-home-card .g-field select, .g-home-card .g-field input[type='text'] { font-size: 16px; }
   .g-game-row { flex-wrap: wrap; }
   .g-game-name { flex-basis: 100%; }
 }
+
+/* ---------- Big board: one position, everyone's cards ---------- */
+.g-show-main { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; padding: 14px; }
+.g-show-players { flex: 0 0 clamp(300px, 27vw, 480px); display: flex; flex-direction: column; gap: 10px; }
+.g-show-players section { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 8px 14px; border-left: 10px solid; border-radius: 10px; background: var(--g-panel); }
+.g-show-players .g-show-now { background: #3a3220; }
+.g-show-players h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: clamp(18px, 1.7vw, 30px); color: var(--g-text); }
+.g-show-players h2 b { margin-left: auto; white-space: nowrap; color: var(--g-accent); }
+.g-show-players h2 small { font-size: 0.6em; }
+.g-show-players .g-rcards { flex-wrap: nowrap; }
+.g-show-players .g-rcard-wrap { flex: 1 1 0; min-width: 0; }
+.g-show-players .g-rcard { width: 100%; }
+.g-show-players .g-rcard-count { font-size: clamp(18px, 1.6vw, 28px); }
+.g-show-players .g-rcard-name { display: none; }
+.g-show-dev { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: clamp(14px, 1vw, 18px); color: var(--g-text-dim); }
+.g-show-text { flex: 1 1 auto; font-size: clamp(16px, 1.5vw, 26px); font-weight: 700; color: var(--g-text); }
+
+/* ---------- Picture tools: position editor and board editor ---------- */
+.g-tools .g-pick { padding: 6px; }
+.g-tools .g-pick b { font-size: 15px; }
+.g-paints { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.g-paints-numbers { grid-template-columns: repeat(5, 1fr); }
+.g-paint { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; border: 2px solid var(--g-border); border-radius: 8px; background: var(--g-panel-2); color: var(--g-text-dim); font: inherit; font-size: 13px; cursor: pointer; }
+.g-paint svg { width: 100%; max-width: 46px; height: auto; }
+.g-paint:hover { background: #303643; }
+.g-paint.g-pick-on { border-color: var(--g-accent); background: #3a3220; }
+.g-paint-over { color: #ff8a70; font-weight: 700; }
+.g-paint-short { color: var(--g-accent); font-weight: 700; }
+
+/* ---------- Home: a board at the top ---------- */
+.g-home-top { display: flex; align-items: center; gap: 24px; }
+.g-home-top > div:first-child { flex: 1 1 0; display: flex; flex-direction: column; gap: 12px; }
+.g-home-board { flex: 0 0 260px; }
+.g-home-board svg { display: block; width: 100%; height: auto; }
 
 /* ---------- Share links ---------- */
 .g-toast-ok { background: rgba(30, 110, 60, 0.95); }
@@ -1193,7 +1227,7 @@ a.g-btn {
 .g-coming { display: flex; flex-wrap: wrap; gap: 4px; }
 .g-coming span { min-width: 26px; padding: 3px 0; border-radius: 6px; background: #f5e6c8; color: #3b1f0e; font-weight: 700; text-align: center; }
 .g-coming .g-seven { background: #2a2d33; color: #fff; }
-.g-compare-btn { position: absolute; top: 24px; right: 24px; z-index: 11; }
+.g-board-top { position: absolute; top: 24px; right: 24px; z-index: 11; display: flex; gap: 8px; }
 
 .g-both { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--g-bg); }
 .g-both-head, .g-both-foot { display: flex; align-items: center; gap: 14px; padding: 12px 18px; background: var(--g-panel); flex-shrink: 0; }
@@ -1222,7 +1256,16 @@ a.g-btn {
   .g-both-score > div { font-size: 13px; padding: 4px 2px; }
   .g-both-vp { font-size: 20px; }
   .g-both-roll { min-width: 0; font-size: 14px; }
-  .g-compare-btn { top: 8px; right: 8px; padding: 7px 12px; font-size: 14px; }
+  .g-board-top { top: 8px; right: 8px; }
+  .g-board-top .g-btn { padding: 7px 12px; font-size: 14px; }
+  .g-show-main { flex-direction: column; padding: 8px; gap: 8px; overflow-y: auto; }
+  .g-show-main .g-both-board { flex: 0 0 46svh; }
+  .g-show-players { flex: none; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .g-show-players section { padding: 6px 8px; }
+  .g-show-players h2 { font-size: 15px; }
+  .g-show-players .g-rcard { width: 28px; }
+  .g-show-players .g-rcard-count { font-size: 15px; }
+  .g-show-text { font-size: 14px; }
 }
 @media (max-width: 720px) and (orientation: portrait) {
   .g-both-boards { flex-direction: column; padding: 8px; }

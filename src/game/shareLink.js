@@ -24,7 +24,9 @@ const char = n => String.fromCharCode(48 + n);
 const counts = cards => RES.map(r => char(cards[r] ?? 0)).join('');
 const cardsOf = (nums, all) => Object.fromEntries(RES.flatMap((r, i) => (all || nums[i] ? [[r, nums[i]]] : [])));
 
-// letter: [type, how many characters follow, pack(action), unpack(numbers, player)]
+// letter: [type, how many characters follow, pack(action), unpack(numbers, player)].
+// REST means everything up to a line break.
+const REST = -1;
 const simple = type => [type, 0, () => '', (_, player) => ({ type, player })];
 const spot = (type, key) => [type, 1, a => char(a[key]), ([n], player) => ({ type, player, [key]: n })];
 const answer = type => [type, 1, a => char(a.player), ([player]) => ({ type, player })];
@@ -49,6 +51,7 @@ const MOVES = {
   m: ['playMonopoly', 1, a => char(RES.indexOf(a.resource)), ([r], player) => ({ type: 'playMonopoly', player, resource: RES[r] })],
   y: ['playYearOfPlenty', 2, a => a.picks.map(r => char(RES.indexOf(r))).join(''), (n, player) => ({ type: 'playYearOfPlenty', player, picks: n.map(i => RES[i]) })],
   p: ['proposeTrade', 11, a => char(a.to) + counts(a.give) + counts(a.get), ([to, ...n], player) => ({ type: 'proposeTrade', player, to, give: cardsOf(n.slice(0, 5), true), get: cardsOf(n.slice(5), true) })],
+  l: ['setDiceLine', REST, a => a.rolls.map(r => char(r.die1) + char(r.die2)).join(''), n => ({ type: 'setDiceLine', rolls: n.flatMap((die1, i) => (i % 2 ? [] : [{ die1, die2: n[i + 1] }])) })],
 };
 const JSON_MOVE = 'j'; // followed by JSON and a line break, which JSON never contains
 
@@ -62,46 +65,39 @@ function packMove(action, player) {
     if (type !== action.type) continue;
     try {
       const text = pack(action);
-      if (text.length === length && equal(unpack(numbers(text), player), action)) return letter + text;
+      if ((length === REST || text.length === length) && equal(unpack(numbers(text), player), action)) return letter + text + (length === REST ? '\n' : '');
     } catch { /* an odd move: write it out below */ }
   }
   return `${JSON_MOVE}${JSON.stringify(action)}\n`;
 }
 const numbers = text => [...text].map(c => c.charCodeAt(0) - 48);
 
-function packMoves(options, actions) {
+// The moves from number `from` on; the ones before it only set the scene.
+function packMoves(options, actions, from = 0) {
   let state = createGame(options), text = '';
-  for (const action of actions) {
-    text += packMove(action, state.currentPlayerIndex);
+  actions.forEach((action, i) => {
+    if (i >= from) text += packMove(action, state.currentPlayerIndex);
     state = dispatch(state, action);
-  }
+  });
   return text;
 }
 
-// Returns the actions, or null when a move is unreadable or not allowed.
-function unpackMoves(options, text) {
-  let state = createGame(options);
-  const actions = [];
+// Returns `before` plus the packed moves, or null when a move is unreadable or not allowed.
+function unpackMoves(options, text, before = []) {
+  let state = before.reduce(dispatch, createGame(options));
+  const actions = [...before];
   for (let i = 0; i < text.length;) {
-    if (actions.length >= MAX_MOVES) return null;
-    let action;
-    if (text[i] === JSON_MOVE) {
-      const end = text.indexOf('\n', i);
-      if (end < 0) return null;
-      action = JSON.parse(text.slice(i + 1, end));
-      i = end + 1;
-    } else {
-      const move = MOVES[text[i]];
-      if (!move) return null;
-      const args = text.slice(i + 1, i + 1 + move[1]);
-      if (args.length !== move[1]) return null;
-      action = move[3](numbers(args), state.currentPlayerIndex);
-      i += 1 + move[1];
-    }
-    const next = dispatch(state, action);
-    if (typeof next === 'string') return null;
+    const move = MOVES[text[i]];
+    const toBreak = text[i] === JSON_MOVE || move?.[1] === REST;
+    if (actions.length >= MAX_MOVES || (!move && !toBreak)) return null;
+    const end = toBreak ? text.indexOf('\n', i) : i + 1 + move[1];
+    if (end < 0 || end > text.length) return null;
+    const args = text.slice(i + 1, end);
+    const action = move ? move[3](numbers(args), state.currentPlayerIndex) : JSON.parse(args);
+    state = dispatch(state, action);
+    if (typeof state === 'string') return null;
     actions.push(action);
-    state = next;
+    i = toBreak ? end + 1 : end;
   }
   return actions;
 }
@@ -127,25 +123,32 @@ async function inflate(bytes) {
   }
 }
 
+const shortName = name => [...String(name ?? '')].slice(0, 120).join('');
+
 // The code for a game opened after `at` moves, or null if it is too long to share.
-export async function encodeShare({ name, game, at = game.actions.length }) {
-  if (game.actions.length > MAX_MOVES) return null;
+// For a what-if line, `real` is { name, game, at }: the game it was cut from and
+// after how many moves. Only the real moves after the cut are added.
+export async function encodeShare({ name, game, at = game.actions.length, real = null }) {
+  if (game.actions.length > MAX_MOVES || real?.game.actions.length > MAX_MOVES) return null;
+  const start = g => JSON.stringify([g.options, g.actions.slice(0, real.at)]);
+  const withReal = real && start(real.game) === start(game);
   const { seed, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [], rules = 1, twist = null } = game.options;
   const code = encodeBoard(board);
   return toBase64(await deflate(JSON.stringify([
-    VERSION, [...String(name ?? '')].slice(0, 120).join(''), at, rules, seed, DICE_MODES.indexOf(diceMode), formatDiceQueue(diceQueue), twist,
+    VERSION, shortName(name), at, rules, seed, DICE_MODES.indexOf(diceMode), formatDiceQueue(diceQueue), twist,
     equal(decodeBoard(code), board) ? code : board,
     packMoves(game.options, game.actions),
+    ...(withReal ? [[shortName(real.name), real.at, packMoves(game.options, real.game.actions, real.at)]] : []),
   ])));
 }
 
-// Returns { name, game, at }, or a message saying why the link can't be opened.
+// Returns { name, game, at, real }, or a message saying why the link can't be opened.
 export async function decodeShare(code) {
   if (typeof code !== 'string' || !/^[\w-]+$/.test(code)) return BROKEN;
   try {
     const data = JSON.parse(await inflate(fromBase64(code)));
     if (!Array.isArray(data)) return BROKEN;
-    const [version, name, at, rules, seed, dice, queue, twist, board, moves] = data;
+    const [version, name, at, rules, seed, dice, queue, twist, board, moves, realPart = null] = data;
     if (version !== VERSION) return 'This link was made by a newer version. Reload the page and try again.';
     const raw = {
       seed, rules, diceMode: DICE_MODES[dice], diceQueue: parseDiceScript(String(queue)), twist,
@@ -157,9 +160,20 @@ export async function decodeShare(code) {
     if (!actions) return BROKEN;
     const game = rebuildGame(raw, actions);
     if (typeof game === 'string') return BROKEN;
+    const title = (text, otherwise) => (typeof text === 'string' && text.trim() ? text.trim().slice(0, 120) : otherwise);
+    let real = null;
+    if (realPart) {
+      const [realName, cut, rest] = realPart;
+      if (!Number.isInteger(cut) || cut < 0 || cut > actions.length || typeof rest !== 'string') return BROKEN;
+      const realActions = unpackMoves(start.options, rest, actions.slice(0, cut));
+      const realGame = realActions && rebuildGame(raw, realActions);
+      if (!realGame || typeof realGame === 'string') return BROKEN;
+      real = { name: title(realName, 'Real game'), game: realGame, at: cut };
+    }
     return {
-      name: typeof name === 'string' && name.trim() ? name.trim().slice(0, 120) : 'Shared game',
+      name: title(name, 'Shared game'),
       game,
+      real,
       at: Number.isInteger(at) ? Math.max(0, Math.min(actions.length, at)) : actions.length,
     };
   } catch {

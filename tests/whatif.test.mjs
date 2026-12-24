@@ -2,7 +2,7 @@
 // and compare the two lines at the same roll.
 import { isDeepStrictEqual } from 'node:util';
 import { replay, newGame, applyAction, dispatch } from '../src/game/engine.js';
-import { whatIf, freshBranch, rollsAfter, compareLines, moveText } from '../src/game/whatif.js';
+import { whatIf, freshBranch, rollsAfter, compareLines, piecesOnlyIn, moveText } from '../src/game/whatif.js';
 import { serializeLibrary, parseLibrary, exportGame, importGame } from '../src/game/saveFile.js';
 import { actorOf } from '../src/game/online.js';
 import { DEFAULT_BOARD } from '../src/game/gameRules.js';
@@ -119,8 +119,15 @@ alt = alt.state.robber ? alt : applyAction(alt, { type: 'endTurn' });
 alt = applyAction(alt, { type: 'roll' });
 const cmp = compareLines(real, mid, alt);
 check('compare: counts the rolls made on this line', cmp.rolled === 2);
-const secondThird = real.actions.map((a, i) => [a, i]).filter(([a, i]) => a.type === 'roll' && i >= mid)[2][1];
-check('compare: the real side stops just before its next roll', isDeepStrictEqual(cmp.realState, states[secondThird]));
+// Only once the line has done something the real game didn't; see the level checks below.
+let strayed = null; // the same rolls, then a turn ended where the real game went on
+for (let at = mid; !strayed && at < real.actions.length - 40; at++) {
+  if (real.actions[at].type !== 'roll' || real.actions[at + 1].type === 'endTurn' || states[at + 1].robber) continue;
+  const done = applyAction(applyAction(whatIf(real, at), { type: 'roll' }), { type: 'endTurn' });
+  strayed = { at, line: done, next: real.actions.findIndex((a, i) => i > at && a.type === 'roll') };
+}
+check('compare: the real side stops just before its next roll', isDeepStrictEqual(compareLines(real, strayed.at, strayed.line).realState, states[strayed.next]));
+check('compare: a line that only repeats is put against the same moment', isDeepStrictEqual(cmp.realState, states[mid + alt.actions.length - line.actions.length]));
 check('compare: the line side is where the line is now', cmp.lineState === alt.state);
 check('compare: dice shown are the real dice', isDeepStrictEqual(cmp.dice.map(d => d.total), rollsAfter(states, real.actions, mid).map(d => d.die1 + d.die2)));
 check('compare: rows cover every player on both sides', cmp.rows.length === 4 && cmp.rows.every(r => r.real && r.line));
@@ -171,6 +178,37 @@ check('a line exports and imports', typeof file !== 'string' && isDeepStrictEqua
 
 // --- online: only the host may touch the dice
 check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', rolls: [] }) === null && actorOf(line.state, { type: 'freshLuck', seed: 1 }) === null);
+
+// A line that has only repeated the real moves is level with the real game, mid-turn or not.
+{
+  const real = playGame({ seed: 12, diceMode: 'balanced' });
+  const cut = 60;
+  let g = whatIf(real, cut), level = true, marked = false;
+  for (const action of real.actions.slice(cut, cut + 40)) {
+    g = applyAction(g, action);
+    const c = compareLines(real, cut, g);
+    if (c.rows.some(r => !isDeepStrictEqual(r.real, r.line)) || c.split !== null) level = false;
+    const { real: a, line: b } = c.steps.at(-1);
+    if (piecesOnlyIn(a, b).length || piecesOnlyIn(b, a).length) marked = true;
+  }
+  check('repeating the real moves is level at every step', level);
+  check('and no piece is marked as different', !marked);
+}
+// Pieces on one board and not on the other, for the rings.
+{
+  const g = playGame({ seed: 12 });
+  const a = g.state;
+  const mover = a.players.findIndex(p => p.roads.length > 0 && p.settlements.length > 0);
+  const p = a.players[mover];
+  const b = { ...a, robberHex: (a.robberHex + 1) % 19, players: a.players.map((q, i) => (i !== mover ? q : {
+    ...q, roads: q.roads.slice(1), settlements: q.settlements.slice(1), cities: [...q.cities, q.settlements[0]],
+  })) };
+  check('a missing road, a settlement and the robber are found', isDeepStrictEqual(piecesOnlyIn(a, b), [
+    { vertex: p.settlements[0].intersectionIndex }, { edge: p.roads[0].edgeIndex }, { hex: a.robberHex }]));
+  check('a city on the other side counts as different', isDeepStrictEqual(piecesOnlyIn(b, a), [{ vertex: p.settlements[0].intersectionIndex }, { hex: b.robberHex }]));
+  const swapped = { ...a, players: a.players.map((q, i) => (i === mover ? { ...q, roads: a.players[(mover + 1) % 4].roads } : i === (mover + 1) % 4 ? { ...q, roads: p.roads } : q)) };
+  check('the same road in another colour is different', piecesOnlyIn(a, swapped).length === p.roads.length + a.players[(mover + 1) % 4].roads.length);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

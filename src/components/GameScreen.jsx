@@ -1,8 +1,10 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
-import { applyAction, undo, replay, turnStarts, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
+import { useState, useRef, useEffect, useEffectEvent, useMemo } from 'react'
+import { applyAction, undo, replay, turnStarts, replayStops, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
 import { boardPieces } from '../game/gameState'
 import { compareLines, moveText } from '../game/whatif'
-import { handProblem, draftEdits } from '../game/sandbox'
+import { handProblem, draftEdits, clickEdit, NAME_MAX } from '../game/sandbox'
+import { DEV_META, DEV_ORDER } from './devMeta'
+import ShowBoard from './ShowBoard'
 import { PIECE_LIMITS } from '../game/gameActions'
 import { parseDiceScript, formatDiceQueue, DICE_LABELS } from '../game/dice'
 import {
@@ -14,7 +16,7 @@ import BoardViewport from './BoardViewport'
 import { WhatIfButtons, WhatIfPanel, CompareBoards } from './WhatIf'
 import { ResourceCard, CardPicker, Bundle, TradePanel } from './Cards'
 import {
-  Settlement, City, TradeIcon, DevCardIcon, RoadIcon, DiceIcon, HourglassIcon, Die,
+  Settlement, City, TradeIcon, DevCardIcon, RoadIcon, DiceIcon, HourglassIcon, Die, Robber,
 } from './BoardArt'
 import {
   playSound, getAudioSettings, subscribeAudioSettings, setAudioMuted, setAudioVolume,
@@ -30,15 +32,6 @@ const RESOURCE_COLOR = {
 
 // Dev card display metadata. `playable: false` cards (Victory Point) are never
 // actively played — they count silently toward the owner's own win total.
-const DEV_META = {
-  knight:       { label: 'Knight',        icon: '⚔️', playable: true },
-  roadBuilding: { label: 'Road Building', icon: '🛣️', playable: true },
-  yearOfPlenty: { label: 'Year of Plenty', icon: '🌾', playable: true },
-  monopoly:     { label: 'Monopoly',      icon: '📈', playable: true },
-  victoryPoint: { label: 'Victory Point', icon: '🏆', playable: false },
-}
-const DEV_ORDER = ['knight', 'roadBuilding', 'yearOfPlenty', 'monopoly', 'victoryPoint']
-
 // Plays the cues implied by each game-state change. The prev→next diff lives in
 // audio/gameSounds.js; this hook only handles timing, spacing a multi-cue
 // transition (roll → income, build → turn handoff) so the sounds don't collide.
@@ -139,9 +132,21 @@ function CountInputs({ counts, max, onChange, keys = RESOURCES }) {
   ))
 }
 
-const SANDBOX_TOOLS = [
-  ['settlement', 'Settlement'], ['city', 'City'], ['road', 'Road'], ['robber', 'Robber'], ['remove', 'Remove'],
-]
+const SANDBOX_TOOLS = {
+  build: { label: 'Build', hint: 'Click a corner: settlement, again for a city, again to clear. Click an edge for a road.' },
+  robber: { label: 'Robber', hint: 'Click the hex the robber is on.' },
+  remove: { label: 'Remove', hint: 'Click any piece to take it off.' },
+}
+
+function ToolPicture({ tool, colour }) {
+  return (
+    <svg viewBox="-20 -20 40 40" width={44} height={44} aria-hidden="true">
+      {tool === 'build' && <><g transform="translate(-6,5) scale(1.5)"><Settlement x={0} y={0} colour={colour} /></g><g transform="translate(12,0) scale(0.8)"><RoadIcon colour={colour} /></g></>}
+      {tool === 'robber' && <g transform="scale(1.5)"><Robber x={0} y={0} /></g>}
+      {tool === 'remove' && <g strokeLinecap="round" stroke="#e05a4a" strokeWidth={6}><path d="M-10,-10 L10,10 M10,-10 L-10,10" /></g>}
+    </svg>
+  )
+}
 
 // Sandbox editor: pieces are placed by clicking the board with the chosen
 // player and tool; hands, dev cards, knights and the turn are set here.
@@ -176,17 +181,21 @@ function SandboxPanel({ state, sandbox, setSandbox, onEdit, onDone }) {
             </button>
           ))}
         </div>
-        <div className="g-row">
-          {SANDBOX_TOOLS.map(([tool, label]) => (
-            <button key={tool} className={`g-btn${tool === sandbox.tool ? ' g-btn-primary' : ''}`} onClick={() => setSandbox({ ...sandbox, tool })}>
-              {label}
+        <div className="g-whatif-picks g-tools">
+          {Object.entries(SANDBOX_TOOLS).map(([tool, { label }]) => (
+            <button key={tool} className={`g-pick${tool === sandbox.tool ? ' g-pick-on' : ''}`} aria-pressed={tool === sandbox.tool} onClick={() => setSandbox({ ...sandbox, tool })}>
+              <ToolPicture tool={tool} colour={p.colour} />
+              <b>{label}</b>
             </button>
           ))}
         </div>
-        <span className="g-dim">Click the board to place it. Costs and rules are off.</span>
+        <span className="g-dim">{SANDBOX_TOOLS[sandbox.tool].hint}</span>
       </div>
 
       <div className="g-side-section" onBlur={onBlur} onKeyDown={onKeyDown}>
+        <label className="g-field">Name
+          <input type="text" value={draft.name ?? p.name} maxLength={NAME_MAX} onChange={e => setDraft({ ...draft, name: e.target.value })} />
+        </label>
         <strong style={{ color: p.colour }}>{p.name}: cards</strong>
         <div className="g-modal-row">
           <CountInputs counts={hand} onChange={h => setDraft({ ...draft, hand: h })} />
@@ -510,12 +519,16 @@ function GameLog({ log, players }) {
 
 // The play screen. `game` is the engine record { options, actions, state };
 // every change is handed back through setGame.
-export default function GameScreen({ game, setGame, online = null, parent = null, onHostOnline, onHome, onWhatIf, onRetry, onOpenParent, onExport, onShare, startAt = null }) {
+export default function GameScreen({ game, setGame, online = null, parent = null, onHostOnline, onHome, onWhatIf, onRetry, onOpenParent, onExport, onShare, startAt = null, startEditing = false }) {
   // Which seats this screen plays: all of them offline; online, the host plays
   // untaken seats and a guest the seats they took.
   const owns = i => !online || online.seats[i] === (online.role === 'host' ? null : online.myId)
   const guest = online?.role === 'guest'
-  const [sandbox, setSandbox] = useState(null) // null | { player, tool }
+  // null | { player, tool }. A game left in the middle of an edit opens in the editor again.
+  const [sandbox, setSandbox] = useState(() => {
+    const last = game.actions.at(-1)
+    return !guest && startAt === null && (startEditing || (last?.type === 'sandbox' && last.edit.op !== 'resume')) ? { player: game.state.currentPlayerIndex, tool: 'build' } : null
+  })
   // null = live, else action index on screen. A shared link opens at its moment.
   const [replayAt, setReplayAt] = useState(startAt !== null && startAt < game.actions.length ? startAt : null)
   const replaying = replayAt !== null
@@ -530,7 +543,12 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     () => (replaying ? replay(game.options, game.actions).states : null),
     [replaying, game.options, game.actions],
   )
-  const replayStarts = useMemo(() => (replayStates ? turnStarts(replayStates) : []), [replayStates])
+  // The replay steps from stop to stop: one per action, one for a whole edit.
+  const stops = useMemo(() => replayStops(game.actions), [game.actions])
+  const stopOf = index => stops.findLastIndex(s => s <= index)
+  const replayStop = replaying ? stopOf(replayAt) : null
+  const seek = stop => setReplayAt(stops[Math.max(0, Math.min(stops.length - 1, stop))])
+  const replayStarts = useMemo(() => (replayStates ? turnStarts(replayStates).map(({ turn, index }) => ({ turn, index: stops.findIndex(s => s >= index) })) : []), [replayStates, stops])
   // While replaying, everything below renders the historical position read-only.
   const gameState = replaying ? replayStates[replayAt] : game.state
   const [showPips, setShowPips] = useState(false)
@@ -546,7 +564,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   // On a "what if" line: how it stands against the game it was cut from.
   const parentGame = parent?.game, parentAt = parent?.at
   const cmp = useMemo(() => (parentGame ? compareLines(parentGame, parentAt, game) : null), [parentGame, parentAt, game])
-  const [comparing, setComparing] = useState(false)
+  const [comparing, setComparing] = useState(startAt !== null && startAt === game.actions.length) // a shared line opens on both boards
+  const [showing, setShowing] = useState(false) // the big board with every hand
   const [bannerSeen, setBannerSeen] = useState(false)
   const [tradeOpen, setTradeOpen] = useState(false)
   const [buildMode, setBuildMode] = useState(null) // null | 'road' | 'settlement' | 'city'
@@ -593,23 +612,21 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     return act([].concat(edits).map(edit => ({ type: 'sandbox', edit })))
   }
 
+  // A click on the board while editing the position.
+  function editAt(spot) {
+    const edit = clickEdit(gameState, sandbox, spot)
+    if (edit) sandboxEdit(edit)
+  }
+
   function handleIntersectionClick(intersectionIndex) {
-    if (sandbox) {
-      if (sandbox.tool === 'settlement' || sandbox.tool === 'city') sandboxEdit({ op: 'setBuilding', vertex: intersectionIndex, player: sandbox.player, kind: sandbox.tool })
-      else if (sandbox.tool === 'remove') sandboxEdit({ op: 'setBuilding', vertex: intersectionIndex, player: null, kind: null })
-      return
-    }
+    if (sandbox) { editAt({ vertex: intersectionIndex }); return }
     const ownSettlement = currentPlayer.settlements.some(s => s.intersectionIndex === intersectionIndex)
     const city = buildMode === 'city' || (buildMode !== 'settlement' && gameState.phase !== 'setup' && ownSettlement)
     if (act({ type: city ? 'upgradeToCity' : 'placeSettlement', player: me, vertex: intersectionIndex })) setBuildMode(null)
   }
 
   function handleEdgeClick(edgeIndex) {
-    if (sandbox) {
-      if (sandbox.tool === 'road') sandboxEdit({ op: 'setRoad', edge: edgeIndex, player: sandbox.player })
-      else if (sandbox.tool === 'remove') sandboxEdit({ op: 'setRoad', edge: edgeIndex, player: null })
-      return
-    }
+    if (sandbox) { editAt({ edge: edgeIndex }); return }
     if (act({ type: 'placeRoad', player: me, edge: edgeIndex })) setBuildMode(null)
   }
 
@@ -637,7 +654,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   }
 
   function handleHexClick(hexIndex) {
-    if (sandbox) { sandboxEdit({ op: 'setRobber', hex: hexIndex }); return }
+    if (sandbox) { editAt({ hex: hexIndex }); return }
     act({ type: 'moveRobber', player: me, hex: hexIndex })
   }
 
@@ -792,12 +809,22 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     }
   }
 
+  // Arrow keys step the replay, unless someone is typing or on a slider.
+  const onReplayKey = useEffectEvent(e => {
+    if (!replaying || e.target.closest?.('input, select, textarea')) return
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seek(replayStop + (e.key === 'ArrowRight' ? 1 : -1)) }
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', onReplayKey)
+    return () => window.removeEventListener('keydown', onReplayKey)
+  }, [])
+
   const replayPanel = replaying && (
     <ReplayPanel
-      at={replayAt}
-      total={game.actions.length}
+      at={replayStop}
+      total={stops.length - 1}
       starts={replayStarts}
-      onSeek={i => setReplayAt(Math.max(0, Math.min(game.actions.length, i)))}
+      onSeek={seek}
       last={moveText(replayStates, game.actions, replayAt - 1)}
       next={moveText(replayStates, game.actions, replayAt)}
       dice={gameState.dice?.die1 ? gameState.dice : null}
@@ -818,7 +845,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       <button className="g-btn" onClick={() => { setMenuOpen(false); setReplayAt(game.actions.length); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
         Replay
       </button>
-      <button className="g-btn" onClick={() => { setSandbox({ player: gameState.currentPlayerIndex, tool: 'settlement' }); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
+      <button className="g-btn" onClick={() => { setSandbox({ player: gameState.currentPlayerIndex, tool: 'build' }); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
         Edit position
       </button>
     </>
@@ -851,7 +878,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
       <div className="g-body">
         <main className="g-center">
-          {copied && <div className="g-toast g-toast-ok" role="status">Link copied. It opens the game at this exact moment</div>}
+          {copied && <div className="g-toast g-toast-ok" role="status">{cmp && !replaying ? 'Link copied. It opens both boards side by side' : 'Link copied. It opens the game at this exact moment'}</div>}
           {copyLink && (
             <div className="g-toast g-copy-link">
               <label>Copy this link<input type="text" readOnly value={copyLink} autoFocus onFocus={e => e.target.select()} /></label>
@@ -874,8 +901,11 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               onHexClick={boardInteractive && (sandbox ? sandbox.tool === 'robber' : robber?.stage === 'move') ? handleHexClick : undefined}
             />
           </BoardViewport>
-          {cmp && !sandbox && !replaying && (
-            <button className="g-btn g-compare-btn" onClick={() => setComparing(true)}>⇄ Compare</button>
+          {!sandbox && (
+            <div className="g-board-top">
+              {cmp && !replaying && <button className="g-btn" onClick={() => setComparing(true)}>⇄ Compare</button>}
+              {!online && <button className="g-btn" onClick={() => setShowing(true)} title="Big board with everyone's cards">⛶<span className="g-desk-only"> Big board</span></button>}
+            </div>
           )}
           {winner && !sandbox && !replaying && !bannerSeen && (
             <div className="g-winner">
@@ -946,6 +976,14 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         </aside>
       </div>
 
+      {showing && !online && (
+        <ShowBoard
+          state={gameState}
+          dealt={justDealt ? game.options.twist : null}
+          replay={replaying ? { at: replayStop, total: stops.length - 1, last: moveText(replayStates, game.actions, replayAt - 1), onSeek: seek } : null}
+          onClose={() => setShowing(false)}
+        />
+      )}
       {comparing && cmp && <CompareBoards key={cmp.rolled} cmp={cmp} onClose={() => setComparing(false)} />}
 
       <footer className="g-tray">

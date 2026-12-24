@@ -2,8 +2,25 @@ import { useState } from 'react'
 import DiceSetup from './DiceSetup'
 import TwistPicker from './TwistPicker'
 import FilePicker from './FilePicker'
+import HexBoard from './HexBoard'
+import { DEFAULT_BOARD } from '../game/gameRules'
 import { diceOptions } from '../game/dice'
 import { cleanRoomCode } from '../net/peer'
+
+// A mid-game position for the picture at the top.
+const [RED, BLUE, GREEN, ORANGE] = ['#E74C3C', '#3498DB', '#2ECC71', '#F39C12']
+const at = (colour, id, places) => places.map(place => ({ [id]: place, colour }))
+const SAMPLE_PIECES = {
+  placements: [
+    ...at(RED, 'intersectionIndex', [34, 37]), ...at(BLUE, 'intersectionIndex', [14, 16, 27]),
+    ...at(GREEN, 'intersectionIndex', [7, 41]), ...at(ORANGE, 'intersectionIndex', [29, 38]),
+  ],
+  cities: [...at(RED, 'intersectionIndex', [23, 36]), ...at(BLUE, 'intersectionIndex', [25]), ...at(GREEN, 'intersectionIndex', [11]), ...at(ORANGE, 'intersectionIndex', [21])],
+  roads: [
+    ...at(RED, 'edgeIndex', [44, 42, 45, 48]), ...at(BLUE, 'edgeIndex', [35, 16, 34, 33]),
+    ...at(GREEN, 'edgeIndex', [12, 6, 53, 65]), ...at(ORANGE, 'edgeIndex', [52, 36, 24, 28]),
+  ],
+}
 
 const SHOWN = 3 // saved games listed before "Show all"
 const NAME_KEY = 'catanalyst.name'
@@ -27,11 +44,18 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
     <div className="g-app">
       <div className="g-home">
         <div className="g-home-card">
-          <h1>⬡ Catanalyst</h1>
-          <p>
-            The study board for serious Catan players. Rebuild any position, change one move, and play
-            it again on the same dice.
-          </p>
+          <header className="g-home-top">
+            <div>
+              <h1>⬡ Catanalyst</h1>
+              <p>
+                The study board for serious Catan players. Rebuild any position, change one move, and
+                play it again on the same dice.
+              </p>
+            </div>
+            <div className="g-home-board" aria-hidden="true">
+              <HexBoard board={DEFAULT_BOARD} robberHex={DEFAULT_BOARD.tiles.indexOf('desert')} {...SAMPLE_PIECES} />
+            </div>
+          </header>
           {error && <ul className="g-errors"><li>{error}</li></ul>}
 
           {games.length > 0 && (

@@ -74,6 +74,21 @@ export function detectTerrains(getPixel, placement, naturalWidth, fallback = [])
   });
 }
 
+// How many hexes fall outside the picture (their centre or most of their ring).
+export function hexesOutside(getPixel, placement, naturalWidth) {
+  const inPicture = p => { const q = toImagePixel(p, placement, naturalWidth); return getPixel(Math.round(q.x), Math.round(q.y)) !== null; };
+  return HEX_CENTERS.filter(({ cx, cy }, h) => !inPicture({ x: cx, y: cy }) || samplePoints(h).filter(inPicture).length < 9).length;
+}
+
+// Why a reading is probably wrong, in words for the player, or null if it looks fine.
+export function readingProblem({ outside, tiles, numbers }) {
+  if (outside > 0) return `${outside} of the 19 hexes ${outside === 1 ? 'is' : 'are'} outside your picture. The whole board has to be in it, or the two clicks were not on the right hexes.`;
+  const wanted = tiles.filter(t => t !== 'desert').length;
+  const read = numbers.filter((n, h) => n !== null && tiles[h] !== 'desert').length;
+  if (read < wanted / 2) return `Only ${read} of ${wanted} numbers could be read, so the board is probably not lined up.`;
+  return null;
+}
+
 // Two-click alignment: q0 / q18 are the image-pixel positions the user clicked
 // for the centres of the top-left hex (0) and bottom-right hex (18). Returns
 // the placement { x, y, width } that puts them on those hexes. No rotation.

@@ -2,11 +2,11 @@
 import { isDeepStrictEqual } from 'node:util';
 import { encodeShare, decodeShare } from '../src/game/shareLink.js';
 import { newGame, applyAction, replay } from '../src/game/engine.js';
-import { whatIf } from '../src/game/whatif.js';
+import { whatIf, compareLines } from '../src/game/whatif.js';
 import { generateBoard } from '../src/game/boardGen.js';
 import { createRng } from '../src/game/rng.js';
 import { DEFAULT_BOARD } from '../src/game/gameRules.js';
-import { playGame } from './bot.mjs';
+import { playGame, chooseAction } from './bot.mjs';
 
 let pass = 0, fail = 0;
 function check(name, cond) {
@@ -16,6 +16,16 @@ function check(name, cond) {
 const [board] = generateBoard(createRng(4), { balanced: true });
 const back = async (game, extra = {}) => decodeShare(await encodeShare({ name: 'n', game, ...extra }));
 const same = (a, b) => typeof a !== 'string' && isDeepStrictEqual(a.game.state, b.state) && isDeepStrictEqual(a.game.actions, b.actions);
+
+// Finish a game the way the bot would.
+function playOn(game) {
+  const memo = {};
+  for (let g = game; ;) {
+    const action = g.state.winner === null && chooseAction(g.state, memo);
+    if (!action || g.actions.length > 2000) return g;
+    g = applyAction(g, action);
+  }
+}
 
 const longest = [];
 for (const [seed, diceMode] of [[1, 'random'], [2, 'balanced'], [3, 'balanced'], [4, 'random']]) {
@@ -61,6 +71,16 @@ const old = playGame({ seed: 6, board, rules: 1 });
 check('an old game keeps the old rules', (await back(old)).game.state.rules === 1);
 check('a moment past the end is pulled back', (await back(real, { at: 9999 })).at === real.actions.length);
 check('names are kept short and any language works', (await decodeShare(await encodeShare({ name: 'é漢'.repeat(200), game: start }))).name.length === 120);
+
+// Sharing a what-if line brings the real game along, so both boards can be compared.
+const longLine = playOn(whatIf(real, 200));
+const both = await encodeShare({ name: 'Better move', game: longLine, real: { name: 'Final', game: real, at: 200 } });
+const pair = await decodeShare(both);
+check('a line and its real game both come back', same(pair, longLine) && same(pair.real, real) && pair.real.name === 'Final' && pair.real.at === 200);
+check('and can be compared', isDeepStrictEqual(compareLines(pair.real.game, 200, pair.game), compareLines(real, 200, longLine)));
+check(`both fit in a chat message (${both.length})`, both.length < 1700);
+check('a game on its own brings nothing along', (await back(real)).real === null);
+check('a real game that does not match the line is left out', (await back(longLine, { real: { name: 'x', game: playGame({ seed: 77, board }), at: 200 } })).real === null);
 
 const good = await encodeShare({ name: 'n', game: real });
 for (const [what, code] of [['nothing', ''], ['junk', 'hello'], ['a cut off link', good.slice(0, 200)], ['a changed link', good.slice(0, 300) + 'AAAA' + good.slice(304)], ['not a string', null]]) {
