@@ -982,6 +982,8 @@ a.g-btn {
 /* The editor's sidebar reaches the corner: end it above the badge, because
    padding alone still lets a button scroll underneath. */
 :root:has(#nl-badge-frame) .g-app:not(.g-game) .g-sidebar { margin-bottom: 72px; }
+/* Both boards and Big board: the buttons stop short of it. */
+:root:has(#nl-badge-frame) .g-both-foot { padding-right: 212px; }
 
 /* Saved games on Home: name, then Resume / Delete. */
 .g-game-row { align-items: center; flex-wrap: nowrap; }
@@ -1047,6 +1049,7 @@ a.g-btn {
   .g-menu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--g-border); flex-shrink: 0; }
   .g-menu-actions .g-btn { padding: 8px 12px; font-size: 15px; }
   :root:has(#nl-badge-frame) .g-game .g-sidebar { padding-bottom: 80px; }
+  :root:has(#nl-badge-frame) .g-both-foot { padding-right: 12px; padding-bottom: 72px; }
 
   /* Other screens with a sidebar (the editor) stack it under the board. */
   .g-body { flex-direction: column; }

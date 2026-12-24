@@ -45,6 +45,7 @@ Both work with friends online, in replays, in "What if?" and in share links.
 | Only one hand shows, side panels in every shot (creator) | **Big board**: the whole screen, all four hands. Arrow keys step the replay |
 | Players are only "Player 1" to "Player 4" (creator) | Names |
 | A wrong click could not be undone | Undo, dice included |
+| The "Powered by Netlify" badge sat on buttons (creator) | Every screen leaves room for it. Checked by loading the live page with the new files in a test browser. It is still in the corner of a video, and only Netlify's settings can remove it |
 
 | Big board | Painting a board | Setting up a position on a phone |
 |---|---|---|
@@ -64,8 +65,6 @@ Both work with friends online, in replays, in "What if?" and in share links.
 
 ## Not checked
 
-- The "Powered by Netlify" badge covers things on the live site. The page now leaves room for it, but that can only be seen once
-  this is live. It can be switched off in Netlify's settings if the plan allows it.
 - Screenshot reading was tested on a picture of our own board, not on a fresh full Colonist one. Its ports were read wrong
   there, because the port reader looks for Colonist's ships.
 - No real phone, no real players, no sound check.
