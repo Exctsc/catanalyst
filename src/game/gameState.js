@@ -38,6 +38,8 @@ export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random
     diceMode,
     diceDeck: [],
     diceQueue,
+    // Rolls still to repeat from the game a "what if" line was cut from.
+    diceLine: [],
     // Board layout for this game: tiles (terrain per hex), numbers (token per
     // hex, null on the desert) and ports ({ type, vertices, x, y } per slot).
     board,

@@ -62,15 +62,18 @@ export function importGame(text) {
   return { name: typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0, 120) : 'Imported game', game };
 }
 
-// --- autosave library: [{ id, name, game }] plus the open game's id ---
+// --- autosave library: [{ id, name, game, parent? }] plus the open game's id ---
 
 export function serializeLibrary(games, currentId) {
   return JSON.stringify({
     version: FILE_VERSION,
     currentId,
-    games: games.map(({ id, name, game }) => ({ id, name, options: game.options, actions: game.actions })),
+    games: games.map(({ id, name, game, parent }) => ({ id, name, options: game.options, actions: game.actions, parent })),
   });
 }
+
+// Which game a branch was cut from and after how many actions.
+const readParent = p => (p && typeof p.id === 'string' && Number.isInteger(p.at) && p.at >= 0 ? { parent: { id: p.id, at: p.at } } : {});
 
 // Tolerant: corrupt or foreign storage gives an empty library, and any single
 // entry that no longer replays is dropped rather than breaking the rest.
@@ -81,7 +84,7 @@ export function parseLibrary(text) {
     const games = data.games.flatMap(entry => {
       if (!entry || typeof entry.id !== 'string') return [];
       const game = rebuildGame(entry.options, entry.actions);
-      return typeof game === 'string' ? [] : [{ id: entry.id, name: String(entry.name ?? 'Saved game'), game }];
+      return typeof game === 'string' ? [] : [{ id: entry.id, name: String(entry.name ?? 'Saved game'), game, ...readParent(entry.parent) }];
     });
     const currentId = games.some(g => g.id === data.currentId) ? data.currentId : null;
     return { games, currentId };

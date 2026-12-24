@@ -1,0 +1,167 @@
+// "What if?": branch from any move of a finished game, keep its exact dice,
+// and compare the two lines at the same roll.
+import { isDeepStrictEqual } from 'node:util';
+import { replay, newGame, applyAction, dispatch } from '../src/game/engine.js';
+import { whatIf, freshBranch, rollsAfter, compareLines } from '../src/game/whatif.js';
+import { serializeLibrary, parseLibrary, exportGame, importGame } from '../src/game/saveFile.js';
+import { actorOf } from '../src/game/online.js';
+import { DEFAULT_BOARD } from '../src/game/gameRules.js';
+import { playGame } from './bot.mjs';
+
+let pass = 0, fail = 0;
+function check(name, cond) {
+  cond ? pass++ : fail++;
+  console.log(`${cond ? 'PASS' : 'FAIL'}: ${name}`);
+}
+
+const diceOf = (states, actions) => actions.flatMap((a, i) => (a.type === 'roll' ? [[states[i + 1].dice.die1, states[i + 1].dice.die2]] : []));
+const run = (game, actions) => actions.reduce((g, a) => (typeof g === 'string' ? g : applyAction(g, a)), game);
+const sameLuckState = s => { const { diceLine, ...rest } = s; void diceLine; return rest; };
+
+// Roll, resolve a 7 without stealing from anyone, end the turn.
+function quietTurn(game) {
+  let g = applyAction(game, { type: 'roll' });
+  const dice = [g.state.dice.die1, g.state.dice.die2];
+  while (g.state.robber?.stage === 'discard') {
+    const p = g.state.robber.pending[0];
+    let left = g.state.robber.required[p];
+    const cards = Object.fromEntries(Object.entries(g.state.players[p].resources).map(([r, c]) => { const k = Math.min(c, left); left -= k; return [r, k]; }));
+    g = applyAction(g, { type: 'discard', player: p, cards });
+  }
+  if (g.state.robber?.stage === 'move') {
+    g = [...Array(19).keys()].map(hex => applyAction(g, { type: 'moveRobber', player: g.state.currentPlayerIndex, hex }))
+      .find(x => typeof x !== 'string' && x.state.robber === null);
+  }
+  return [applyAction(g, { type: 'endTurn' }), dice];
+}
+
+for (const diceMode of ['random', 'balanced']) {
+  const real = playGame({ seed: 7, diceMode });
+  const { states } = replay(real.options, real.actions);
+  const allRolls = diceOf(states, real.actions);
+  const mid = real.actions.findIndex((a, i) => a.type === 'roll' && states[i].turn === 5);
+  const before = real.actions.slice(0, mid).filter(a => a.type === 'roll').length;
+
+  check(`${diceMode}: rollsAfter lists every later roll of the real game`,
+    isDeepStrictEqual(rollsAfter(states, real.actions, mid).map(r => [r.die1, r.die2]), allRolls.slice(before)));
+
+  const line = whatIf(real, mid);
+  check(`${diceMode}: the line starts from the chosen move`, isDeepStrictEqual(sameLuckState(line.state), sameLuckState(states[mid])));
+  check(`${diceMode}: the real game is untouched`, real.actions.length === states.length - 1);
+
+  const same = run(line, real.actions.slice(mid));
+  check(`${diceMode}: repeating the real moves gives the real game, steals and cards included`,
+    isDeepStrictEqual(sameLuckState(same.state), sameLuckState(real.state)));
+
+  // A line where nobody ever steals: every 7 moves the robber to a hex with no
+  // one on it, which skips the random card draw the real game made.
+  let g = line;
+  const rolled = [];
+  for (let n = 0; n < 14 && g.state.winner === null; n++) {
+    const [after, dice] = quietTurn(g);
+    g = after;
+    rolled.push(dice);
+  }
+  check(`${diceMode}: different moves still get the real game's dice, roll for roll`,
+    rolled.length === 14 && isDeepStrictEqual(rolled, allRolls.slice(before, before + 14)));
+}
+
+const real = playGame({ seed: 7, board: DEFAULT_BOARD, diceMode: 'balanced', diceQueue: [] });
+const { states } = replay(real.options, real.actions);
+const mid = real.actions.findIndex((a, i) => a.type === 'roll' && states[i].turn === 5);
+const line = whatIf(real, mid);
+
+// When the real game's dice run out the game's own dice carry on.
+const last = whatIf(real, real.actions.map(a => a.type).lastIndexOf('roll'));
+check('the last real roll is the only one queued', last.state.diceLine.length === 1);
+const over = whatIf(playUntilRoll(3), 0);
+function playUntilRoll(n) {
+  const cut = real.actions.map((a, i) => [a, i]).filter(([a]) => a.type === 'roll')[n - 1][1] + 1;
+  return { options: real.options, actions: real.actions.slice(0, cut), state: states[cut] };
+}
+check('three rolls played, three rolls queued', over.state.diceLine.length === 3);
+let tail = { ...line.state, diceLine: [] };
+tail = dispatch(tail, { type: 'roll' });
+check('with no queued rolls left the game still rolls', tail.dice.total >= 2 && tail.dice.total <= 12);
+
+check('bad positions are refused', typeof whatIf(real, real.actions.length + 5) === 'string' && typeof whatIf(real, -1) === 'string');
+check('setDiceLine refuses nonsense', [null, 'x', [{ die1: 0, die2: 3 }], [{ total: 6 }], [null]].every(rolls => typeof dispatch(line.state, { type: 'setDiceLine', rolls }) === 'string'));
+
+// --- fresh dice from the same position
+const f1 = freshBranch(real, mid, 111), f2 = freshBranch(real, mid, 222);
+const firstTen = game => {
+  let s = game.state;
+  const out = [];
+  for (let i = 0; i < 10; i++) { s = dispatch({ ...s, dice: null, robber: null, winner: null }, { type: 'roll' }); out.push(s.dice.total); }
+  return out;
+};
+check('fresh dice: same position on the board', isDeepStrictEqual(f1.state.players, states[mid].players) && isDeepStrictEqual(f1.state.board, states[mid].board));
+check('fresh dice: two tries differ', !isDeepStrictEqual(firstTen(f1), firstTen(f2)));
+check('fresh dice: the same seed repeats exactly', isDeepStrictEqual(firstTen(f1), firstTen(freshBranch(real, mid, 111))));
+check('fresh dice: the unseen dev cards are the same cards in a new order',
+  isDeepStrictEqual([...f1.state.devCardDeck].sort(), [...states[mid].devCardDeck].sort()) && !isDeepStrictEqual(f1.state.devCardDeck, states[mid].devCardDeck));
+check('fresh dice: a balanced deck keeps the cards it has left',
+  isDeepStrictEqual([...f1.state.diceDeck].map(String).sort(), [...states[mid].diceDeck].map(String).sort()));
+check('fresh dice: bad seeds are refused', typeof dispatch(line.state, { type: 'freshLuck', seed: 'abc' }) === 'string' && typeof dispatch(line.state, { type: 'freshLuck' }) === 'string');
+const script = newGame({ seed: 3, diceMode: 'scripted', diceQueue: [{ total: 6 }, { total: 8 }] });
+check('fresh dice: a script is dropped', freshBranch(script, 0, 9).state.diceQueue.length === 0);
+const scripted = playGame({ seed: 5, diceMode: 'scripted', diceQueue: [{ total: 6 }, { total: 8 }, { total: 5 }] });
+const sline = run(whatIf(scripted, 16), scripted.actions.slice(16));
+check('scripted games repeat their script too', isDeepStrictEqual(sameLuckState(sline.state), sameLuckState(scripted.state)));
+
+// --- comparing the two lines
+const start = compareLines(real, mid, line);
+check('compare: nothing rolled yet', start.rolled === 0 && start.dice.length === real.actions.slice(mid).filter(a => a.type === 'roll').length);
+check('compare: no split before a move is made', start.split === null);
+
+let alt = applyAction(line, { type: 'roll' });
+alt = alt.state.robber ? alt : applyAction(alt, { type: 'endTurn' });
+alt = applyAction(alt, { type: 'roll' });
+const cmp = compareLines(real, mid, alt);
+check('compare: counts the rolls made on this line', cmp.rolled === 2);
+const secondThird = real.actions.map((a, i) => [a, i]).filter(([a, i]) => a.type === 'roll' && i >= mid)[2][1];
+check('compare: the real side stops just before its next roll', isDeepStrictEqual(cmp.realState, states[secondThird]));
+check('compare: the line side is where the line is now', cmp.lineState === alt.state);
+check('compare: dice shown are the real dice', isDeepStrictEqual(cmp.dice.map(d => d.total), rollsAfter(states, real.actions, mid).map(d => d.die1 + d.die2)));
+check('compare: rows cover every player on both sides', cmp.rows.length === 4 && cmp.rows.every(r => r.real && r.line));
+check('compare: a row counts hidden victory point cards', cmp.rows.every((r, i) => r.line.vp === alt.state.players[i].victoryPoints + alt.state.players[i].devCards.filter(c => c.type === 'victoryPoint').length));
+check('compare: a row counts the hand', cmp.rows.every((r, i) => r.real.cards === Object.values(cmp.realState.players[i].resources).reduce((a, b) => a + b, 0)));
+
+// Where the two games split: the first move that differs, in words.
+const settle = real.actions.findIndex(a => a.type === 'placeSettlement');
+const other = whatIf(real, settle);
+const vertex = [...Array(54).keys()].find(v => v !== real.actions[settle].vertex);
+const moved = applyAction(other, { type: 'placeSettlement', player: 0, vertex });
+const split = compareLines(real, settle, moved).split;
+check('compare: names the move that changed on both sides', split && split.real.includes('built a settlement') && split.line.includes('built a settlement'));
+check('compare: points at the changed corner on both boards', split.realAction.vertex === real.actions[settle].vertex && split.lineAction.vertex === vertex);
+
+check('compare: past the end of the real game it holds the final position', (() => {
+  const short = playUntilRoll(2);
+  let g = whatIf(short, 16);
+  for (let i = 0; i < 4; i++) [g] = quietTurn(g);
+  const c = compareLines(short, 16, g);
+  return c.rolled === 4 && c.dice.length === 2 && isDeepStrictEqual(c.realState, short.state);
+})());
+check('compare: refuses a parent that is not the parent', compareLines(playGame({ seed: 99 }), mid, line) === null);
+check('compare: a fresh dice branch still compares, with no shared dice', (() => {
+  const c = compareLines(real, mid, f1);
+  return c !== null && c.sameDice === false && start.sameDice === true;
+})());
+
+// --- saving
+const lib = [{ id: 'b', name: 'line', game: line, parent: { id: 'a', at: mid } }, { id: 'a', name: 'real', game: real }];
+const back = parseLibrary(serializeLibrary(lib, 'b'));
+check('library keeps which game a line came from', isDeepStrictEqual(back.games[0].parent, { id: 'a', at: mid }) && back.games[1].parent === undefined);
+check('library keeps the queued dice', isDeepStrictEqual(back.games[0].game.state, line.state));
+const broken = JSON.parse(serializeLibrary(lib, 'b'));
+broken.games[0].parent = { id: 5, at: 'x' };
+check('library drops a malformed parent and keeps the game', (() => { const g = parseLibrary(JSON.stringify(broken)).games; return g.length === 2 && g[0].parent === undefined; })());
+const file = importGame(exportGame(alt, 'line'));
+check('a line exports and imports', typeof file !== 'string' && isDeepStrictEqual(file.game.state, alt.state));
+
+// --- online: only the host may touch the dice
+check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', rolls: [] }) === null && actorOf(line.state, { type: 'freshLuck', seed: 1 }) === null);
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

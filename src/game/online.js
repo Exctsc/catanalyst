@@ -9,7 +9,7 @@
 import { applyAction, ACTION_TYPES } from './engine.js';
 import { rebuildGame } from './saveFile.js';
 
-const HOST_ONLY = new Set(['sandbox', 'setDiceQueue']);
+const HOST_ONLY = new Set(['sandbox', 'setDiceQueue', 'setDiceLine', 'freshLuck']);
 const MAX_BATCH = 12;
 const cleanName = name => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Guest';
 

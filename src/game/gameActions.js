@@ -104,7 +104,7 @@ function publicVP(gameState, playerIndex) {
   return vp;
 }
 
-function vpCardCount(player) {
+export function vpCardCount(player) {
   return player.devCards.filter(c => c.type === 'victoryPoint').length;
 }
 

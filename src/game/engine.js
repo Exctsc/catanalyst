@@ -4,7 +4,7 @@
 // random draw comes from the seeded rng in state, the result is identical.
 import * as A from './gameActions.js';
 import { createGame } from './gameState.js';
-import { setDiceQueue } from './dice.js';
+import { setDiceQueue, setDiceLine, freshLuck } from './dice.js';
 import { sandboxEdit } from './sandbox.js';
 import { EDGES, VERTICES } from './gameRules.js';
 
@@ -31,6 +31,8 @@ const HANDLERS = {
   acceptTrade: (s, a) => A.acceptTrade(s, a.player),
   declineTrade: (s, a) => A.declineTrade(s, a.player),
   setDiceQueue: (s, a) => setDiceQueue(s, a.queue),
+  setDiceLine: (s, a) => setDiceLine(s, a.rolls),
+  freshLuck: (s, a) => freshLuck(s, a.seed),
   sandbox: (s, a) => sandboxEdit(s, a.edit),
 };
 
