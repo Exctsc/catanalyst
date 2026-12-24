@@ -221,9 +221,9 @@ hand; the app did not tell them.** So we built what they did by hand:
 **The first version of that robber line was wrong, and a sixth fresh reviewer caught it.** It called hexes a sure stop when the winner could still win with one
 trade or a dev card, or only failed because of which card was stolen; and with a knight still in hand it named every hex without playing on. Now it tells four cases
 apart: stopped for certain, stopped but for a dev card, stopped only by stealing the right card, and no hex at all. Checked by brute force (every hex, victim and
-stolen card, then every build after any two trades): 80 games, no difference. 
+stolen card, then every build after any two trades): 80 games, no difference.
 
-**In the game above, the last turn was already too late.** No hex would have saved it for certain. We also tried the tester's own lesson, roll first and then the
+**In the game above, moving the robber on the last turn came too late.** No hex would have saved it for certain. We also tried the tester's own lesson, roll first and then the
 knight, on every hex: Player 3 still wins, except on one hex if an ore is stolen, and then the dev card wins it anyway. The app does not try that order by itself yet.
 
 On 46 saved drawings with clicks up to almost half a hex off, pictures where no pieces were found went from 18 to 0, and wrong roads from 40 to 4.
