@@ -974,6 +974,9 @@ a.g-btn {
 .g-online-seat .g-dim { flex: 1 1 auto; }
 .g-powner { font-size: 13px; font-weight: 500; color: var(--g-text-dim); }
 
+.g-undo-dice { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.g-undo { padding: 6px 12px; font-size: 14.5px; }
+
 /* Netlify's free plan pins a "built with" badge (a 202×64 iframe) over the
    bottom-right corner on the hosted site; leave that corner clear so it never
    covers a button. Matches nothing locally, where there is no badge. */
@@ -1179,9 +1182,6 @@ a.g-btn {
 .g-dealt { transform-box: fill-box; transform-origin: center; animation: g-deal 0.45s backwards cubic-bezier(0.3, 1.5, 0.6, 1); }
 @keyframes g-deal { from { transform: scale(0); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .g-dealt { animation: none; } }
-
-.g-undo-dice { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.g-undo { padding: 6px 12px; font-size: 14.5px; }
 
 /* ---------- What if: branch on the same dice, and compare ---------- */
 .g-moves { display: flex; flex-direction: column; gap: 6px; }

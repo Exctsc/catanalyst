@@ -93,5 +93,13 @@ const bomb = Buffer.from(await new Response(new Blob([new Uint8Array(60_000_000)
 check('a link that unpacks to something huge is refused', typeof await decodeShare(bomb) === 'string');
 check('states along the way match too', isDeepStrictEqual(replay((await back(real)).game.options, real.actions).states[40], replay(real.options, real.actions).states[40]));
 
+// The real game was taken back past the cut: the line still goes, without it.
+{
+  const game = playGame({ seed: 2, board, diceMode: 'balanced' });
+  const line = whatIf(game, 40), undone = replay(game.options, game.actions.slice(0, 30)).states.at(-1);
+  const got = await decodeShare(await encodeShare({ name: 'n', game: line, real: { name: 'r', at: 40, game: { ...game, actions: game.actions.slice(0, 30), state: undone } } }));
+  check('a line whose real game was undone past the cut is shared alone', same(got, line) && got.real === null);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

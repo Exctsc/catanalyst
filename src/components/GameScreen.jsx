@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useEffectEvent, useMemo } from 'react'
-import { applyAction, undo, replay, turnStarts, replayStops, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
+import { applyAction, undo, replay, turnStarts, replayStops, leftEditing, dispatch, legalSpots, BUILD_COSTS } from '../game/engine'
 import { boardPieces } from '../game/gameState'
 import { compareLines, moveText } from '../game/whatif'
 import { handProblem, draftEdits, clickEdit, NAME_MAX } from '../game/sandbox'
@@ -188,8 +188,7 @@ function SandboxPanel({ state, sandbox, setSandbox, onEdit, onDone }) {
   const knights = draft.knights ?? p.knightsPlayed
   function keep() {
     const edits = draftEdits(state, sandbox.player, draft)
-    setDraft({})
-    if (edits.length) onEdit(edits)
+    if (!edits.length || onEdit(edits)) setDraft({}) // a refused value stays, to be put right
   }
   const onBlur = e => { if (!e.currentTarget.contains(e.relatedTarget)) keep() }
   const onKeyDown = e => { if (e.key === 'Enter') keep() }
@@ -533,14 +532,15 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   // untaken seats and a guest the seats they took.
   const owns = i => !online || online.seats[i] === (online.role === 'host' ? null : online.myId)
   const guest = online?.role === 'guest'
-  // null | { player, tool }. A game left in the middle of an edit opens in the editor again.
-  const [sandbox, setSandbox] = useState(() => {
-    const last = game.actions.at(-1)
-    return !guest && startAt === null && (startEditing || (last?.type === 'sandbox' && last.edit.op !== 'resume')) ? { player: game.state.currentPlayerIndex, tool: 'build' } : null
-  })
   // null = live, else action index on screen. A shared link opens at its moment.
-  const [replayAt, setReplayAt] = useState(startAt !== null && startAt < game.actions.length ? startAt : null)
-  const replaying = replayAt !== null
+  const [replayFrom, setReplayAt] = useState(startAt !== null && startAt < game.actions.length ? startAt : null)
+  const replaying = replayFrom !== null
+  const replayAt = replaying ? Math.min(replayFrom, game.actions.length) : null // another tab may have undone moves
+  // null | { player, tool }. While the game stands in the middle of an edit (left
+  // that way, or "Done" was undone) the editor is open: nothing else is safe to play.
+  const editor = { player: game.state.currentPlayerIndex, tool: 'build' }
+  const [editing, setSandbox] = useState(startEditing && !guest ? editor : null)
+  const sandbox = editing ?? (leftEditing(game.actions) && !guest && !replaying ? editor : null)
   const [copyLink, setCopyLink] = useState(null) // a share link the browser would not copy
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -945,7 +945,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             ownerLabel={ownerLabel}
           />
           {parent && !sandbox && !replaying && (
-            <WhatIfPanel cmp={cmp} onCompare={() => { setMenuOpen(false); setComparing(true) }} onRetry={onRetry} onParent={onOpenParent} />
+            <WhatIfPanel cmp={cmp} gone={!parentGame} onCompare={() => { setMenuOpen(false); setComparing(true) }} onRetry={onRetry} onParent={onOpenParent} />
           )}
           {online && <OnlinePanel online={online} players={gameState.players} />}
           {replaying && <div className="g-desk-only">{replayPanel}</div>}

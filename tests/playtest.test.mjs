@@ -1,7 +1,7 @@
 // Bugs found by playtesting the live site on 2026-12-24.
 import { isDeepStrictEqual } from 'node:util';
 import { createGame } from '../src/game/gameState.js';
-import { dispatch, newGame, applyAction, undo, replayStops } from '../src/game/engine.js';
+import { dispatch, newGame, applyAction, undo, replayStops, leftEditing } from '../src/game/engine.js';
 import { collectResources } from '../src/game/gameActions.js';
 import { handProblem, draftEdits, clickEdit } from '../src/game/sandbox.js';
 import { exportGame, importGame, parseLibrary, serializeLibrary } from '../src/game/saveFile.js';
@@ -35,6 +35,12 @@ check('still no winner on the turn in between', t.currentPlayerIndex === 1 && t.
 t = dispatch({ ...t, dice: { die1: 3, die2: 2, total: 5, isRobber: false } }, { type: 'endTurn' });
 check('they win the moment their turn starts', t.currentPlayerIndex === 2 && t.winner === 2);
 check('the win is logged once', t.log.filter(l => l.text.includes('wins')).length === 1);
+// A game saved before this rule ended when anyone reached 10, and must keep its winner.
+t = dispatch({ ...waiting, rules: 1 }, { type: 'upgradeToCity', player: 0, vertex: spots[0] });
+check('an old game still ends the moment anyone has 10', t.winner === 2 && t.log.at(-1).text.includes('Player 3 wins'));
+const both = { ...waiting, rules: 1, players: waiting.players.map((p, i) => (i === 0 || i === 2 ? { ...p, devCards: vpCards(8), cities: [] } : p)) };
+t = dispatch({ ...both, players: both.players.map((p, i) => (i === 2 ? { ...p, devCards: vpCards(10) } : p)) }, { type: 'upgradeToCity', player: 0, vertex: spots[0] });
+check('in an old game the player to move comes first', t.winner === 0);
 
 // --- Bank short of a card.
 const hex = DEFAULT_BOARD.tiles.findIndex((terrain, h) => TILE_TO_RESOURCE[terrain] === 'brick' && DEFAULT_BOARD.numbers[h] !== null);
@@ -100,6 +106,12 @@ const real = playGame({ seed: 7, board: DEFAULT_BOARD });
 check('undo a win: the game is on again', real.state.winner !== null && undo(real).state.winner === null);
 const line = whatIf(real, 40);
 check('undo stops where a what-if line begins', undo(line, 41) === null);
+// Taking back "Done" has to put you back in the editor: the edits are still there but not settled.
+const editing = [{ op: 'setHand', player: 0, resources: { brick: 0, wood: 0, ore: 12, wheat: 0, sheep: 0 } }, { op: 'resume' }]
+  .reduce((g, edit) => applyAction(g, { type: 'sandbox', edit }), playGame({ seed: 12 }, 40));
+check('a finished edit is not editing', !leftEditing(editing.actions) && !leftEditing([]) && !leftEditing([{ type: 'roll' }]));
+check('undoing Done is editing again, with the edits kept', leftEditing(undo(editing).actions) && undo(editing).state.players[0].resources.ore === 12);
+check('undoing the edit too is not editing', !leftEditing(undo(undo(editing)).actions));
 const rolledBack = undo(applyAction(real.actions.slice(0, 16).reduce(applyAction, newGame(real.options)), { type: 'roll' }));
 check('rolling again after undo gives the same roll', isDeepStrictEqual(applyAction(rolledBack, { type: 'roll' }).state.dice, applyAction(real.actions.slice(0, 16).reduce(applyAction, newGame(real.options)), { type: 'roll' }).state.dice));
 

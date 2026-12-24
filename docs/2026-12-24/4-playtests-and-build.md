@@ -56,12 +56,29 @@ Both work with friends online, in replays, in "What if?" and in share links.
 | Choice | Why |
 |---|---|
 | Built "same dice" before the two modes | It is what no other tool does. See [the top player report](3-top-players.md) |
-| Old saved games keep the old bank rule | So they still replay move for move |
+| Old saved games keep the old rules | So they replay move for move and keep their winner |
+| Undo after "Done" goes back into the editor | One press should not wipe out a position that took 40 clicks |
 | Same steals and dev cards only until the line changes something | After that the hands and the deck are different, so they cannot match |
 | Flip modes leave the ports and the desert in view | The desert is the one hex with no number, so it gives itself away |
 | A balanced board stays balanced after the pips flip | Otherwise two red numbers could land side by side |
 | New words on the home page | The casual tester did not know what "branch" or "control the dice" meant |
 | The name was left alone | Renaming is Tony's call. See [the name report](2-name.md) |
+
+## What the reviewer found
+
+A fresh reviewer read all the code and tried to break it. They built 90 games with the live site's code and opened them with the new
+code: none was lost. They found five bugs, all fixed and checked again in a browser.
+
+| Bug | Now |
+|---|---|
+| Undo after "Done" left a half-finished position in play | It opens the editor again |
+| A refused number, like 25 wood, vanished when you pressed "Done" | The editor stays open and says why |
+| 4 of the 90 old games lost their winner | All 90 keep it |
+| A "what if" said its real game was deleted when it had only been undone | It says the game was changed |
+| The Undo row was twice as tall as it should be on a phone | One line |
+
+They also warned that two open tabs could overwrite each other's games. Share links open new tabs, so that is fixed too: both tabs
+keep everything.
 
 ## Not checked
 

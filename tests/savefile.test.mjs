@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { exportGame, importGame, serializeLibrary, parseLibrary, rebuildGame } from '../src/game/saveFile.js';
+import { exportGame, importGame, serializeLibrary, parseLibrary, rebuildGame, mergeLibrary, takeStored } from '../src/game/saveFile.js';
 import { applyAction } from '../src/game/engine.js';
 import { generateBoard } from '../src/game/boardGen.js';
 import { createRng } from '../src/game/rng.js';
@@ -64,6 +64,36 @@ const partial = parseLibrary(JSON.stringify(damaged));
 check('one broken entry is dropped, the rest survive', partial.games.length === 1 && partial.games[0].id === 'b');
 check('stale current id falls back to none', parseLibrary(serializeLibrary(library, 'zzz')).currentId === null);
 check('rebuildGame reports errors as strings', typeof rebuildGame({ seed: 1 }, []) === 'string');
+
+// --- two tabs, one library. `synced` is what this tab last read or wrote, by id.
+const entry = (id, g, extra = {}) => ({ id, name: id, game: g, ...extra });
+const syncedWith = games => new Map(games.map(e => [e.id, e.game]));
+const ids = text => JSON.parse(text).games.map(e => e.id).join();
+const moves = (text, id) => JSON.parse(text).games.find(e => e.id === id)?.actions.length;
+const start = playGame({ seed: 9, board }, 20), later = applyAction(start, { type: 'sandbox', edit: { op: 'setRobber', hex: 5 } });
+const here = [entry('g', start)];
+check('merge: with nothing stored it is just this library', isDeepStrictEqual(JSON.parse(mergeLibrary(null, here, 'g', new Map())), JSON.parse(serializeLibrary(here, 'g'))));
+check('merge: damaged storage does not stop a save', ids(mergeLibrary('{nope', here, 'g', syncedWith(here))) === 'g');
+const other2 = serializeLibrary([entry('new', other, { parent: { id: 'g', at: 3 } }), entry('g', later)], 'new');
+let merged = mergeLibrary(other2, here, 'g', syncedWith(here));
+check('merge: a game made in another tab is kept, parent and all', ids(merged) === 'new,g' && JSON.parse(merged).games[0].parent.at === 3);
+check('merge: moves made in another tab are kept', moves(merged, 'g') === 21);
+merged = mergeLibrary(other2, [entry('g', other)], 'g', syncedWith(here));
+check('merge: a game played on here is saved from here', moves(merged, 'g') === 30);
+check('merge: a game deleted here stays deleted', ids(mergeLibrary(other2, [], null, syncedWith(here))) === 'new');
+check('merge: an entry this version cannot read is left alone', ids(mergeLibrary(JSON.stringify(damaged), [entry('b', other)], 'b', syncedWith([entry('b', other)]))) === 'a,b');
+
+let synced = syncedWith(here), taken = takeStored(other2, here, synced);
+check('take: new games and new moves come in, newest first', taken.map(e => e.id).join() === 'new,g' && taken[1].game.actions.length === 21 && taken[0].parent.at === 3);
+check('take: taking again changes nothing, not even the list itself', takeStored(other2, taken, synced) === taken);
+synced = syncedWith(here);
+const played = [entry('g', other)];
+check('take: a game with unsaved moves here is left alone', takeStored(serializeLibrary([entry('g', later)], 'g'), played, synced)[0].game === other);
+check('take: a game that is being hosted here is left alone', takeStored(serializeLibrary([entry('g', later)], 'g'), here, syncedWith(here), 'g') === here);
+check('take: a game deleted in the other tab goes away', takeStored(serializeLibrary([], null), here, syncedWith(here)).length === 0);
+check('take: but not one that was never saved', takeStored(serializeLibrary([], null), here, new Map()) === here);
+check('take: storage that was cleared or damaged takes nothing away', takeStored(null, here, syncedWith(here)) === here && takeStored('{nope', here, syncedWith(here)) === here);
+check('take: a game deleted here does not come back', takeStored(other2, [], new Map([['g', start], ['new', other]])).length === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

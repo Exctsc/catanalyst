@@ -46,7 +46,7 @@ export function endTurn(gameState) {
   return recomputeVictory(log({
     ...gameState, players, currentPlayerIndex: next, dice: null, turn,
     devCardPlayedThisTurn: false, roadBuilding: null, tradeOffer: null,
-  }, next, next === 0 ? `Turn ${turn} — ${gameState.players[next].name}'s turn` : `${gameState.players[next].name}'s turn`));
+  }, next, next === 0 ? `Turn ${turn}: ${gameState.players[next].name}'s turn` : `${gameState.players[next].name}'s turn`));
 }
 
 // What each player is owed for a roll: [{ resource: n }], before the bank is asked.
@@ -121,11 +121,14 @@ export function vpCardCount(player) {
 // win check counts hidden VP cards on top of the public total. Only the player
 // whose turn it is can win: someone pushed to 10 by another player's move
 // (Longest Road changing hands) wins when their own turn starts, see endTurn.
+// Games saved under rules 1 ended the moment anyone got there, and still do.
 function recomputeVictory(gameState) {
   let s = withPublicVP(gameState);
   if (s.winner !== null) return s;
-  const i = s.currentPlayerIndex;
-  if (s.players[i].victoryPoints + vpCardCount(s.players[i]) >= 10)
+  const now = s.currentPlayerIndex;
+  const order = s.rules === 1 ? [now, ...s.players.keys()] : [now];
+  const i = order.find(p => s.players[p].victoryPoints + vpCardCount(s.players[p]) >= 10);
+  if (i !== undefined)
     s = log({ ...s, winner: i }, i, `🏆 ${s.players[i].name} wins with 10 victory points!`);
   return s;
 }
@@ -257,7 +260,7 @@ export function placeSettlement(gameState, playerIndex, intersectionIndex) {
   // In play phase, no manual building before the dice are rolled.
   if (gameState.phase === 'play' && gameState.dice === null) return 'Roll the dice first';
   if (gameState.players[playerIndex].settlements.length >= PIECE_LIMITS.settlements)
-    return `No settlements left (${PIECE_LIMITS.settlements} max) — upgrade one to a city`;
+    return `No settlements left (${PIECE_LIMITS.settlements} max). Upgrade one to a city`;
   if (isOccupied(gameState, intersectionIndex)) return 'Intersection already occupied';
   if (VERTEX_ADJACENCY[intersectionIndex].some(adj => isOccupied(gameState, adj)))
     return 'Too close to another settlement';
@@ -380,7 +383,7 @@ export function placeRoad(gameState, playerIndex, edgeIndex) {
     if (turnIndex === 8) {
       if (s.hidden) s = s.hidden.kind === 'hexes' ? payStartingCards(revealBoard(s)) : revealBoard(s);
       s = log({ ...s, phase: 'play', currentPlayerIndex: 0, setup: null },
-        null, `Setup complete — ${gameState.players[0].name} begins the game`);
+        null, `Setup complete. ${gameState.players[0].name} begins the game`);
     } else {
       const nextPlayer = setupPlayerFor(turnIndex);
       s = log({

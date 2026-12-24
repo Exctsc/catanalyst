@@ -55,13 +55,16 @@ function Split({ split }) {
 }
 
 // Sidebar panel on a line: the score against the real game, and the dice left.
-export function WhatIfPanel({ cmp, onCompare, onRetry, onParent }) {
+export function WhatIfPanel({ cmp, gone, onCompare, onRetry, onParent }) {
   const [peek, setPeek] = useState(false)
   if (!cmp) {
     return (
       <div className="g-side-section">
         <strong>What if</strong>
-        <span className="g-dim">The game this came from was deleted, so there is nothing to compare with.</span>
+        <span className="g-dim">{gone
+          ? 'The game this came from was deleted, so there is nothing to compare with.'
+          : 'The real game was changed before this point, so the two no longer line up.'}</span>
+        {!gone && <button className="g-btn" onClick={onParent}>Open the real game</button>}
       </div>
     )
   }

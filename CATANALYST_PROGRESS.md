@@ -323,9 +323,14 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   and base64url. It is in the hash, so the host's logs never see it. Any move the compact letters can't
   say exactly is written as JSON, so a link never changes a game.
 - **Rules version** (`RULES` in `gameState.js`, `options.rules`): files with no number replay under
-  rules 1, so games saved before this branch still replay move for move. Bump it whenever a rule changes
+  rules 1 (seat-order payment, and the game ends the moment anyone has 10), so games saved before this
+  branch still replay move for move and keep their winner. Bump it whenever a rule changes
   what an old action list would do.
-- **Undo** drops the last action. It is off online and in the replay, and a what-if line can't undo past
+- **Two tabs** (`mergeLibrary`, `takeStored`): a save writes only the games changed in this tab on top of
+  what is stored, and the `storage` event brings in the other tab's games, moves and deletions. A game
+  that can't be read is left in storage, not dropped.
+- **Undo** drops the last action. Undoing the editor's "Done" opens the editor again (`leftEditing`), since
+  the edits are still there but not settled. It is off online and in the replay, and a what-if line can't undo past
   the moment it was cut at.
 - **Comparing** (`compareLines`, `piecesOnlyIn`): the two games are lined up by rolls since the cut. A line
   that has only repeated the real moves is put against the very same moment, so it starts level. A share

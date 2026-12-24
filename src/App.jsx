@@ -1,10 +1,11 @@
 import { useState, useEffect, useEffectEvent, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { newGame } from './game/engine'
 import { whatIf, freshBranch } from './game/whatif'
 import { createRng, randomSeed } from './game/rng'
 import { generateBoard } from './game/boardGen'
 import { decodeBoard } from './game/boardCode'
-import { exportGame, importGame, serializeLibrary, parseLibrary, STORAGE_KEY } from './game/saveFile'
+import { exportGame, importGame, mergeLibrary, parseLibrary, takeStored, STORAGE_KEY } from './game/saveFile'
 import { encodeShare, decodeShare, shareLink, readShareHash } from './game/shareLink'
 import { createRoom, hostAct, hostReceive, hostLeave, hostReclaim, guestReceive, emptyView } from './game/online'
 import { hostRoom, joinRoom, cleanRoomCode } from './net/peer'
@@ -68,13 +69,28 @@ export default function App() {
   const guestRef = useRef(null) // { link, view }
   useEffect(() => () => { hostRef.current?.link.close(); guestRef.current?.link.close() }, [])
 
+  // Other tabs save to the same place, so only what changed here is written, and
+  // what they write is taken in. `synced`: the games as last read or written, by id.
+  const synced = useRef(null)
   useEffect(() => {
+    synced.current ??= new Map(library.games.map(g => [g.id, g.game]))
     try {
-      window.localStorage.setItem(STORAGE_KEY, serializeLibrary(games, currentId))
+      window.localStorage.setItem(STORAGE_KEY, mergeLibrary(window.localStorage.getItem(STORAGE_KEY), games, currentId, synced.current))
+      for (const g of games) synced.current.set(g.id, g.game)
     } catch {
       // storage unavailable: keep playing without persistence
     }
-  }, [games, currentId])
+  }, [library, games, currentId])
+  const takeFromOtherTab = useEffectEvent(e => {
+    if (e.key !== STORAGE_KEY) return
+    const next = takeStored(window.localStorage.getItem(STORAGE_KEY), games, synced.current, hosting?.gameId)
+    // At once, so the next event starts from this list and not the old one.
+    if (next !== games) flushSync(() => setGames(next))
+  })
+  useEffect(() => {
+    window.addEventListener('storage', takeFromOtherTab)
+    return () => window.removeEventListener('storage', takeFromOtherTab)
+  }, [])
   const current = games.find(g => g.id === currentId) ?? null
 
   function addGame(name, game, parent) {

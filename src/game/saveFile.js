@@ -72,12 +72,59 @@ export function importGame(text) {
 
 // --- autosave library: [{ id, name, game, parent? }] plus the open game's id ---
 
-export function serializeLibrary(games, currentId) {
-  return JSON.stringify({
-    version: FILE_VERSION,
-    currentId,
-    games: games.map(({ id, name, game, parent }) => ({ id, name, options: game.options, actions: game.actions, parent })),
+const packEntry = ({ id, name, game, parent }) => ({ id, name, options: game.options, actions: game.actions, parent });
+
+export const serializeLibrary = (games, currentId) => mergeLibrary(null, games, currentId, new Map());
+
+// Reads one stored game back into a library entry, or null if it can't be read.
+function readEntry(entry) {
+  if (!entry || typeof entry.id !== 'string') return null;
+  const game = rebuildGame(entry.options, entry.actions);
+  return typeof game === 'string' ? null : { id: entry.id, name: String(entry.name ?? 'Saved game'), game, ...readParent(entry.parent) };
+}
+
+// The stored entries as they are, or null if there is no library in the text.
+function storedEntries(text) {
+  try {
+    const { games } = JSON.parse(text);
+    return games.filter(e => typeof e?.id === 'string');
+  } catch {
+    return null;
+  }
+}
+
+// Two tabs share one library. `synced` holds, by id, the game this tab last read
+// or wrote, so a game that is no longer that one was played on here.
+
+// What to store: this tab's changes on top of whatever is there now.
+export function mergeLibrary(storedText, games, currentId, synced) {
+  const stored = storedEntries(storedText) ?? [];
+  const added = stored.filter(e => !synced.has(e.id) && !games.some(g => g.id === e.id));
+  const mine = games.map(g => (synced.get(g.id) === g.game && stored.find(e => e.id === g.id)) || packEntry(g));
+  return JSON.stringify({ version: FILE_VERSION, currentId, games: [...added, ...mine] });
+}
+
+// The library after another tab stored `storedText`: its new games, moves and
+// deletions, except where this tab has moves of its own to save or is hosting
+// the game (`hostedId`). Marks what it takes as synced. The same list if nothing changed.
+export function takeStored(storedText, games, synced, hostedId = null) {
+  const stored = storedEntries(storedText);
+  if (!stored) return games;
+  const mine = g => g.id === hostedId || synced.get(g.id) !== g.game;
+  const take = e => {
+    const entry = readEntry(e);
+    if (entry) synced.set(entry.id, entry.game);
+    return entry;
+  };
+  const next = games.flatMap(g => {
+    if (mine(g)) return [g];
+    const e = stored.find(x => x.id === g.id);
+    if (!e) return [];
+    return JSON.stringify(e.actions) === JSON.stringify(g.game.actions) ? [g] : [take(e) ?? g];
   });
+  const added = stored.filter(e => !synced.has(e.id) && !games.some(g => g.id === e.id)).map(take).filter(Boolean);
+  const same = !added.length && next.length === games.length && next.every((g, i) => g === games[i]);
+  return same ? games : [...added, ...next];
 }
 
 // Which game a branch was cut from and after how many actions.
@@ -89,11 +136,7 @@ export function parseLibrary(text) {
   try {
     const data = JSON.parse(text);
     if (!data || !Array.isArray(data.games)) return { games: [], currentId: null };
-    const games = data.games.flatMap(entry => {
-      if (!entry || typeof entry.id !== 'string') return [];
-      const game = rebuildGame(entry.options, entry.actions);
-      return typeof game === 'string' ? [] : [{ id: entry.id, name: String(entry.name ?? 'Saved game'), game, ...readParent(entry.parent) }];
-    });
+    const games = data.games.map(readEntry).filter(Boolean);
     const currentId = games.some(g => g.id === data.currentId) ? data.currentId : null;
     return { games, currentId };
   } catch {

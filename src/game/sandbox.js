@@ -111,7 +111,7 @@ function resume(state) {
   const p = s.players[s.currentPlayerIndex];
   return {
     ...s,
-    log: [...s.log, { id: s.log.length, playerIndex: null, text: `Position edited in sandbox — ${p.name} to ${s.dice ? 'act' : 'roll'}` }],
+    log: [...s.log, { id: s.log.length, playerIndex: null, text: `Position edited: ${p.name} to ${s.dice ? 'act' : 'roll'}` }],
   };
 }
 

@@ -83,11 +83,15 @@ export function turnStarts(states) {
   return starts;
 }
 
+const isOpenEdit = a => a?.type === 'sandbox' && a.edit.op !== 'resume';
+
+// Whether the moves stop in the middle of an edit: edits made, "Done" not pressed.
+export const leftEditing = actions => isOpenEdit(actions.at(-1));
+
 // Where the replay stops: after every action, except that one visit to the
 // position editor (a run of edits up to its "resume") is a single step.
 export function replayStops(actions) {
-  const isEdit = a => a?.type === 'sandbox';
-  const inside = i => isEdit(actions[i - 1]) && actions[i - 1].edit.op !== 'resume' && isEdit(actions[i]);
+  const inside = i => isOpenEdit(actions[i - 1]) && actions[i]?.type === 'sandbox';
   return Array.from({ length: actions.length + 1 }, (_, i) => i).filter(i => !inside(i));
 }
 
