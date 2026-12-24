@@ -45,9 +45,15 @@ export default function Hero({ children }) {
     const timer = setTimeout(() => setScene(scene + 1), LASTS[scene])
     return () => clearTimeout(timer)
   }, [scene, shown])
+  // The tiles come up when the dice are down. Two islands drawn at the press itself would hold the dice back.
+  const [landed, setLanded] = useState(null)
+  useEffect(() => {
+    if (!roll.key) return
+    const timer = setTimeout(() => setLanded(roll.dice.isRobber ? null : { key: roll.key, total: roll.dice.total }), 420)
+    return () => clearTimeout(timer)
+  }, [roll])
   const counted = scene === COUNTED && roll.key === null, laid = scene >= LAID
-  const falls = roll.key && !roll.dice.isRobber ? { key: roll.key, total: roll.dice.total } : null
-  const island = { board: DEFAULT_BOARD, robberHex: 0, live: true, roll: falls, ...(shown < PIECES.length ? pieces(shown, false) : REAL), hour: 3 }
+  const island = { board: DEFAULT_BOARD, robberHex: 0, live: true, roll: landed?.key === roll.key ? landed : null, ...(shown < PIECES.length ? pieces(shown, false) : REAL), hour: 3 }
   return (
     <header className="g-hero" style={{ '--who': GREEN }}>
       <div className="g-hero-words">{children}</div>

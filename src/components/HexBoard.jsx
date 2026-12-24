@@ -431,6 +431,8 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {!moving && art && <><SeaBed d={COAST} /><Light d="M-3000,-3000H3000V3000H-3000Z" light={ON_SEA[hour]} /></>}
       {!moving && land}
       {onHexClick && HEX_CENTERS.map(({ cx, cy }, i) => <path key={`hex ${i}`} data-hex={i} d={HEX_PATH} transform={`translate(${cx},${cy})`} fill="transparent" onClick={() => onHexClick(i)} style={{ cursor: 'pointer' }} />)}
+      {/* The ports drawn on the sheet below cannot be pressed; these can. */}
+      {moving && onPortClick && <g opacity={0}>{board.ports.map((port, i) => <Port key={i} port={port} onClick={() => onPortClick(i)} />)}</g>}
       {/* The robber's tile lies in the dark. */}
       {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={SLAB_PATH} transform={`translate(${HEX_CENTERS[robberHex].cx},${HEX_CENTERS[robberHex].cy - RISE[board.tiles[robberHex]]})`} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
       {roll && <Lift key={`lift ${roll.key}`} board={board} total={roll.total} robberHex={robberHex} clip={clip} hour={hour} />}

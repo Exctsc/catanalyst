@@ -1,6 +1,7 @@
 // Can the player whose turn it is win for certain before the turn is over? Tried the slow
 // way, with nothing but the rules: every trade with the bank, every build on every spot,
-// every card they hold, and a stolen card counts only if each card it could be wins.
+// every card they hold, and a stolen card counts only if each card it could be wins; a dev
+// card only when it cannot be anything but a victory point.
 // With `luck` every card is the one this game really had: bought from the top of the deck,
 // or stolen as its dice would have it. true, false, or null after `budget` positions.
 import { dispatch } from '../src/game/engine.js';
@@ -18,11 +19,13 @@ export function oracle(state, budget = 5000, luck = false) {
   const player = state.currentPlayerIndex, seen = new Map();
   let left = budget;
   const act = (s, a) => { const n = dispatch(s, { ...a, player }); return typeof n === 'string' || n === s ? null : n; };
+  // A dev card is a sure point when every card nobody has seen is one.
+  const points = s => [...s.devCardDeck, ...s.players.flatMap((p, i) => (i === player ? [] : p.devCards.map(c => c.type)))].every(t => t === 'victoryPoint');
   // Points that are not Longest Road or Largest Army cost four cards or more each.
   const hopeless = s => {
     const p = s.players[player], can = t => !s.devCardPlayedThisTurn && p.devCards.some(c => c.type === t && !c.newlyBought);
     const cards = sum(p.resources) + (can('monopoly') ? Math.max(...RES.map(r => s.players.reduce((n, q, i) => n + (i === player ? 0 : q.resources[r]), 0))) : 0) + (can('yearOfPlenty') ? 2 : 0) + (can('knight') || s.robber ? 1 : 0);
-    return p.victoryPoints + vpCardCount(p) + (s.longestRoad === player ? 0 : 2) + (s.largestArmy === player ? 0 : 2) + Math.floor(cards / (luck ? 3 : 4)) < 10;
+    return p.victoryPoints + vpCardCount(p) + (s.longestRoad === player ? 0 : 2) + (s.largestArmy === player ? 0 : 2) + Math.floor(cards / (luck || points(s) ? 3 : 4)) < 10;
   };
   const sure = s => {
     if (s.winner !== null) return s.winner === player;
@@ -46,7 +49,7 @@ export function oracle(state, budget = 5000, luck = false) {
         { type: 'playKnight' }, { type: 'playRoadBuilding' }, ...RES.map(resource => ({ type: 'playMonopoly', resource })), ...PICKS,
         ...p.settlements.map(b => ({ type: 'upgradeToCity', vertex: b.intersectionIndex })),
         ...range(VERTICES.length).map(vertex => ({ type: 'placeSettlement', vertex })),
-        ...range(EDGES.length).map(edge => ({ type: 'placeRoad', edge })), ...TRADES, ...(luck ? [{ type: 'buyDevCard' }] : []),
+        ...range(EDGES.length).map(edge => ({ type: 'placeRoad', edge })), ...TRADES, ...(luck || points(s) ? [{ type: 'buyDevCard' }] : []),
       ];
       result = moves.some(a => { const n = act(s, a); return n && sure(n); });
     }

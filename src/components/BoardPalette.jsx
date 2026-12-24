@@ -21,8 +21,6 @@ export default function BoardPalette({ board, brush, onPick }) {
   }
   return (
     <div className="g-side-section">
-      <strong>Paint the board</strong>
-      <span className="g-dim">Pick a picture, then click the board.</span>
       <div className="g-paints">
         {TERRAINS.map(t => button('tile', t, RESOURCE_OF[t], count(board.tiles, t), STANDARD_TILE_COUNTS[t], <Hex x={0} y={0} size={22} terrain={t} />))}
       </div>

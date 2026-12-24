@@ -263,11 +263,11 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
   }
 
   return (
-    <div className="g-app">
+    <div className="g-app g-maker">
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home"><Icon name="hex" size={28} /> Catanalyst</button>
-        <span className="g-turn">Board Editor</span>
-        <span className="g-phase">Pick a picture, then click the board</span>
+        <span className="g-turn">Board editor</span>
+        <span className="g-phase">Pick a picture, then press the board</span>
       </header>
 
       <div className="g-body">
@@ -275,6 +275,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
           <BoardViewport contentWidth={BOARD_WIDTH} contentHeight={BOARD_HEIGHT}>
             <div onClick={lining ? handleTraceClick : undefined} style={lining ? { cursor: 'crosshair' } : undefined}>
               <HexBoard
+                water
                 board={board}
                 underlay={trace && { href: trace.href, ...withHeight(trace.placement, trace) }}
                 hexOpacity={trace ? 0.3 : 1}
@@ -290,6 +291,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
         </main>
 
         <aside className="g-sidebar">
+          {!trace && <BoardPalette board={board} brush={brush} onPick={setBrush} />}
           <TracePanel
             trace={trace}
             tiles={board.tiles}
@@ -301,7 +303,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
             onRemove={() => setTrace(null)}
           />
           {traceError && <ul className="g-errors g-side-section"><li>{traceError}</li></ul>}
-          <BoardPalette board={board} brush={brush} onPick={setBrush} />
+          {trace && <BoardPalette board={board} brush={brush} onPick={setBrush} />}
           {selectedPort !== null && (
             <div className="g-side-section">
               <strong>Slide this port along the coast</strong>

@@ -71,6 +71,11 @@ const spot = road(0, far[5], next); // a road that ends on a free corner
   const two = bestWin(position(true, ...nine, give(0, { ore: 2, wheat: 2, sheep: 2 })));
   const none = (left.length - points) / left.length * (left.length - points - 1) / (left.length - 1);
   check('two cards, two chances', two.gamble.n === 2 && Math.abs(two.odds - (1 - none)) < 1e-9);
+  // Everyone can count: when the only cards not seen yet are victory points, there is no luck in buying one.
+  const counted = position(true, ...nine, give(0, { ore: 1, wheat: 1, sheep: 1 })), known = { ...counted, devCardDeck: ['victoryPoint', 'victoryPoint'], players: counted.players.map(p => ({ ...p, devCards: [] })) };
+  check('a dev card that can only be a victory point is a sure win', bestWin(known)?.odds === 1 && wins(known, bestWin(known).line) && oracle(known) === true);
+  const held = { ...known, players: known.players.map((p, i) => (i === 2 ? { ...p, devCards: [{ type: 'knight', newlyBought: false }] } : p)) };
+  check('but not while someone else holds a card nobody has seen', bestWin(held)?.odds < 1 && oracle(held) === false);
   check('nothing in hand, nothing to say', bestWin(position(true, ...nine)) === null);
 }
 {

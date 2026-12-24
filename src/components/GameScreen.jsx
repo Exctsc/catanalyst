@@ -928,7 +928,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         Replay
       </button>
       {/* Not while the board is face down: a finished edit ends the setup, which would deal it. */}
-      {!gameState.hidden && <button className="g-btn" onClick={() => { setSandbox(editor); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
+      {!gameState.hidden && <button className="g-btn" onClick={() => { sidebar.current.scrollTop = 0; setSandbox(editor); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
         Edit position
       </button>}
     </>
@@ -979,7 +979,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           {copied && <div className="g-toast g-toast-ok" role="status">{copied} <button className="g-btn" onClick={() => { setCopied(null); setNoting(true) }}><Icon name="note" size={16} /> Add a note</button></div>}
           {noting && (
             <form className="g-toast g-copy-link" onSubmit={e => { e.preventDefault(); copyLinkWith(e.target.elements.note.value) }}>
-              <label>What do you want to say to whoever opens it?<input type="text" name="note" maxLength={NOTE_MAX} autoFocus placeholder="Orange to move. What would you build?" /></label>
+              <label>Your note<input type="text" name="note" maxLength={NOTE_MAX} autoFocus placeholder="Orange to move. What would you build?" /></label>
               <button className="g-btn g-btn-primary">Copy link</button>
               <button type="button" className="g-panel-close" onClick={() => setNoting(false)} aria-label="Close">×</button>
             </form>
