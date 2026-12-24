@@ -25,7 +25,7 @@ function Versus({ state, other, rows: { real, line, changes }, who, on, onPick }
         {titles.map(({ icon, label, d }) => <span key={icon} className={d > 0 ? 'g-vs-more' : 'g-vs-less'} title={label}><i className="g-vs-title"><Icon name={icon} size={17} /></i>{d > 0 ? '+' : '−'}2</span>)}
         {changes.map(({ card, d }) => <span key={card} className={d > 0 ? 'g-vs-more' : 'g-vs-less'}><CardFace card={card} />{d > 0 ? '+' : '−'}{Math.abs(d)}</span>)}
         {titles.length + changes.length > 2 && <i className="g-vs-rest" aria-hidden="true">…</i>}
-        {titles.length + changes.length === 0 ? <span className="g-vs-same">{up ? 'Same cards' : 'Same in both'}</span> : on && <em className="g-vs-in">in What if</em>}
+        {titles.length + changes.length === 0 ? <span className="g-vs-same">{up ? 'Same cards' : on ? 'Same in both' : 'Same'}</span> : on && <em className="g-vs-in">in What if</em>}
       </span>
     </button>
   )
@@ -88,6 +88,7 @@ function Fork({ cmp, who, at, onAt }) {
   )
 }
 
+const said = words => words?.replaceAll(' with the bank', '') // four for one is with the bank
 const BEAT = 1900 // ms on every roll while it plays
 
 // Stepped roll by roll. `shared`: just opened from a link.
@@ -132,9 +133,9 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
     <div className="g-both g-compare" role="dialog" aria-label="Compare both games">
       <div className="g-twin-stage">
         <Twin
-          parted={parted}
-          real={{ title: 'Real game', points: parted ? rows[who].real.vp : undefined, whose: cmp.lineState.players[who], text: <>{cmp.split?.realTurn}{won(realState)}</>, board: view(realState, ghosts, halos, 'real') }}
-          line={{ title: 'What if', points: parted ? rows[who].line.vp : undefined, whose: cmp.lineState.players[who], text: <>{cmp.split?.lineTurn}{won(lineState)}</>, board: view(lineState, halos, ghosts, 'line') }}
+          parted={parted} className={parted && rows[who].real.vp === rows[who].line.vp ? 'g-twin-level' : ''}
+          real={{ title: 'Real game', points: parted ? rows[who].real.vp : undefined, whose: cmp.lineState.players[who], text: <>{said(cmp.split?.realTurn)}{won(realState)}</>, board: view(realState, ghosts, halos, 'real') }}
+          line={{ title: 'What if', points: parted ? rows[who].line.vp : undefined, whose: cmp.lineState.players[who], text: <>{said(cmp.split?.lineTurn)}{won(lineState)}</>, board: view(lineState, halos, ghosts, 'line') }}
         >
           {parted && <Pile gap={step.gap[who]} name={cmp.lineState.players[who].name} />}
           {dice && <Dice dice={dice} fell={live && parted ? at : null} near />}

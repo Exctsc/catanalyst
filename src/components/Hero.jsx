@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Twin from './Twin'
 import Dice from './Dice'
-import HexBoard from './HexBoard'
+import { PortArt } from './BoardArt'
 import { DEFAULT_BOARD } from '../game/gameRules'
 import { countPoints } from '../game/events'
 
@@ -69,7 +69,13 @@ export default function Hero({ children }) {
   )
 }
 
-// The end of the page: the same island from close by, in the evening.
+// The end of the page: open sea, and three ships on their way home.
+const SHIPS = [['wheat', 14, 1], ['generic', 47, 0.78], ['ore', 80, 0.9]]
 export function Shore() {
-  return <div className="g-shore" aria-hidden="true"><HexBoard board={DEFAULT_BOARD} {...LINE} robberHex={0} hour={4} view="-215 118 430 132" /></div>
+  return (
+    <div className="g-shore" aria-hidden="true">
+      <div className="g-water"><i /><i /></div>
+      {SHIPS.map(([type, at, size], i) => <svg key={type} viewBox="-32 -32 64 64" style={{ left: `${at}%`, '--size': size, animationDelay: `${i * -2.3}s` }}><PortArt x={0} y={0} type={type} /></svg>)}
+    </div>
+  )
 }

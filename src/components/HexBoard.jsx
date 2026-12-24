@@ -4,11 +4,11 @@ import {
   EDGES, VERTICES, HEX_CENTERS, HEX_TO_VERTICES, VERTEX_TO_HEXES, BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, COAST_RING, dock,
 } from '../game/gameRules.js';
 import { HIDDEN_TILE } from '../game/twist.js';
-import { COUNT } from '../game/events.js';
+import { COUNT, inARow } from '../game/events.js';
 import { vertexPips } from '../game/analysis.js';
 import { nearest, closest, sayPlace } from '../game/cursor.js';
 import { scenes, beside, LAND, RISE, SUN } from './land.js';
-import { Tile, TileClip, Slab, SLAB, SLAB_PATH, TerrainArt, SeaBed, Beach, Settlement, City, RoadPiece, Robber, PortArt, Pier } from './BoardArt.jsx';
+import { Tile, TileClip, Slab, SLAB, SLAB_PATH, TerrainArt, SeaBed, Beach, Settlement, City, RoadPiece, RoadRim, Rim, Robber, PortArt, Pier } from './BoardArt.jsx';
 
 // HEX_TO_VERTICES lists each hex's corners in angle order, so they trace the outline.
 const OUTLINE = HEX_TO_VERTICES.map(corners => `M${corners.map(v => `${VERTICES[v].x},${VERTICES[v].y}`).join('L')}Z`);
@@ -121,11 +121,11 @@ function RoadSlot({ edgeIndex, glow = false }) {
 }
 
 // `fresh`: the corner it is laid from.
-const Road = memo(function Road({ edgeIndex, colour, clickable, fresh }) {
+const Road = memo(function Road({ edgeIndex, colour, faded, clickable, fresh }) {
   const ends = edgeEndpoints(edgeIndex, 0.74), line = fresh === EDGES[edgeIndex][1] ? { x1: ends.x2, y1: ends.y2, x2: ends.x1, y2: ends.y1 } : ends;
   return (
-    <g data-edge={edgeIndex} style={clickable ? { cursor: 'pointer' } : undefined}>
-      <g className={fresh === null ? undefined : 'g-laid'}><RoadPiece {...line} colour={colour} /></g>
+    <g data-edge={edgeIndex} opacity={faded ? 0.58 : undefined} style={clickable ? { cursor: 'pointer' } : undefined}>
+      <g className={fresh === null ? undefined : 'g-laid'}><RoadRim {...line} pathLength={1} /><RoadPiece {...line} colour={colour} /></g>
       {clickable && <line {...line} stroke="transparent" strokeWidth={HIT_STROKE} strokeLinecap="round" />}
     </g>
   );
@@ -196,11 +196,11 @@ const Numbers = memo(function Numbers({ tiles, numbers, hidden, dealt }) {
 
 // The hour's light, [colour, how much of it], on the land and on the sea, and the glow of a low sun from the
 // top left over the land. See `hour` in game/events.js.
-const ON_LAND = [['#e9f4ff', 0.05], ['#fff6dc', 0], ['#ffc14d', 0.05], ['#ff9a4a', 0.07], ['#43307a', 0.2], ['#0a1540', 0.42]];
-const ON_SEA = [['#4fd2d6', 0.12], ['#2a86a8', 0], ['#1c5f94', 0.16], ['#2a4488', 0.32], ['#2c2a6e', 0.46], ['#081238', 0.5]];
+const ON_LAND = [['#e9f4ff', 0.05], ['#fff6dc', 0], ['#ffc14d', 0.05], ['#ff9a4a', 0.07], ['#43307a', 0.2], ['#43307a', 0.14]];
+const ON_SEA = [['#4fd2d6', 0.12], ['#2a86a8', 0], ['#1c5f94', 0.16], ['#2a4488', 0.32], ['#2c2a6e', 0.46], ['#191a52', 0.5]];
 // A game that did not happen lies in another sea.
 const OtherSea = () => <path className="g-other-sea" d="M-3000,-3000H3000V3000H-3000Z" fill="#7d2f86" fillOpacity={0.42} pointerEvents="none" />;
-const LOW_SUN = [0.05, 0, 0.2, 0.38, 0.46, 0];
+const LOW_SUN = [0.05, 0, 0.2, 0.38, 0.46, 0.5];
 const Light = ({ d, light: [colour, much], sun, glow }) => (
   <g pointerEvents="none">
     <path className="g-light" d={d} fill={colour} fillOpacity={much} />
@@ -230,11 +230,18 @@ const Lift = memo(function Lift({ board, total, robberHex, clip, hour }) {
   )]));
 });
 
+// Whether a road leaves this corner upwards. If not, a tile stands right above it, with its number.
+const roadUp = vertex => VERTEX_TO_HEXES[vertex].some(h => (Math.abs(HEX_CENTERS[h].cx - VERTICES[vertex].x) < 1 ? HEX_CENTERS[h].cy > VERTICES[vertex].y : HEX_CENTERS[h].cy < VERTICES[vertex].y));
+// Where a sum hangs by a house: over that road, else beside the roof. Never over a number.
+const byRoof = vertex => (roadUp(vertex) ? [0, -31] : [28, -16]);
+// And the cards a roll brings: away from the tile that pays, for that one rises with its number.
+const overRoof = (vertex, hex) => { const from = HEX_CENTERS[hex].cx - VERTICES[vertex].x; return roadUp(vertex) || Math.abs(from) < 1 ? [0, -40] : [from > 0 ? -35 : 35, -14]; };
+
 // What a roll brings, as cards over the houses it goes to; in gold what the other game was not paid.
 const CARD_LAND = { brick: 'hills', wood: 'forest', ore: 'mountains', wheat: 'fields', sheep: 'pasture' };
 const Pays = memo(function Pays({ list }) {
   return list.map(({ hex, vertex, resource, n, only }) => (
-    <g key={`${hex} ${vertex}`} transform={`translate(${VERTICES[vertex].x},${VERTICES[vertex].y - 40})`} pointerEvents="none">
+    <g key={`${hex} ${vertex}`} transform={`translate(${VERTICES[vertex].x + overRoof(vertex, hex)[0]},${VERTICES[vertex].y + overRoof(vertex, hex)[1]})`} pointerEvents="none">
       <g className={`g-pay${only ? ' g-pay-only' : ''}`}>
         {only && <circle r={33} fill="#ffb52e" opacity={0.5} />}
         <rect x={-19} y={-17} width={38} height={34} rx={7} fill={LAND[CARD_LAND[resource]].base} stroke={only ? '#ffe08a' : '#fff7e2'} strokeWidth={only ? 4.5 : 2.5} />
@@ -253,11 +260,6 @@ const Dust = ({ y = 8, late = '' }) => (
   </g>
 );
 
-// Where a sum hangs by a house: over the road that leaves it upwards, never over a tile's number.
-const byRoof = vertex => {
-  const { x, y } = VERTICES[vertex], roadUp = VERTEX_TO_HEXES[vertex].some(h => (Math.abs(HEX_CENTERS[h].cx - x) < 1 ? HEX_CENTERS[h].cy > y : HEX_CENTERS[h].cy < y));
-  return roadUp ? [0, -31] : [28, -16];
-};
 // A winner's points, counted on the board: every piece lights up in its turn with what it is worth.
 function Count({ steps, colour }) {
   const middle = edges => { const [a, b] = EDGES[edges[Math.floor(edges.length / 2)]].map(v => VERTICES[v]); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
@@ -265,7 +267,6 @@ function Count({ steps, colour }) {
   const late = i => ({ animationDelay: `${COUNT.start + i * COUNT.step}ms` });
   return (
     <g pointerEvents="none">
-      <path className="g-count-veil" d={ISLAND} fill="#050c1d" fillOpacity={0.36} />
       {/* The road first, then the houses over its ends, then what each is worth. */}
       {spots.toSorted((a, b) => (a.edges ? 0 : 1) - (b.edges ? 0 : 1)).map(({ i, x, y, edges, kind }) => (
         <g key={i} className="g-count" style={late(i)}>
@@ -309,17 +310,22 @@ const Sea = memo(function Sea() {
   );
 });
 
-// Then fireworks, in gold and the winner's colour, over the open sea and never over the island. Each is a sheet of
-// its own that only grows and fades.
-const RAYS = Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * 2 * Math.PI, at = r => `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`; return { a: i, line: `M${at(17)}L${at(37)}`, spark: at(45), small: `M${at(9)}L${at(13)}` }; });
-const BURSTS = [[-222, -58, 1], [226, -76, 1.2], [-296, 70, 1.25], [300, 150, 1.1], [262, 318, 1.15], [-306, 200, 0.85], [-190, -92, 0.75], [306, 20, 0.8], [204, 372, 0.9]];
-const Fireworks = ({ after, colour }) => BURSTS.map(([x, y, size], i) => (
-  <svg key={i} className="g-firework" viewBox="-50 -50 100 100" aria-hidden="true" style={{ left: `${((x - VB_MIN_X) / VB_W) * 100}%`, top: `${((y - VB_MIN_Y) / VB_H) * 100}%`, '--size': size, animationDelay: `${after + i * 330 + (i % 3) * 120}ms` }}>
-    <g fill="none" stroke={i % 2 ? '#ffd873' : colour} strokeWidth={3.4} strokeLinecap="round">{RAYS.map(ray => <path key={ray.a} d={ray.line} />)}</g>
-    <path d={RAYS.map(ray => ray.small).join('')} stroke="#fff7e2" strokeWidth={2.4} strokeLinecap="round" />
-    {RAYS.map(ray => { const [cx, cy] = ray.spark.split(','); return <circle key={ray.a} cx={cx} cy={cy} r={2.7} fill={i % 2 ? '#fff7e2' : '#ffd873'} />; })}
+// Then every ship in harbour runs up the winner's flag, one after the other round the island, and a light goes along
+// the winner's roads. Each flag is a sheet of its own that only slides and leans.
+const Fleet = ({ ports, colour, after }) => ports.map(({ x, y }, i) => (
+  <svg key={i} className="g-flag" viewBox="-6 -34 52 40" aria-hidden="true" style={{ left: `${((x - 4.5 - VB_MIN_X) / VB_W) * 100}%`, top: `${((y - 50 - VB_MIN_Y) / VB_H) * 100}%`, width: `${(39 / VB_W) * 100}%`, animationDelay: `${after + i * 130}ms` }}>
+    <path d="M0,6V-31" stroke="#1c2a33" strokeWidth={5} strokeLinecap="round" /><path d="M0,6V-31" stroke="#c8965a" strokeWidth={2.4} strokeLinecap="round" />
+    <g className="g-flag-cloth">
+      <path d="M1.5,-31Q14,-35.5 25,-31T43,-31L36,-20.5L43,-10Q34,-6 25,-10T1.5,-10Z" fill={colour} stroke="#1c2a33" strokeWidth={2.6} strokeLinejoin="round" />
+      <path d="M2.8,-25Q14,-29.5 25,-25T38.6,-24.6" fill="none" stroke="#fff" strokeOpacity={0.45} strokeWidth={3} strokeLinecap="round" />
+    </g>
   </svg>
 ));
+const Trail = ({ roads, after }) => (
+  <svg className="g-trail" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} aria-hidden="true">
+    {roads.map((e, i) => <line key={e} {...edgeEndpoints(e, 0.78)} stroke="#fff6d0" strokeWidth={5} strokeLinecap="round" style={{ animationDelay: `${after + i * 85}ms` }} />)}
+  </svg>
+);
 
 // `live`: pieces are set down, and the robber jumps, as the moves come in. `roll`: { total, key }
 // for the roll that just fell, to lift the tiles that pay. `hour`: the light, 0 to 5. `count`: { steps, colour }
@@ -335,14 +341,13 @@ const Corners = memo(function Corners() {
 const Spots = memo(function Spots({ free, own }) {
   return (
     <g pointerEvents="none">
-      <path d={dots(free, 9)} fill="#ffb52e" fillOpacity={0.42} />
-      <path d={dots(free, 5)} fill="#fff3c9" stroke="#7a4708" strokeWidth={1.6} />
+      <path d={dots(free, 5.2)} fill="#ffe29a" stroke="#6b3d05" strokeWidth={1.8} />
       <path d={dots(own, 20)} fill="none" stroke="#ffd873" strokeWidth={4} />
     </g>
   );
 });
 const Beckon = memo(function Beckon({ free }) {
-  return <svg className="g-beckon" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} aria-hidden="true"><path d={dots(free, 10.5)} fill="none" stroke="#ffe29a" strokeWidth={2.4} /></svg>;
+  return <svg className="g-beckon" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} aria-hidden="true"><path d={dots(free, 8.6)} fill="none" stroke="#ffe29a" strokeWidth={2} /></svg>;
 });
 
 // What a corner is worth, said by the board itself: its tiles in gold and their pips together, while a mouse
@@ -356,8 +361,9 @@ function CornerHits({ board, legal, at, slabAt }) {
         {VERTEX_TO_HEXES[vertex].map(h => <path key={h} d={SLAB_PATH} transform={slabAt(h)} fill="none" stroke="#ffd873" strokeWidth={4} strokeLinejoin="round" />)}
         {worth > 0 && (
           <g transform={`translate(${VERTICES[vertex].x},${VERTICES[vertex].y})`}>
-            <rect x={-29} y={-12.5} width={58} height={25} rx={12.5} fill="#ffd873" stroke="#0b1c28" strokeWidth={2.2} />
-            <text textAnchor="middle" dominantBaseline="central" y={-1} fontFamily={NUMBER_FONT} fontSize={17} fontWeight={900} fill="#1c1606" style={{ fontVariantNumeric: 'lining-nums' }}>{worth} pip{worth === 1 ? '' : 's'}</text>
+            <circle r={17.5} fill="#ffd873" stroke="#0b1c28" strokeWidth={2.4} />
+            <text textAnchor="middle" dominantBaseline="central" y={-2.5} fontFamily={NUMBER_FONT} fontSize={21} fontWeight={900} fill="#1c1606" style={{ fontVariantNumeric: 'lining-nums' }}>{worth}</text>
+            <path d="M-6,9.6h0.01M0,10.4h0.01M6,9.6h0.01" stroke="#1c1606" strokeWidth={3.4} strokeLinecap="round" />
           </g>
         )}
       </g>
@@ -432,7 +438,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       <image href={underlay.href} x={underlay.x} y={underlay.y} width={underlay.width} height={underlay.height} preserveAspectRatio="none" pointerEvents="none" />
     )}
     <Tiles board={board} hidden={hidden} dealt={dealt} clip={clip} opacity={hexOpacity} hour={hour} selectedHex={selectedHex} />
-    <g className="g-ports" opacity={hour === 5 ? 0.7 : 1}>
+    <g className="g-ports">
       {ports.map((port, i) => (
         <Port key={i} port={port} selected={selectedPort === i} onClick={onPortClick ? () => onPortClick(i) : undefined} />
       ))}
@@ -443,12 +449,13 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     {art && <Numbers tiles={board.tiles} numbers={board.numbers} hidden={hidden} dealt={dealt} />}
   </>);
   const moving = water && art && !view; // the water lies between the sea bed and the island
+  const stepsBack = colour => Boolean(count) && colour !== count.colour; // while a win is counted, the others
   // Roads and houses.
   const pieceArt = () => (<>
     {EDGES.map((_, edgeIndex) => {
       const colour = roadMap.get(edgeIndex);
       // Without a list of legal edges (the position editor) placed roads can be clicked too.
-      if (colour) return <Road key={`${edgeIndex} ${colour}`} edgeIndex={edgeIndex} colour={colour} clickable={edges && !glowEdges} fresh={fresh.has(`r${edgeIndex}`) ? laidFrom(edgeIndex) : null} />;
+      if (colour) return <Road key={`${edgeIndex} ${colour}`} edgeIndex={edgeIndex} colour={colour} faded={stepsBack(colour)} clickable={edges && !glowEdges} fresh={fresh.has(`r${edgeIndex}`) ? laidFrom(edgeIndex) : null} />;
       if (veiled || !edges || (glowEdges && !glowEdges.has(edgeIndex))) return null;
       return <RoadSlot key={edgeIndex} edgeIndex={edgeIndex} glow={!!glowEdges} />;
     })}
@@ -458,10 +465,10 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       if (!colour) return null;
       const set = fresh.has(`${cityColour ? 'c' : 's'}${i}`), Building = cityColour ? City : Settlement;
       return (
-        <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`}>
+        <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`} opacity={stepsBack(colour) ? 0.58 : undefined}>
           {set && VERTEX_TO_HEXES[i].map(h => <path key={h} className="g-bump" d={HEX_PATH} transform={`translate(${HEX_CENTERS[h].cx - x},${HEX_CENTERS[h].cy - y})`} fill="#fff" pointerEvents="none" />)}
           {set && <><ellipse className="g-set-shadow" cx={3} cy={9} rx={17} ry={6} fill="#07141d" pointerEvents="none" /><Dust /></>}
-          <g className="g-piece"><g className={set ? 'g-set' : undefined}><Building x={0} y={0} colour={colour} lit={dark && (!count || count.colour === colour)} /></g></g>
+          <g className="g-piece"><g className={set ? 'g-set' : undefined}><Rim city={Boolean(cityColour)} /><Building x={0} y={0} colour={colour} lit={dark && (!count || count.colour === colour)} /></g></g>
           {set && <text className="g-plus" y={-26} textAnchor="middle" fontFamily={NUMBER_FONT} fontSize={25} fontWeight={900} fill="#ffe08a" stroke="#1b2129" strokeWidth={5} paintOrder="stroke" strokeLinejoin="round" pointerEvents="none">+1</text>}
         </g>
       );
@@ -488,10 +495,11 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {onHexClick && HEX_CENTERS.map(({ cx, cy }, i) => <path key={`hex ${i}`} data-hex={i} d={HEX_PATH} transform={`translate(${cx},${cy})`} fill="transparent" onClick={() => onHexClick(i)} style={{ cursor: 'pointer' }} />)}
       {/* The ports drawn on the sheet below cannot be pressed; these can. */}
       {moving && onPortClick && <g opacity={0}>{ports.map((port, i) => <Port key={i} port={port} onClick={() => onPortClick(i)} />)}</g>}
-      {/* The robber's tile lies in the dark. */}
-      {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={SLAB_PATH} transform={slabAt(robberHex)} fill="#0a141d" fillOpacity={0.46} pointerEvents="none" />}
+      {/* The robber's tile keeps its colour, under dark stripes. */}
+      {robber && art && <pattern id={`${clip}-robbed`} width={11} height={11} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width={11} height={11} fill="#0a141d" fillOpacity={0.2} /><rect width={4.6} height={11} fill="#0a141d" fillOpacity={0.5} /></pattern>}
+      {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={SLAB_PATH} transform={slabAt(robberHex)} fill={`url(#${clip}-robbed)`} pointerEvents="none" />}
       {/* Its number stays as bright as the others: it counts again the moment the robber leaves. */}
-      {robber && art && !count && !dealt && !hidden && board.numbers[robberHex] !== null && <Token cx={tokenAt(board.tiles, robberHex).x} cy={tokenAt(board.tiles, robberHex).y} number={board.numbers[robberHex]} />}
+      {robber && art && !dealt && !hidden && board.numbers[robberHex] !== null && <Token cx={tokenAt(board.tiles, robberHex).x} cy={tokenAt(board.tiles, robberHex).y} number={board.numbers[robberHex]} />}
       {roll && <Lift key={`lift ${roll.key}`} board={board} total={roll.total} robberHex={robberHex} clip={clip} hour={hour} />}
       {/* Gold in a dark setting under a piece: only this game has it. */}
       {[[11, '#0b1c28', 0.85], [7.5, '#ffb52e', 1], [3, '#fff2c4', 1]].map(([out, colour, opacity]) => (
@@ -589,6 +597,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     {places.length > 0 && <p className="g-spoken" aria-live="polite">{now ? sayPlace(now, board) : ''}</p>}
     {moving && <Sea />}
     {free.length > 0 && <Beckon free={free} />}
-    {count && <Fireworks after={COUNT.start + count.steps.length * COUNT.step} colour={count.colour} />}
+    {count && <Trail after={COUNT.start + count.steps.length * COUNT.step} roads={inARow(roads.filter(road => road.colour === count.colour).map(road => road.edgeIndex))} />}
+    {count && <Fleet after={COUNT.start} ports={ports} colour={count.colour} />}
   </>);
 }

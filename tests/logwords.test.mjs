@@ -1,6 +1,6 @@
 // The log in pictures: every sentence the game writes is read back into what happened.
 import { replay } from '../src/game/engine.js';
-import { logRow } from '../src/game/logWords.js';
+import { logRow, logGroups } from '../src/game/logWords.js';
 import { playGame } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -29,10 +29,17 @@ check('a name can be anything', is('collected 2 wood rolled 4 + 4 = 8', { kind: 
 check('a robber on its way says nothing new', is('Player 1 is moving the robber', { kind: 'moving' }));
 check('what it does not know stays a sentence', is('Something new happened', { kind: 'text', text: 'Something new happened' }));
 
+// A roll and what it paid are one line; a robber on its way belongs to whatever sent it.
+const log = ["Turn 2: Player 1's turn", 'Player 1 rolled 4 + 5 = 9', 'Player 1 collected 2 brick', 'Player 3 collected 1 ore', 'Player 1 built a road', 'Player 1 collected 1 ore', "Turn 3: Player 2's turn", 'Player 2 rolled 3 + 4 = 7', 'Player 2 is moving the robber', 'Player 2 moved the robber to desert'].map((text, id) => ({ id, text }));
+check('a roll takes its cards with it, and only those', JSON.stringify(logGroups(log).map(g => g.map(e => e.id))) === '[[0],[1,2,3],[4],[5],[6],[7,8],[9]]');
+check('a log that starts in the middle', JSON.stringify(logGroups(log.slice(2, 4)).map(g => g.map(e => e.id))) === '[[2],[3]]' && logGroups([]).length === 0);
+
 const odd = new Set();
 for (let seed = 1; seed <= 20; seed++) {
   const g = playGame({ seed });
-  for (const e of replay(g.options, g.actions).states.at(-1).log) if (logRow(e.text).kind === 'text') odd.add(e.text.replace(/\d+/g, '#'));
+  const full = replay(g.options, g.actions).states.at(-1).log;
+  if (logGroups(full).flat().some((e, i) => e !== full[i])) odd.add('groups lose an entry');
+  for (const e of full) if (logRow(e.text).kind === 'text') odd.add(e.text.replace(/\d+/g, '#'));
 }
 const known = /^(Setup complete|Player # must discard|Player # has no|Player # is moving|The bank is short)/;
 check('in whole games only side remarks stay sentences', [...odd].every(t => known.test(t)));

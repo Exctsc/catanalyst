@@ -360,7 +360,12 @@ span.g-log-turn { margin-left: auto; color: var(--g-text-dim); font-size: 16px; 
 .g-log-text { color: var(--g-text-dim); font-size: 16px; }
 .g-log-roll b { font-size: 24px; }
 .g-log-seven { color: #ff8a6b; }
-.g-log-out { font-size: 24px; font-weight: 900; color: #ff8a6b; }
+.g-log-out { display: inline-flex; gap: 8px; color: #ff8a6b; }
+.g-log-paid { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 13px; min-width: 0; margin-left: 5px; }
+.g-log-paid > span { display: inline-flex; align-items: center; gap: 5px; }
+.g-log-paid b, .g-log-gain b { color: #a7ec9d; }
+.g-log-entry .g-log-paid b { font-size: 18px; }
+@media (min-width: 721px) { .g-log { -webkit-mask: linear-gradient(transparent, #000 26px); mask: linear-gradient(transparent, #000 26px); } }
 .g-log-piece { width: 34px; height: 27px; flex-shrink: 0; }
 .g-log-cards { display: inline-flex; align-items: center; gap: 4px; }
 .g-log-card { width: 33px; height: 27px; flex-shrink: 0; }
@@ -1345,7 +1350,6 @@ a.g-btn {
 .g-hero :is(.g-lift, .g-lift-hole) { animation-delay: 0.24s; }
 @keyframes g-lift-hole { 0%, 100% { opacity: 0; } 16%, 70% { opacity: 0.7; } }
 /* A win: the winner's points are counted one by one, by lamplight. */
-.g-count-veil { animation: g-fade 0.7s backwards; }
 .g-count { animation: g-count 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
 @keyframes g-count { from { transform: scale(0.7); opacity: 0; } 40% { opacity: 1; } }
 .g-count-sum { transform-origin: 50% 50%; animation: g-count-sum 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) backwards; }
@@ -1374,11 +1378,18 @@ a.g-btn {
 @keyframes g-swell { 0%, 100% { transform: translateX(-34%); opacity: 0; } 22%, 42% { opacity: 0.5; } 64% { transform: translateX(34%); opacity: 0; } }
 .g-scrubbing .g-sea { display: none; } /* every frame goes to the pieces */
 @media (prefers-reduced-motion: reduce) { .g-sea { display: none; } .g-water i, .g-water i + i { animation: none; } }
-.g-firework { position: absolute; width: calc(23% * var(--size)); aspect-ratio: 1; translate: -50% -50%; opacity: 0; pointer-events: none; animation: g-firework 1.5s cubic-bezier(0.12, 0.7, 0.3, 1) 2; }
-@keyframes g-firework { 0% { transform: scale(0.08); opacity: 0; } 8% { opacity: 1; } 55% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.08) translateY(7%); opacity: 0; } }
+.g-isle > svg.g-flag { height: auto; }
+.g-flag { position: absolute; overflow: visible; pointer-events: none; transform-origin: 12% 100%; animation: g-flag 0.55s backwards cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes g-flag { from { transform: translateY(65%) scaleY(0.1); opacity: 0; } }
+.g-flag-cloth { transform-box: fill-box; transform-origin: 0 50%; animation: g-flag-wave 0.9s ease-in-out 1.1s 14 alternate; }
+@keyframes g-flag-wave { from { transform: skewY(0); } to { transform: skewY(9deg) scaleX(0.93); } }
+.g-trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.g-trail line { opacity: 0; animation: g-trail 0.9s ease-out 3; }
+@keyframes g-trail { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .g-set, .g-jump, .g-darken, .g-laid line, .g-count-veil, .g-count, .g-count-sum { animation: none; }
-  .g-puff, .g-bump, .g-plus, .g-set-shadow, .g-firework { display: none; }
+  .g-set, .g-jump, .g-darken, .g-laid line, .g-count, .g-count-sum { animation: none; }
+  .g-puff, .g-bump, .g-plus, .g-set-shadow, .g-trail { display: none; }
+  .g-flag, .g-flag-cloth { animation: none; }
   .g-light { transition: none; }
   /* Standing up, not rising: which tiles paid is news, the way there is not. */
   .g-lift, .g-lift-hole { animation: g-shown 1.6s step-end; }
@@ -1425,7 +1436,15 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 @media (prefers-reduced-motion: reduce) { .g-dice-land { animation: none; } }
 
 /* ---------- Replay: the whole game as a strip ---------- */
-.g-time { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 20px; }
+.g-time { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.g-time-head { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.g-time-says { flex: 0 1 auto; min-width: 0; margin: 0; padding: 5px 16px 7px; border-radius: 11px; background: var(--who); color: #0d1a22; font-size: 20px; font-weight: 900; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-time-try { flex: 0 0 auto; margin-left: auto; }
+.g-time-try .g-side-section { flex-direction: row; align-items: center; gap: 12px; padding: 0; border: 0; }
+.g-time-try strong { font-size: 18px; white-space: nowrap; }
+.g-time-try .g-pick { flex-direction: row; align-items: center; gap: 9px; padding: 7px 15px; }
+.g-time-try .g-pick span { display: none; }
+.g-time-try .g-pick b { font-size: 18px; white-space: nowrap; }
 .g-time-buttons { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .g-strip, .g-fork { position: relative; flex: 1 1 0; min-width: 0; height: 74px; margin-top: 26px; container-type: inline-size; touch-action: none; }
 .g-strip > svg, .g-fork > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -1433,8 +1452,6 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-strip-later { position: absolute; inset: 0; background: rgba(17, 35, 47, 0.52); transform-origin: 100% 50%; transform: scaleX(calc(1 - var(--at))); pointer-events: none; }
 .g-strip-head { position: absolute; left: 0; top: -4px; bottom: -4px; width: 0; transform: translateX(calc(var(--at) * 100cqw)); pointer-events: none; }
 .g-strip-head::before { content: ''; position: absolute; left: -2px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: #fff7e2; box-shadow: 0 0 0 1px #0d1a22; }
-.g-strip-label, .g-strip-hover { position: absolute; left: 0; top: -31px; max-width: 100cqw; box-sizing: border-box; padding: 2px 13px 4px; border-radius: 9px; color: #0d1a22; font-size: 18px; font-weight: 900; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translateX(calc(var(--at) * 100cqw)) translateX(calc(var(--at) * -100%)); pointer-events: none; }
-.g-strip-hover { background: #fff7e2; }
 .g-strip-signs { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
 .g-strip .g-strip-sign { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; overflow: visible; pointer-events: none; }
 .g-strip .g-strip-city { width: 29px; height: 29px; margin: -15px 0 0 -14.5px; }
@@ -1445,17 +1462,17 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 :is(.g-strip, .g-fork) input::-moz-range-thumb { width: 22px; height: 60px; }
 
 /* A lane for each player, their points before it. */
-.g-lanes { --lane: clamp(26px, 3.7vh, 34px); flex: 1 1 0; min-width: 0; display: flex; gap: 14px; margin: 30px 0 0; }
-.g-lane-heads span { display: grid; grid-template-columns: 26px 24px; align-items: center; gap: 5px; height: var(--lane); }
-.g-lane-heads { position: relative; }
-.g-lane-heads em { position: absolute; right: 0; bottom: 4px; font-size: 15px; font-style: normal; font-weight: 700; line-height: 20px; color: var(--g-text-dim); white-space: nowrap; }
+.g-lanes { --lane: clamp(22px, 2.9vh, 30px); min-width: 0; display: flex; gap: 14px; }
+.g-lane-heads span { display: grid; grid-template-columns: 26px auto; justify-content: start; align-items: center; gap: 5px; height: var(--lane); }
+.g-lane-heads { flex: none; min-width: 72px; }
+.g-lane-heads small { display: inline-flex; align-items: center; gap: 1px; margin-left: 4px; padding: 1px 4px 1px 3px; border-radius: 5px; vertical-align: 0.12em; background: #ffd873; color: #2a1c05; font-size: 13px; font-weight: 900; line-height: 1.1; }
 .g-lane-heads svg { display: block; width: 26px; height: 22px; }
 .g-lane-heads b { font-size: 21px; font-weight: 900; line-height: 1; text-align: right; font-variant-numeric: lining-nums; }
 .g-strip-game { height: calc(var(--lanes) * var(--lane)); margin: 0 0 27px; }
 .g-strip-game > svg { border-radius: 7px; }
-.g-strip-moment { position: absolute; top: calc(100% + 5px); z-index: 1; display: grid; place-items: center; width: 25px; height: 25px; margin-left: -12.5px; border: 0; border-radius: 50%; background: var(--who); color: #0d1a22; --g-panel: var(--who); transform: none; }
-.g-strip-moment { padding: 0; cursor: pointer; transition: transform 0.12s; }
-.g-strip-moment:hover { transform: scale(1.18); }
+.g-strip-moment { position: absolute; top: calc(100% + 5px); z-index: 1; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 27px; height: 25px; box-sizing: border-box; border: 0; border-radius: 13px; background: var(--who); color: #0d1a22; --g-panel: var(--who); }
+.g-strip-moment { padding: 0 5px; cursor: pointer; transform: translateX(-50%); }
+.g-strip-moment:hover { transform: translateX(-50%) scale(1.15); }
 .g-strip-moment::after { content: ''; position: absolute; inset: -5px -8px -10px; }
 .g-strip-moment::before { content: ''; position: absolute; bottom: calc(100% - 3px); border: 5px solid transparent; border-top: 0; border-bottom-color: var(--who); }
 .g-strip-moment b { font-size: 16px; font-weight: 900; line-height: 1; }
@@ -1469,14 +1486,17 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-dice-spot .g-die::before { top: 18px; width: 32px; height: 12px; }
   .g-dice-spot .g-face { border-radius: 5px; }
   .g-dice-spot .g-dice-total { font-size: 29px; }
-  .g-time { flex-direction: column-reverse; align-items: stretch; gap: 12px; padding: 0 12px; box-sizing: border-box; }
+  .g-time { gap: 10px; padding: 0 12px; box-sizing: border-box; }
+  .g-time-head { display: contents; }
+  .g-time-says { align-self: center; max-width: 100%; box-sizing: border-box; font-size: 17px; }
+  .g-lanes { order: 1; }
+  .g-time-buttons { order: 2; }
   .g-time-buttons { justify-content: center; gap: 12px; }
   .g-lanes { --lane: 23px; flex: none; gap: 9px; }
-  .g-lane-heads span { grid-template-columns: 20px 20px; gap: 3px; }
+  .g-lane-heads { min-width: 48px; }
+  .g-lane-heads span { grid-template-columns: 20px auto; gap: 4px; }
   .g-lane-heads svg { width: 20px; height: 17px; }
   .g-lane-heads b { font-size: 17px; }
-  .g-lane-heads em { display: none; }
-  .g-strip-label { font-size: 15px; }
   .g-round { width: 46px; height: 46px; }
   .g-round-main { width: 56px; height: 56px; }
 }
@@ -1588,12 +1608,16 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-twin-name small { font-size: 0.34em; font-weight: 800; }
 .g-twin-name b { font-family: var(--g-sans); font-size: 78px; font-weight: 900; line-height: 0.86; animation: g-land 0.45s cubic-bezier(0.2, 1.5, 0.4, 1); }
 /* What was played, in a line over each island. */
-.g-compare { --said: 38px; }
-.g-compare .g-twin { --top: 34px; }
-.g-twin-text { position: absolute; top: calc(var(--top) + 10px); left: 50%; z-index: 2; box-sizing: border-box; max-width: calc(100% - 28px); margin: 0; padding: 4px 18px 6px; border-radius: 18px; background: rgba(8, 24, 38, 0.82); font-size: 18px; font-weight: 700; line-height: 1.25; color: #dfe9ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translateX(-50%); transition: opacity 0.3s 0.4s; }
+.g-compare { --said: 0px; }
+.g-compare .g-twin { --top: 52px; } /* the words stand over the island, clear of its ships */
+.g-compare .g-twin-text { top: 7px; }
+.g-twin-text { position: absolute; top: calc(var(--top) + 10px); left: 50%; z-index: 2; box-sizing: border-box; max-width: calc(100% - 28px); margin: 0; padding: 4px 18px 6px; border-radius: 18px; background: rgba(8, 24, 38, 0.82); font-size: 21px; font-weight: 700; line-height: 1.25; color: #dfe9ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translateX(-50%); transition: opacity 0.3s 0.4s; }
 .g-twin-line .g-twin-text { color: #ffd873; }
 .g-twin-text:empty { display: none; }
 .g-twin-won { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; color: var(--who); font-weight: 800; }
+/* Level on points: what was played differently says more than two equal numbers. */
+.g-compare .g-twin-level .g-twin-name b { font-size: 40px; }
+.g-compare .g-twin-level .g-twin-text { font-size: 23px; }
 /* The seam, with what both games share: the dice. */
 .g-twin-seam { position: absolute; left: 50%; bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 0; transition: transform 0.95s cubic-bezier(0.6, 0, 0.12, 1); }
 .g-twin-seam > * { flex-shrink: 0; }
@@ -1645,6 +1669,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-twin-name b { font-size: 46px; }
   .g-twin-name i { display: none; }
   .g-twin-text { display: none; }
+  .g-compare .g-twin { --top: 0px; }
   .g-twin-seam { left: auto; right: 8px; bottom: auto; top: 50%; width: auto; height: 0; justify-content: center; align-items: flex-end; }
   .g-twin-count { padding: 0 9px 2px; font-size: 15px; }
   .g-twin:not(.g-twin-parted) .g-twin-count { display: none; }
@@ -1658,16 +1683,17 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-compare .g-twin:not(.g-twin-parted) .g-twin-seam { transform: translateY(24vh); }
   .g-compare .g-pile { display: none; }
   .g-hero { height: auto; }
-  .g-hero-twin { --top: 0px; position: relative; inset: auto; flex: none; height: 152vw; max-height: 720px; }
+  .g-hero-twin { --top: 0px; position: relative; inset: auto; flex: none; height: 164vw; max-height: 760px; }
   .g-hero-twin.g-twin-parted .g-isle { top: 14px; transform: translate(-50%, 0); }
   .g-hero-twin:not(.g-twin-parted) .g-isle { top: 14px; transform: translate(-50%, 30cqh) !important; }
   .g-hero-twin:not(.g-twin-parted) .g-twin-line .g-isle { transform: translate(-50%, -70cqh) !important; }
   .g-hero-twin::before { content: ''; position: absolute; inset: 0 0 auto; z-index: 1; height: 16px; background: linear-gradient(#1a3f67, rgba(26, 63, 103, 0)); pointer-events: none; }
   /* The islands keep to the right: the points and the dice have the water beside them to themselves. */
-  .g-hero-twin .g-isle { left: 57.5%; }
+  .g-hero-twin .g-isle { left: 63%; width: min(68cqw, calc((100cqh - 22px) * var(--shape))); }
   .g-hero-twin .g-twin-name span { max-width: 92px; line-height: 1.05; }
-  .g-hero-twin .g-twin-seam { top: calc(50% - 40px); right: auto; bottom: auto; left: 2px; }
-  .g-hero-dice { padding: 8px; }
+  .g-hero-twin .g-twin-seam { top: calc(50% - 74px); right: auto; bottom: auto; left: 4px; }
+  .g-hero-dice { padding: 8px 4px; }
+  .g-hero-press { padding: 4px 12px 6px; font-size: 17px; }
 }
 
 /* ---------- The sea runs under everything ----------
@@ -1789,8 +1815,11 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-home { background: linear-gradient(#0f2b41 900px, #0b1a25 1500px) local; }
 .g-hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; z-index: 2; height: 22px; background: #0f2b41; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 26' preserveAspectRatio='none'%3E%3Cpath d='M0 14C20 2 40 2 60 14S100 26 120 14S160 2 180 14S220 26 240 14V27H0Z'/%3E%3C/svg%3E") 0 0 / 240px 100% repeat-x; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 26' preserveAspectRatio='none'%3E%3Cpath d='M0 14C20 2 40 2 60 14S100 26 120 14S160 2 180 14S220 26 240 14V27H0Z'/%3E%3C/svg%3E") 0 0 / 240px 100% repeat-x; pointer-events: none; }
 .g-shore::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; rotate: 180deg; z-index: 2; height: 22px; background: #0b1a25; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 26' preserveAspectRatio='none'%3E%3Cpath d='M0 14C20 2 40 2 60 14S100 26 120 14S160 2 180 14S220 26 240 14V27H0Z'/%3E%3C/svg%3E") 0 0 / 240px 100% repeat-x; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 26' preserveAspectRatio='none'%3E%3Cpath d='M0 14C20 2 40 2 60 14S100 26 120 14S160 2 180 14S220 26 240 14V27H0Z'/%3E%3C/svg%3E") 0 0 / 240px 100% repeat-x; pointer-events: none; }
-.g-shore { position: relative; height: clamp(190px, 25vw, 420px); overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 340px; }
-.g-shore svg { display: block; width: 100%; height: 100%; }
+.g-shore { position: relative; height: 200px; overflow: hidden; background: linear-gradient(#1b4668, #12314a); }
+.g-shore svg { --wide: calc(118px * var(--size)); position: absolute; top: 58px; width: var(--wide); margin-left: calc(var(--wide) / -2); overflow: visible; transform-origin: 50% 90%; animation: g-bob 5.2s ease-in-out infinite alternate; }
+@keyframes g-bob { from { transform: translate(-16px, 3px) rotate(-3.5deg); } to { transform: translate(16px, -3px) rotate(3.5deg); } }
+@media (max-width: 720px) { .g-shore svg { --wide: calc(88px * var(--size)); } }
+@media (prefers-reduced-motion: reduce) { .g-shore svg { animation: none; } }
 .g-home-more .g-join .g-btn { align-self: end; }
 @media (max-width: 720px) { .g-water { inset: -60% -8%; } } /* no more water than there is screen */
 @media (prefers-reduced-motion: reduce) { .g-game .g-sidebar, .g-game .g-sidebar > *, .g-board-controls { transition: none !important; } }
@@ -1953,17 +1982,16 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-why-words .g-btn { padding: 11px 20px 13px; font-size: 19px; }
 .g-facts { display: grid; margin: 24px 0 20px; padding: 0; border-top: 1px solid var(--g-border); list-style: none; }
 .g-fact { position: relative; border-bottom: 1px solid var(--g-border); }
-.g-fact:not(.g-fact-place), .g-fact > button:first-child { display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: center; gap: 2px 18px; padding: 13px 0; box-sizing: border-box; }
-.g-fact > button:first-child { width: calc(100% + 24px); margin: 0 -12px; padding: 13px 40px 13px 12px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.g-fact-place > button:first-child::after { content: '›'; position: absolute; right: 6px; top: 50%; margin-top: -21px; font-size: 32px; line-height: 1; color: var(--g-accent); }
-.g-fact > button:first-child:hover { background: var(--g-hover); }
-.g-fact-on > button:first-child { background: #1d4358; }
-.g-fact-on > button:first-child::after { content: none; }
-.g-fact b { align-self: end; font-size: 20px; font-weight: 800; line-height: 1.15; }
-.g-fact-picture { grid-row: 1 / span 2; justify-self: center; display: flex; justify-content: center; }
-.g-fact > :is(b:nth-child(2):last-child, button > b:last-child) { grid-row: 1 / span 2; align-self: center; }
-.g-fact-more { align-self: start; font-size: 17px; line-height: 1.32; color: #b9cbd6; }
-.g-fact .g-fact-go { margin: 4px 0 14px 136px; font-size: 17px; }
+.g-fact > button { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; gap: 16px; width: calc(100% + 24px); min-height: 72px; margin: 0 -12px; padding: 8px 12px; box-sizing: border-box; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.g-fact > button:hover { background: var(--g-hover); }
+.g-fact > button > .g-icon { color: var(--g-accent); transition: transform 0.15s; }
+.g-fact-on > button { background: #1d4358; }
+.g-fact-on > button > .g-icon { transform: rotate(90deg); }
+.g-fact b { font-size: 21px; font-weight: 800; line-height: 1.15; }
+.g-fact-picture { justify-self: center; display: flex; justify-content: center; }
+.g-fact-more { padding: 8px 0 16px 128px; font-size: 18px; line-height: 1.35; color: #cddbe4; }
+.g-fact-more p { margin: 0 0 10px; }
+.g-fact-more .g-btn { font-size: 17px; }
 .g-fact .g-points-both { gap: 8px; }
 .g-fact .g-points { flex-wrap: nowrap; gap: 0 4px; margin: 0; padding-left: 7px; font-size: 13px; }
 .g-fact .g-points > b { min-width: 34px; font-size: 29px; line-height: 1; }
@@ -2036,11 +2064,10 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-why-words p { font-size: 19px; }
   .g-why-words .g-win-instead { font-size: 17px; }
   .g-why-words { gap: 9px; }
-  .g-fact:not(.g-fact-place), .g-fact > button:first-child { grid-template-columns: 112px minmax(0, 1fr); gap: 2px 12px; }
+  .g-fact > button { grid-template-columns: 100px minmax(0, 1fr) auto; gap: 12px; }
+  .g-fact-more { padding-left: 0; }
   .g-facts { margin: 18px 0; }
-  .g-fact .g-fact-go { margin-left: 124px; }
 }
-.g-log-moving { height: 0; min-height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
 .g-rolling .g-log-later { visibility: hidden; } /* not a word until the dice lie still */
 .g-rcard-btn:disabled:has(.g-rcard-picked) { opacity: 1; }
 .g-app .g-trade-actions .g-trade-bank, .g-app .g-trade-actions .g-btn:only-child { flex: 1 0 100%; justify-content: center; }
@@ -2058,8 +2085,16 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 }
 /* On a large screen the panels grow with the island. */
 @media (min-width: 1700px) and (min-height: 900px) {
-  .g-game { grid-template-columns: minmax(0, 1fr) 560px; }
-  .g-game > :is(.g-header, .g-tray), .g-game .g-sidebar { zoom: 1.2; }
+  .g-game { grid-template-columns: minmax(0, 1fr) 640px; }
+  .g-game > .g-header { zoom: 1.2; }
+  .g-game > .g-tray, .g-game .g-sidebar { zoom: 1.38; }
+  .g-game.g-foot > .g-tray { zoom: 1.2; }
+}
+/* There is sea to spare beside the island: the words take it. */
+@media (min-width: 1280px) and (max-width: 1699px), (min-width: 1280px) and (max-height: 899px) {
+  .g-game { grid-template-columns: minmax(0, 1fr) clamp(440px, 33.5vw, 560px); }
+  .g-game > .g-tray, .g-game .g-sidebar { zoom: 1.12; }
+  .g-game.g-foot > .g-tray { zoom: 1; }
 }
 /* A short window: the buttons lie down, so that the log keeps its place. */
 @media (min-width: 721px) and (max-height: 830px) {
@@ -2075,17 +2110,13 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 /* A replay on a low screen: a line for each hand, and the way out of it small, so that the log has room. */
 @media (min-width: 721px) and (max-height: 900px) {
   .g-game .g-players:not(.g-players-row) { gap: 6px; padding: 10px 12px; }
-  .g-game .g-players:not(.g-players-row) .g-player { display: grid; grid-template-columns: 30px 30px minmax(0, 1fr) auto; gap: 0 6px; padding: 6px 10px 6px 12px; }
+  .g-game .g-players:not(.g-players-row) .g-player { display: grid; grid-template-columns: 30px auto minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 10px 6px 12px; }
   .g-game .g-players:not(.g-players-row) .g-phouse { width: 30px; height: 26px; margin: 0; }
   .g-game .g-players:not(.g-players-row) :is(.g-pname, .g-pstat) { display: none; }
-  .g-game .g-players:not(.g-players-row) .g-pvp { order: 1; min-width: 0; font-size: 24px; text-align: center; }
-  .g-game .g-players:not(.g-players-row) .g-pvp small { display: none; }
+  .g-game .g-players:not(.g-players-row) .g-pvp { order: 1; min-width: 26px; font-size: 26px; text-align: left; white-space: nowrap; }
   .g-game .g-players:not(.g-players-row) .g-minis { order: 2; }
   .g-game .g-players:not(.g-players-row) .g-badge { order: 3; grid-row: 1; grid-column: 4; font-size: 17px; }
   .g-game .g-players:not(.g-players-row) .g-badge + .g-badge { margin-top: 22px; }
-  .g-replaying .g-sidebar .g-side-section:has(> .g-whatif-picks) { gap: 8px; padding-block: 10px; }
-  .g-replaying .g-sidebar .g-whatif-picks .g-pick { flex-direction: row; justify-content: center; gap: 9px; padding: 9px 6px; }
-  .g-replaying .g-sidebar .g-whatif-picks .g-pick span { display: none; }
 }
 @media (min-width: 721px) and (max-width: 1200px) { .g-game .g-asked { zoom: 0.8; } .g-game .g-actions .g-tile svg { width: 26px; } .g-game .g-actions .g-tile-label { font-size: 13px; } }
 @media (min-width: 721px) and (max-width: 1200px) {

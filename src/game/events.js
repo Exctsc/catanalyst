@@ -1,7 +1,7 @@
 // What there is to see in a move, for the board to show: cards on their way, a winner's points
 // one by one, and how late in the day it is.
 import { RESOURCES } from './analysis.js';
-import { HEX_TO_VERTICES, TILE_TO_RESOURCE } from './gameRules.js';
+import { EDGES, HEX_TO_VERTICES, TILE_TO_RESOURCE } from './gameRules.js';
 import { longestRoadLength, vpCardCount } from './gameActions.js';
 
 const held = p => RESOURCES.reduce((sum, r) => sum + p.resources[r], 0);
@@ -54,4 +54,15 @@ export function hour(state) {
   if (state.winner !== null) return 5;
   const leader = Math.max(...state.players.map(p => p.victoryPoints));
   return leader >= 9 ? 4 : leader === 8 ? 3 : leader >= 6 ? 2 : leader >= 4 ? 1 : 0;
+}
+
+// Roads in the order a light would run along them: from an end, always on to one that touches.
+export function inARow(edges) {
+  const left = new Set(edges), row = [], touching = v => [...left].find(e => EDGES[e].includes(v));
+  while (left.size) {
+    const ends = [...left].filter(e => EDGES[e].some(v => [...left].every(o => o === e || !EDGES[o].includes(v))));
+    let e = ends[0] ?? [...left][0];
+    while (e !== undefined) { row.push(e); left.delete(e); e = touching(EDGES[e][0]) ?? touching(EDGES[e][1]); }
+  }
+  return row;
 }

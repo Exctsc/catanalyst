@@ -1,8 +1,8 @@
 // What the board shows of a move: who gets which card from where, and how a winner's points add up.
 import { replay } from '../src/game/engine.js';
-import { cardMoves, countPoints, hour } from '../src/game/events.js';
+import { cardMoves, countPoints, hour, inARow } from '../src/game/events.js';
 import { RESOURCES } from '../src/game/analysis.js';
-import { HEX_TO_VERTICES, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
+import { EDGES, HEX_TO_VERTICES, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { vpCardCount, longestRoadLength } from '../src/game/gameActions.js';
 import { playGame } from './bot.mjs';
 
@@ -53,6 +53,17 @@ check('a player\'s points are counted piece by piece, to the full score', points
 check('one step for each building, and the longest road as it lies', where);
 check('the day starts in the morning, and it only gets later while the leader gains', hours);
 check('night falls when someone has won, and only then', nights);
+
+// The light over a winner's roads runs from an end, and always on to a road that touches the last one while there is one.
+{
+  const touch = (a, b) => EDGES[a].some(v => EDGES[b].includes(v)), next = (v, not) => EDGES.findIndex((e, i) => e.includes(v) && !not.includes(i));
+  const path = [0]; let v = EDGES[0][1];
+  for (let k = 0; k < 4; k++) { const e = next(v, path); path.push(e); v = EDGES[e].find(o => o !== v); }
+  const row = inARow([path[2], path[4], path[0], path[3], path[1]]);
+  check('roads in a row, however they were given', row.length === 5 && row.every((e, i) => i === 0 || touch(e, row[i - 1])) && [path[0], path[4]].includes(row[0]));
+  const far = EDGES.findIndex((_, i) => path.every(p => !touch(p, i) && p !== i)), two = inARow([...path, far]);
+  check('two networks: all of both, each once', two.length === 6 && new Set(two).size === 6 && inARow([]).length === 0);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

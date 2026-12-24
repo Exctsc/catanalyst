@@ -133,6 +133,11 @@ export const Settlement = memo(function Settlement({ x, y, colour, lit = false }
   );
 });
 
+// A pale rim round a piece on the board: a green house stays a house on a green tile.
+const RIM = { fill: '#fff7e2', stroke: '#fff7e2', strokeLinejoin: 'round', strokeLinecap: 'round', strokeOpacity: 0.85, pointerEvents: 'none' };
+export const Rim = ({ city }) => <path d={city ? 'M-15,10V-15.4H-3.4V-5.4L-1,-7H9L15,0.4V10Z' : 'M-10,8V-1.4L-5,-9H5L10,-1.4V8Z'} {...RIM} strokeWidth={6.6} />;
+export const RoadRim = line => <line {...line} {...RIM} strokeWidth={12.6} />;
+
 // A city: a tower with a flag over two houses, half as big again.
 export const City = memo(function City({ x, y, colour, lit = false }) {
   return (

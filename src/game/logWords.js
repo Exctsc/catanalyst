@@ -36,3 +36,18 @@ export function logRow(text) {
   for (const [pattern, make] of ROWS) { const m = text.match(pattern); if (m) return make(m); }
   return { kind: 'text', text };
 }
+
+// The log in lines: a roll takes the cards it paid with it, and what has nothing to show joins the line above it.
+const kinds = new WeakMap(); // a long game's log is read again after every move
+const kindOf = entry => { if (!kinds.has(entry)) kinds.set(entry, logRow(entry.text).kind); return kinds.get(entry); };
+export function logGroups(log) {
+  const lines = [];
+  let paying = false;
+  for (const entry of log) {
+    const kind = kindOf(entry);
+    if (lines.length && (kind === 'moving' || (paying && kind === 'gain'))) { lines.at(-1).push(entry); continue; }
+    lines.push([entry]);
+    paying = kind === 'roll';
+  }
+  return lines;
+}

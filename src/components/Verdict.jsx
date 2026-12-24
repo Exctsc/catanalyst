@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { City, Settlement, RoadIcon, DevCardIcon, Robber } from './BoardArt'
 import { MiniCard, CardFace } from './Cards'
+import { SAYS } from '../game/moments'
 import Icon from './Icons'
 import HexBoard from './HexBoard'
 import { headline } from '../game/headline'
@@ -254,14 +255,17 @@ function Checked({ searched, missed, early, cut, from }) {
   )
 }
 
-// One fact. With a place on the board a press shows it there, and offers the way into the replay.
+// One fact: a picture and one line. Pressed, it says the rest, shows its place on the island and offers the way there.
 function Fact({ fact, on, onPick }) {
-  const body = <><span className="g-fact-picture">{fact.picture}</span><b>{fact.title}</b>{fact.more && <span className="g-fact-more">{fact.more}</span>}</>
-  if (!fact.scene) return <li className="g-fact">{body}</li>
   return (
-    <li className={`g-fact g-fact-place${on ? ' g-fact-on' : ''}`}>
-      <button aria-pressed={on} onClick={onPick}>{body}</button>
-      {on && <button className="g-btn g-fact-go" onClick={fact.open}><Icon name="on" size={14} /> Open it in the replay</button>}
+    <li className={`g-fact${on ? ' g-fact-on' : ''}`}>
+      <button aria-expanded={on} onClick={onPick}><span className="g-fact-picture">{fact.picture}</span><b>{fact.title}</b><Icon name="on" size={18} /></button>
+      {on && (
+        <div className="g-fact-more">
+          {fact.more && <p>{fact.more}</p>}
+          {fact.open && <button className="g-btn" onClick={fact.open}><Icon name="on" size={14} /> Open it in the replay</button>}
+        </div>
+      )}
     </li>
   )
 }
@@ -310,7 +314,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
     if (!kinds.length || facts.length > 9) continue
     const build = kinds.find(k => k.kind === 'city' || k.kind === 'settlement')
     facts.push({
-      key: `moment ${m.index}`, title: `Turn ${m.turn}`, more: `${words[0].toUpperCase()}${words.slice(1)}.`,
+      key: `moment ${m.index}`, title: `Turn ${m.turn}: ${SAYS[kinds[0].kind]}`, more: `${words[0].toUpperCase()}${words.slice(1)}.`,
       picture: <span className="g-fact-sign">{build ? <svg viewBox="-20 -20 40 40" aria-hidden="true">{build.kind === 'city' ? <g transform="scale(1.4)"><City x={0} y={0} colour={player.colour} /></g> : <g transform="scale(1.9)"><Settlement x={0} y={0} colour={player.colour} /></g>}</svg> : <Icon name={{ discard: 'cards', road: 'road', army: 'army' }[kinds[0].kind]} />}</span>,
       scene: { state: states[m.index], marks: build ? spotsFor(states[m.index], who, build.kind) : [], turn: m.turn, text: null }, open: () => onOpen(m.index, null, who),
     })
@@ -356,7 +360,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
                   {missed?.again.map(w => <button key={w.index} className="g-btn" onClick={() => openWin(w)} aria-label={`Turn ${w.turn}: ${lineText(states[w.index], w.line)}`}>Turn {w.turn} too</button>)}
                 </div>
               </div>
-              <ol className="g-facts">{facts.map(f => <Fact key={f.key} fact={f} on={f === shown} onPick={() => setPicked(f === shown ? null : f.key)} />)}</ol>
+              <ol className="g-facts">{facts.map(f => <Fact key={f.key} fact={f} on={f.key === picked} onPick={() => setPicked(f.key === picked ? null : f.key)} />)}</ol>
               <Checked searched={searched} missed={missed} early={early} cut={cut} from={from} />
             </>
           )}

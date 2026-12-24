@@ -2,6 +2,7 @@
 // on it, and a handle to pull through it.
 import { memo, useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { race, stretches, rest, milestones, together } from '../game/timeline'
+import { SAYS } from '../game/moments'
 import { Settlement, City } from './BoardArt'
 import Icon from './Icons'
 
@@ -10,7 +11,8 @@ const NARROW = '(max-width: 720px)'
 
 // The turns to look at again, by what happened there.
 const SIGN = { discard: 'cards', road: 'road', army: 'army' }
-const SAYS = { city: 'a city was possible', settlement: 'a settlement was possible', discard: 'half a hand lost to a 7', road: 'Longest Road lost', army: 'Largest Army lost' }
+
+const why = (m, players) => `${players[m.player].name}: ${SAYS[m.kinds[0].kind]}`
 
 // Drawn once: only the handle and the shade behind it know where the replay stands.
 const Signs = memo(function Signs({ signs, colours }) {
@@ -28,31 +30,33 @@ const Signs = memo(function Signs({ signs, colours }) {
 })
 // The moments to look at again, under the lanes: a press goes there. Those too close to tell apart share a pin
 // that says how many, and further presses go through them.
-const Moments = memo(function Moments({ moments, stops, players }) {
+const Moments = memo(function Moments({ moments, stops, players, onHint }) {
   const total = stops.length - 1, near = total * (window.matchMedia(NARROW).matches ? 0.075 : 0.026)
   return together(moments.map(m => ({ ...m, stop: stops.findLastIndex(s => s <= m.index) })), near).map(pins => {
-    const says = pins.map(m => `${players[m.player].name}: ${SAYS[m.kinds[0].kind]}`).join('. ')
+    const says = pins.map(m => why(m, players)).join('. ')
     return (
-      <button key={pins[0].index} className="g-strip-moment" data-stops={pins.map(m => m.stop).join(' ')} style={{ left: `${(pins[0].stop / total) * 100}%`, '--who': players[pins[0].player].colour }} title={says} aria-label={says}>
-        {pins.length > 1 ? <b>{pins.length}</b> : <Icon name={SIGN[pins[0].kinds[0].kind] ?? 'hammer'} size={15} />}
+      <button key={pins[0].index} onPointerEnter={() => onHint(why(pins[0], players))} onPointerLeave={() => onHint(null)} className="g-strip-moment" data-stops={pins.map(m => m.stop).join(' ')} style={{ left: `${(pins[0].stop / total) * 100}%`, '--who': players[pins[0].player].colour }} title={says} aria-label={says}>
+        {[...new Set(pins.map(m => SIGN[m.kinds[0].kind] ?? 'hammer'))].slice(0, 2).map(name => <Icon key={name} name={name} size={17} />)}{pins.length > 1 && <b>{pins.length}</b>}
       </button>
     )
   })
 })
 
-// `last`: what the move just made was, in words; it is written on the flag of the handle.
-export default function Timeline({ at, total, starts, states, stops, actions, moments, players, last, onSeek, onDrag, held }) {
+// `last`: what the move just made was, in words. `score`: a player's points as the panel shows them.
+// `children`: what else can be done from here, at the end of the line over the lanes.
+export default function Timeline({ at, total, starts, states, stops, actions, moments, players, last, score, children, onSeek, onDrag, held }) {
   const [playing, setPlaying] = useState(false)
   const [mark, setMark] = useState(null) // the turn under the mouse
+  const [hint, setHint] = useState(null) // why the pin under the mouse is there
   const x = stop => (total ? (stop / total) * 1000 : 0)
   const colours = useMemo(() => states[0].players.map(p => p.colour), [states]), named = states[0].players
   const turns = useMemo(() => stretches(starts, total), [starts, total])
-  const [lines, areas, signs] = useMemo(() => {
+  const [areas, signs] = useMemo(() => {
     const last = states.at(-1), at = stops.map(i => states[i]), lines = race(at)
     const most = Math.max(10, ...lines.map(l => l.at(-1)[1])), high = vp => (vp / most) * HIGH, middle = i => ((i + 0.5) / lines.length) * 100
     const areas = lines.map((line, i) => { const foot = i * LANE + FOOT; return `M0,${foot}${line.map(([stop, vp]) => `H${x(stop)}V${foot - high(vp)}`).join('')}H1000V${foot}Z` })
     const signs = milestones(at).map(m => ({ ...m, x: x(m.stop) / 10, y: middle(m.player) }))
-    return [lines, areas, last.winner === null ? signs : [...signs.filter(m => m.player !== last.winner || m.stop < total * 0.99), { stop: total, player: last.winner, kind: 'won', x: 100, y: middle(last.winner) }]]
+    return [areas, last.winner === null ? signs : [...signs.filter(m => m.player !== last.winner || m.stop < total * 0.99), { stop: total, player: last.winner, kind: 'won', x: 100, y: middle(last.winner) }]]
   }, [states, stops, total]) // eslint-disable-line react-hooks/exhaustive-deps -- x only depends on total
 
   const now = turns.findLast(t => t.from <= at) ?? turns[0]
@@ -87,19 +91,25 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
     setMark(turns.findLast(t => t.from <= stop) ?? null)
   }
   const shown = held || !mark ? null : mark, here = { '--at': total ? at / total : 0 }
+  // One line says it all: the pin or the turn under the mouse, else why this moment is worth a look, else the last move.
+  const reason = moments.find(m => stops.findLastIndex(s => s <= m.index) === at), over = !hint && shown && shown !== now ? shown : now
+  const says = hint ?? `${over.player === null ? 'Setup' : `Turn ${over.turn}`} · ${over !== now ? players[over.player]?.name ?? '' : reason ? why(reason, named) : last ?? 'the empty island'}`
   return (
     <div className={`g-time${held ? ' g-time-held' : ''}`}>
-      <div className="g-time-buttons">
-        <button className="g-round" onClick={back} disabled={at === 0} aria-label="Turn back" title="Turn back (Shift ←)"><Icon name="first" /></button>
-        <button className="g-round" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Step back" title="Step back (←)"><Icon name="back" /></button>
-        <button className="g-round g-round-main" onClick={() => { if (at === total) onSeek(0); setPlaying(on => !on) }} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause (Space)' : 'Play (Space)'}><Icon name={playing ? 'pause' : 'on'} size={26} /></button>
-        <button className="g-round" onClick={() => go(at + 1)} disabled={at === total} aria-label="Step forward" title="Step forward (→)"><Icon name="on" /></button>
-        <button className="g-round" onClick={forward} disabled={at === total} aria-label="Turn forward" title="Turn forward (Shift →)"><Icon name="last" /></button>
+      <div className="g-time-head">
+        <div className="g-time-buttons">
+          <button className="g-round" onClick={back} disabled={at === 0} aria-label="Turn back" title="Turn back (Shift ←)"><Icon name="first" /></button>
+          <button className="g-round" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Step back" title="Step back (←)"><Icon name="back" /></button>
+          <button className="g-round g-round-main" onClick={() => { if (at === total) onSeek(0); setPlaying(on => !on) }} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause (Space)' : 'Play (Space)'}><Icon name={playing ? 'pause' : 'on'} size={26} /></button>
+          <button className="g-round" onClick={() => go(at + 1)} disabled={at === total} aria-label="Step forward" title="Step forward (→)"><Icon name="on" /></button>
+          <button className="g-round" onClick={forward} disabled={at === total} aria-label="Turn forward" title="Turn forward (Shift →)"><Icon name="last" /></button>
+        </div>
+        <p className="g-time-says" style={{ '--who': over.player === null ? '#8ba3b0' : players[over.player].colour }}>{says}</p>
+        {children}
       </div>
       <div className="g-lanes" style={{ '--lanes': players.length }}>
-        <div className="g-lane-heads" aria-hidden="true">
-          {lines.map((line, i) => <span key={i} title={`${players[i].name}: points here, their victory point cards counted`}><svg viewBox="-15 -13 32 27"><Settlement x={0} y={0} colour={colours[i]} /></svg><b>{line.findLast(([stop]) => stop <= at)[1]}</b></span>)}
-          {moments.length > 0 && <em>Look again</em>}
+        <div className="g-lane-heads">
+          {players.map((p, i) => <span key={i} title={p.name}><svg viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={colours[i]} /></svg><b>{score(p)}</b></span>)}
         </div>
         <div className="g-strip g-strip-game" onPointerMove={point} onPointerLeave={() => setMark(null)}>
         <svg viewBox={`0 0 1000 ${players.length * LANE}`} preserveAspectRatio="none" aria-hidden="true">
@@ -110,14 +120,12 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
         <Signs signs={signs} colours={colours} />
         <span className="g-strip-later" style={here} />
         <span className="g-strip-head" style={here} />
-        <span className="g-strip-label" style={{ ...here, background: now.player === null ? '#8ba3b0' : players[now.player].colour }}>{now.player === null ? 'Setup' : `Turn ${now.turn}`} · {last ?? 'the empty island'}</span>
-        {shown && shown !== now && <span className="g-strip-hover" style={{ '--at': (shown.from + shown.to) / 2 / total }}>{name(shown)}</span>}
         <input
           type="range" min={0} max={total} value={at} aria-label="Replay position" aria-valuetext={`${name(now)}, move ${at} of ${total}`}
           onChange={e => go(+e.target.value)}
           onPointerDown={() => onDrag(true)} onPointerUp={() => onDrag(false)} onPointerCancel={() => onDrag(false)}
         />
-        <div className="g-strip-moments" onClick={toMoment}><Moments moments={moments} stops={stops} players={named} /></div>
+        <div className="g-strip-moments" onClick={toMoment}><Moments moments={moments} stops={stops} players={named} onHint={setHint} /></div>
         </div>
       </div>
     </div>

@@ -1061,14 +1061,13 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             largestArmy={gameState.largestArmy}
             longestRoad={gameState.longestRoad}
             ownerLabel={ownerLabel}
-            hands={replaying}
+            hands={replaying && tab !== 'analysis'}
             gaps={cmp && !replaying ? cmp.rows.map(({ line, real }) => line.vp - real.vp) : null}
           />
           {parent && !online && !sandbox && !replaying && (
             <WhatIfPanel cmp={cmp} gone={!parentGame} onRetry={onRetry} onParent={onOpenParent} />
           )}
           {online && <OnlinePanel online={online} players={gameState.players} />}
-          {replaying && <div className="g-desk-only">{replayPanel}</div>}
           {sandbox && (
             <SandboxPanel
               key={sandbox.player}
@@ -1236,7 +1235,10 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           <Timeline
             at={replayStop} total={stops.length - 1} starts={replayStarts} states={replayStates} stops={stops} actions={game.actions}
             moments={moments} players={gameState.players} last={moveText(replayStates, game.actions, replayAt - 1)} onSeek={seek} onDrag={setDragging} held={dragging}
-          />
+            score={p => <Score player={p} open={openCards} over={winner !== null} />}
+          >
+            <div className="g-desk-only g-time-try">{replayPanel}</div>
+          </Timeline>
         )}
         {replaying && <div className="g-phone-only g-replay-tray">{replayPanel}</div>}
         {sandbox && (

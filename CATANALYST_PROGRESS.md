@@ -18,7 +18,7 @@
   `BoardArt.jsx` has the slabs, pieces, ships, sea bed and beach; `HexBoard.jsx` puts them together and animates only what is new
   (`useFresh`, on while `live`). No filters, no blur, shapes merged by colour: a phone has to scrub it at 60 frames a second.
 - **The board is drawn on sheets**, bottom to top: `.g-sea-bed`, `.g-water` (two wave patterns that slide), `.g-land` (tiles, numbers,
-  ports, light), `.g-island` (robber, roads, houses, places to press), `Spots` (the corners that can be built on, lit), `Sea` (surf) and `Fireworks` (a win).
+  ports, light), `.g-island` (robber, roads, houses, places to press), `Spots` (the corners that can be built on, lit), `Sea` (surf) and `Trail` and `Fleet` (a win).
   A move only draws `.g-island` again.
   Boards that stand still and exported pictures (`savePicture.js`) draw it all in one svg.
 - **On a wide screen the sea runs under everything** and the panels float on it; a phone keeps its bars. `.g-game` is a grid there (last part of
@@ -27,6 +27,7 @@
   the log, never over the island. In a window under 830 px high the build buttons lie down.
 - **Ships lie where `dock` in `gameRules.js` puts them**: straight out from the middle of their two corners, one hex size away, for old saves too. The board is
   only as wide as its ships (`PADDING_X`, `PADDING_Y`), so an island fills a phone from side to side.
+- **The log has one line for a roll and all it paid** (`logGroups` in `game/logWords.js`). In a replay the hands give way while the Analysis tab is open.
 - **The four scores are one row** over the log on a wide screen (`g-players-row`), and they stay in sight while something opens under them. On a phone the
   tray has a small handle on its edge, the cards across the whole width, the prompt with undo beside it, and the build buttons.
 - **During setup every free corner is lit**; the mouse or the arrow keys on one outline its tiles and say how many pips it has. After setup the corners are faint.
@@ -36,7 +37,7 @@
   through in a dashed line (`piecesOnlyIn` says which piece and whose), and the sums of a win hang over a road (`byRoof`).
 - **`Verdict.jsx` is the page behind "What cost the game?"**: one live island (`Stage`) that plays the line move by move (`playOut` in
   `game/lineWords.js`), marks only the new piece (`lineMarks`), shows the hand with what each move takes and gives (`cardMoves`) and counts the points,
-  one sentence (`lineSaid`), one button, and the facts as rows with small bars. Pressing a fact shows its
+  one sentence (`lineSaid`), one button, and the facts as one line each, which say the rest when pressed. Pressing a fact shows its
   place on the island. `game/headline.js` picks the headline (tested). The page opens from the win and from the Analysis tab.
 - **Nothing gives a roll away before the dice lie still**: `useLanded` in `GameScreen.jsx` keeps hands, scores and the log on the state before it.
 - `Twin.jsx` is one island that tears into two along a seam: the comparison (`Compare.jsx`) and the home screen (`Hero.jsx`) use it. The dice
@@ -46,16 +47,19 @@
   aloud (tested); `HexBoard` gathers the places from whatever can be pressed at that moment.
 - Keep `:has()` off `:root` and off anything that wraps the board: it made every step of a replay restyle the whole page.
 - `Dice.jsx` CSS cubes, thrown in from the right and in sight from the first frame; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx`
-  the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`);
+  the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`). One line over the lanes says
+  the turn and what was just done, or why the pin under the mouse is there; "Try another move here" stands at its end. Points read the same there and in the list.
   `Compare.jsx` both games, one tile a player and the road that forks (`forkSigns`). The strip's signs are drawn once: only the handle knows where the replay
   stands, and its flag says the turn and what was just done.
 - What a scrub step does not change must stay the same object: `Land`, `Port`, `Road`, the houses and the log are memoised, and
   the log and the sounds wait while the handle is held.
-- **The light follows the leader.** `hour(state)` in `game/events.js` goes from morning (0) to dusk (4, at nine points on view); night (5)
-  falls only while a win is counted. `HexBoard` lays one flat colour over the sea and one over the land; pieces and numbers stay clear of it.
+- **The light follows the leader.** `hour(state)` in `game/events.js` goes from morning (0) to dusk (4, at nine points on view); 5 is the evening while
+  a win is counted. `HexBoard` lays one flat colour over the sea and one over the land; pieces and numbers stay clear of it.
+- **A win keeps the board readable**: the winner's pieces light up one by one, the others step back a little, a light runs along the winner's roads and every
+  ship in harbour runs up the winner's flag. The robber's tile keeps its colour under dark stripes. Every piece has a pale rim (`Rim`, `RoadRim`).
 - **What just happened is staged.** `game/events.js` works out which cards moved, whose points to count and in what order (tested);
   `Flights.jsx` flies the cards, `Won.jsx` and `Count` in `HexBoard.jsx` count a win, `GameLog.jsx` + `game/logWords.js` show the log in pictures.
-- **Anything that keeps moving sits on a sheet of its own** (`Sea`, `Beckon`, `Fireworks`: transform and opacity only). An animation inside the board's own
+- **Anything that keeps moving sits on a sheet of its own** (`Sea`, `Beckon`, `Trail`, `Fleet`: transform and opacity only). An animation inside the board's own
   svg draws the whole board again every frame, so those are short, and the change of light goes in nine steps.
 - `Hero.jsx` replays turn 75 of a game the test bots played: what happened, and the same position with one more road.
 - `Analysis.jsx`: pips, rolls and where the cards came from. The header's other buttons are in one menu (`#more`, a popover).

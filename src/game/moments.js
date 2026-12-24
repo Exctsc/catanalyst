@@ -90,3 +90,6 @@ export function keyMoments(states, actions) {
   });
   return [...found.values()].sort((x, y) => x.index - y.index);
 }
+
+// Each kind of moment in a few words.
+export const SAYS = { city: 'a city was possible', settlement: 'a settlement was possible', discard: 'half a hand lost to a 7', road: 'Longest Road lost', army: 'Largest Army lost' };
