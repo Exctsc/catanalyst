@@ -42,7 +42,8 @@ have had analysis boards for decades. Catan players have screenshots.
 
 - **What if, on the same dice**: open any moment of a finished game, play a different move, and
   the rest of the game's real rolls keep coming. The sidebar scores the new line against the
-  real game, and "See both boards" puts the two side by side with the new pieces ringed.
+  real game, and "See both boards" puts the two side by side with the new pieces ringed. It also counts how
+  many turns since then were the real ones, since a gap after many turns by hand proves little.
   Pick "New dice" instead to see the same spot with fresh luck.
 
   ![The real game and the what if, side by side](docs/2026-12-24/shots/new-compare.jpg)
@@ -57,7 +58,7 @@ have had analysis boards for decades. Catan players have screenshots.
   the link itself (under 1,000 characters for a typical game), so nothing is uploaded. A link from
   a "what if" line opens on both boards.
 - **Big board**: the whole screen for one position with all four hands face up, for coaching and
-  video. The arrow keys step the replay.
+  video. Drag to draw an arrow, press to ring a spot, and save the board as a picture. The arrow keys step the replay.
 - **Flip the pips, Flip the hexes**: two ways to practise settling. Place on the hexes and then
   the numbers are dealt, or place on the numbers and then the land is dealt.
 - **Full base-game rules**: snake-order setup, production, robber (discard, move, steal),

@@ -51,6 +51,12 @@ Both work with friends online, in replays, in "What if?" and in share links.
 |---|---|---|
 | <img src="shots/new-big-board.jpg" width="380"> | <img src="shots/new-palette.jpg" width="380"> | <img src="shots/new-edit-phone.jpg" width="170"> |
 
+## Arrows, and the board as a picture
+
+<img src="shots/new-arrows.jpg" width="420">
+
+For creators and coaches. On the Big board, drag to draw an arrow and press to ring a spot. **Save picture** downloads the board, arrows and all. The other Catanalyst website had this and we did not.
+
 ## Choices made without asking
 
 | Choice | Why |
@@ -195,5 +201,6 @@ A sixth AI tester had never played Catan. Would they use it? **"Maybe, to play p
 
 ## Good next steps
 
-1. **Draw arrows on the board, and download it as a picture.** The other Catanalyst website has both, and creators need them.
-2. **Try the screenshot reader on real Colonist screenshots** from your own games, and send the ones it gets wrong.
+1. **Try the screenshot reader on real Colonist screenshots** from your own games, and keep the ones it gets wrong. That is the biggest unknown.
+2. **Watch one real league player review one real loss**, without helping. All our testers were AI.
+3. **Typing in a real game is still slow.** The tester's first wish was pasting a Colonist replay link. We did not look into whether Colonist allows that.

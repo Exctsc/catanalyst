@@ -1156,6 +1156,9 @@ a.g-btn {
 .g-show-players .g-rcard-count { font-size: clamp(18px, 1.6vw, 28px); }
 .g-show-players .g-rcard-name { display: none; }
 .g-show-dev { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: clamp(14px, 1vw, 18px); color: var(--g-text-dim); }
+/* A finger on the board draws; it scrolls from anywhere else. */
+.g-show .g-both-board { touch-action: none; }
+.g-show-hint { font-size: 16px; color: var(--g-text-dim); }
 .g-show-text { flex: 1 1 auto; font-size: clamp(16px, 1.5vw, 26px); font-weight: 700; color: var(--g-text); }
 
 /* ---------- Picture tools: position editor and board editor ---------- */
@@ -1323,6 +1326,8 @@ div.g-moment { cursor: default; }
   .g-show-players .g-rcard { min-width: 0; padding: 0; }
   .g-show-players .g-rcard-count { font-size: 15px; }
   .g-show-text { font-size: 14px; }
+  .g-show .g-both-foot { flex-wrap: wrap; }
+  .g-show-hint { order: -1; flex: 1 1 100%; font-size: 14px; }
 }
 @media (max-width: 720px) and (orientation: portrait) {
   .g-both-boards { flex-direction: column; padding: 8px; }

@@ -51,6 +51,7 @@ src/
     boardImage.js            screenshot tracing: colour → terrain, two-click alignment
     pieceImage.js            roads, settlements and cities from an aligned screenshot
     targets.js               what a press on the board means: the nearest corner or edge that fits
+    arrows.js                arrows and rings on the Big board
     moments.js               turns worth another look, for "What cost the game?"
     reasons.js               what held a player back over the whole game, for the same panel
     viewport.js              zoom/pan maths
@@ -375,6 +376,10 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   `setName` names a player. A game left in the middle of an edit opens in the editor again.
 - **Replay stops** (`replayStops`): one visit to the editor is a single step. The arrow keys step.
 - **Big board** (`ShowBoard.jsx`) shows every hand, so it is not offered in online games.
+- **Arrows and rings** (`arrows.js`, `Drawing.jsx`): on the Big board only, gone when the position changes, not saved with the game.
+  `savePicture.js` turns the board's svg into a PNG; that works because the board is drawn with plain attributes, so keep it that way.
+- **Turn order of a screenshot**: no picture shows it for sure, so the board editor asks. `setColour` swaps two players' colours; seats and names stay.
+- **`since`** in `compareLines`: whole turns after the first new move, and how many went move for move as in the real game.
 - **Board editor** (`BoardPalette.jsx`): pick a picture, click the board. No dropdowns.
 - **Screenshot check** (`hexesOutside`, `readingProblem`): a reading with hexes outside the picture, or with
   fewer than half the numbers, is held back and explained. "Use it anyway" still applies it.
