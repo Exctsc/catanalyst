@@ -207,16 +207,21 @@ cannot do. But 'What cost the game?' missed the mistake that mattered, and a wha
 This is the first plain yes from a tournament player, for half of the job. What they took into Thursday, "roll first, then play the knight", **they worked out by
 hand; the app did not tell them.** So we built what they did by hand:
 
-![Player 3 won with a city: the robber on the ringed hex would have stopped it](shots/new-finish.jpg)
+![Player 3 won with a city: what the robber on the ringed hex would have done](shots/new-finish.jpg)
 
 | They said | Now (not tried again by them) |
 |---|---|
-| It missed the mistake that mattered: where the robber stood on the last turn | **"Player 3 won with a city. 3 ore for it came when Player 2 rolled 4. On the same dice, the robber on one other hex would have stopped it that turn."** Press it: that hex is ringed, and you can try it |
+| It missed the mistake that mattered: where the robber stood on the last turn | **"Player 3 won with a city. 3 ore for it came when Player 2 rolled 4. On the same dice, the robber on one other hex would have stopped it. But Player 3 could then buy a dev card, and the next one was a victory point."** Press it: that hex is ringed, and you can try it |
 | "Not possible here, so left out: Player 3's city." But Player 3 could trade 3 sheep for the ore, and still won | If one or two trades at the bank still pay for a real settlement or city, they are made, and it says so. In this game Player 3 now wins there too |
 | "1 wheat and 3 ore short of winning" was never within reach | Only said for one or two cards |
 | "Ended with 9 cards, then a 7 took 5" does not add up | "Ended with 9 cards, had 10 when a 7 came, and lost 5" |
 | One hex, 4 ports and the robber read wrong; all 42 pieces placed by hand, 83 clicks in all | Their two clicks were almost half a hex off, and the app went along with it. It now straightens the picture first. With the same clicks: every hex, 27 roads and 15 settlements right. **The ports are still a guess, and it says so.** The robber is still yours to place |
 | A friend saw "5 VP" for a player with 2 hidden points | A shared position shows 5+2 |
+
+**The first version of that robber line was wrong, and a sixth fresh reviewer caught it.** It called hexes a sure stop when the winner could still win with one
+trade or a dev card, or only failed because of which card was stolen; and with a knight still in hand it named every hex without playing on. Now it tells four cases
+apart: stopped for certain, stopped but for a dev card, stopped only by stealing the right card, and no hex at all. Checked by brute force (every hex, victim and
+stolen card, then every build after any two trades): 80 games, no difference. **For the game above, the honest answer is that the robber alone would not have saved it.**
 
 On 46 saved drawings with clicks up to almost half a hex off, pictures where no pieces were found went from 18 to 0, and wrong roads from 40 to 4.
 

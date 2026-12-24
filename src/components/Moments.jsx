@@ -51,27 +51,40 @@ function cornerWords({ free, yours, resources }) {
 }
 
 // The corners worth a ring on the board when it opens there: { marks, text }.
-const cornersOf = r => (r.free?.length ? { marks: r.free.slice(0, 5).map(({ vertex }) => ({ vertex })), text: `Ringed: ${r.free.length > 5 ? 'the five best' : 'the'} free corners with ${either(r.resources)}` } : null)
+const cornersOf = r => (r.free?.length ? { marks: r.free.slice(0, 5).map(({ vertex }) => ({ vertex })), text: `Ringed: ${r.free.length > 5 ? 'the five best free corners' : r.free.length > 1 ? 'the free corners' : 'the only free corner'} with ${either(r.resources)}` } : null)
 
 // Where the robber would have stopped the winner, for the board: { marks, text }.
-const hexesOf = (r, players) => (r.robber?.hexes.length ? { marks: r.robber.hexes.map(hex => ({ hex })), text: `Ringed: the robber here would have stopped ${players[r.winner].name}, on the same dice` } : null)
+function hexesOf({ robber, winner }, players) {
+  if (!robber) return null
+  const list = robber.hexes.length ? robber.hexes : robber.draw
+  if (!list.length || list.length > 9) return null
+  return { marks: list.map(hex => ({ hex })), text: `Ringed: the robber here would have ${robber.hexes.length ? 'stopped' : 'left only a dev card to'} ${players[winner].name}, on the same dice` }
+}
+
+// What another place for the robber would have done, on the loser's last turn.
+function robberWords({ knight, hexes, draw, lucky, none }, me, name) {
+  const on = list => `${knight ? `${me} still had a knight: on` : 'On'} the same dice, the robber on ${list.length === 1 ? 'one other hex' : `any of ${list.length} other hexes`} would have stopped it`
+  if (hexes.length) return `${on(hexes)} that turn`
+  if (draw.length) return `${on(draw)}. But ${name} could then buy a dev card, and the next one was a victory point`
+  if (lucky.length) return `${on(lucky)}, but only by stealing the right card`
+  return none && !knight ? 'On the same dice, no other hex for the robber would have stopped it' : null
+}
 
 const WON = { city: 'with a city', settlement: 'with a settlement', road: 'with Longest Road', army: 'with Largest Army', card: 'with a victory point card' }
-function finishWords({ winner, how, came, robber }, players) {
+function finishWords({ winner, how, came, robber }, players, who) {
   const name = players[winner].name, cardsFor = came && Object.entries(came.cards).map(([r, n]) => `${n} ${r}`).join(' and ')
   return [
     came ? <span key="p" className="g-minis">{Object.entries(came.cards).map(([r, n]) => <MiniCard key={r} card={r} count={`+${n}`} />)}</span> : <span key="p" className="g-moment-lost">🏁</span>,
     how ? `${name} won ${WON[how]}` : `${name} had the points when their turn came`,
     [
       came && `${cardsFor} for it came when ${came.roller === winner ? 'they' : players[came.roller].name} rolled ${came.total}.`,
-      robber && (robber.hexes.length === 0 ? 'On the same dice, no hex for the robber would have stopped it'
-        : `On the same dice, the robber on ${robber.hexes.length === 1 ? 'one other hex' : `any of ${robber.hexes.length} other hexes`} would have stopped it that turn`),
+      robber && robberWords(robber, players[who].name, name),
     ].filter(Boolean).join(' '),
   ]
 }
 
 function reasonWords(r, who, players, from) {
-  if (r.kind === 'finish') return finishWords(r, players)
+  if (r.kind === 'finish') return finishWords(r, players, who)
   if (r.kind === 'end') return [
     null,
     `${players[r.winner].name} won, ${r.theirs.vp} to ${r.mine.vp}`,

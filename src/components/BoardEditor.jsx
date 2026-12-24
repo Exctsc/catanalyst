@@ -74,7 +74,7 @@ function TracePanel({ trace, tiles, order, onOrder, onLoad, onRealign, onUse, on
         {checkPorts.length > 0 && <span className="g-errors">{checkPorts.length > 4 ? `The ports are a guess. Check all ${checkPorts.length} ringed ones against your picture, and paint in the wrong ones.` : `${checkPorts.length === 1 ? 'One port is' : `${checkPorts.length} ports are`} hard to read. Look at the ringed ${checkPorts.length === 1 ? 'one' : 'ones'} too.`}</span>}
         {pieces && (
           <span className="g-ok">
-            Also found {many(pieces.roads.length, 'road')}, {many(pieces.buildings.filter(b => !b.city).length, 'settlement')} and {many(pieces.buildings.filter(b => b.city).length, 'city', 'cities')} of {many(new Set(pieces.roads.map(r => r.player)).size, 'player')}. <b>Set up a position on it</b> starts with them on the board.
+            Also found {many(pieces.roads.length, 'road')}, {many(pieces.buildings.filter(b => !b.city).length, 'settlement')} and {many(pieces.buildings.filter(b => b.city).length, 'city', 'cities')} of {many(new Set([...pieces.roads, ...pieces.buildings].map(p => p.player)).size, 'player')}. <b>Set up a position on it</b> starts with them on the board.
             {pieces.doubt.length > 0 && ' The ringed ones are worth a look.'} Robber and cards are yours to add.
           </span>
         )}

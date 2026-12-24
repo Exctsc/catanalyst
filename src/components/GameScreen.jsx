@@ -692,9 +692,10 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const offer = gameState.tradeOffer
   const winner = gameState.winner !== null ? gameState.players[gameState.winner] : null
 
-  // Victory point cards are shown where nobody is playing against them.
-  // Everyone's points in full: a game being studied, one from a link, or a position whose cards were typed in.
-  const openCards = !online && (replaying || winner !== null || Boolean(parent) || startAt !== null || game.actions.some(a => a.type === 'sandbox' && a.edit.op === 'setDevCards'))
+  // Victory point cards are shown where nobody is playing against them: a game being studied,
+  // or a position from a link or with its cards typed in, until the first move from there.
+  const standing = startAt === game.actions.length || (game.actions.at(-1)?.type === 'sandbox' && game.actions.some(a => a.type === 'sandbox' && a.edit.op === 'setDevCards'))
+  const openCards = !online && (replaying || winner !== null || Boolean(parent) || standing)
 
   // The replay, open at a move, with its buttons in sight.
   const sidebar = useRef(null)
