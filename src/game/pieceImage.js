@@ -286,8 +286,19 @@ export const drawnPieces = ({ roads, buildings }) => ({
   cities: buildings.filter(b => b.city).map(({ vertex, player }) => ({ intersectionIndex: vertex, colour: COLOURS[player] })),
 });
 
-// The position editor's edits that put the pieces on the board.
-export const pieceEdits = ({ roads, buildings }) => [
-  ...roads.map(({ edge, player }) => ({ op: 'setRoad', edge, player })),
-  ...buildings.map(({ vertex, player, city }) => ({ op: 'setBuilding', vertex, player, kind: city ? 'city' : 'settlement' })),
-];
+// The position editor's edits that put the pieces on the board. `order`: the colours
+// (as numbers in COLOURS) in the order they play, which no picture shows for sure.
+export function pieceEdits({ roads, buildings }, order = COLOURS.map((_, c) => c)) {
+  const now = COLOURS.map((_, c) => c), seats = [];
+  order.forEach((c, player) => {
+    if (now[player] === c) return;
+    now[now.indexOf(c)] = now[player];
+    now[player] = c;
+    seats.push({ op: 'setColour', player, colour: COLOURS[c] });
+  });
+  return [
+    ...seats,
+    ...roads.map(({ edge, player }) => ({ op: 'setRoad', edge, player: order.indexOf(player) })),
+    ...buildings.map(({ vertex, player, city }) => ({ op: 'setBuilding', vertex, player: order.indexOf(player), kind: city ? 'city' : 'settlement' })),
+  ];
+}

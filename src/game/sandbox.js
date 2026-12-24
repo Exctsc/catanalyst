@@ -118,6 +118,14 @@ function setName(state, { player, name }) {
   return mapPlayer(state, player, p => ({ ...p, name: clean }));
 }
 
+// Take one of the four colours; whoever had it gets this player's.
+function setColour(state, { player, colour }) {
+  if (!isIndex(player, state.players.length)) return 'Invalid player';
+  if (!state.players.some(p => p.colour === colour)) return 'Unknown colour';
+  const old = state.players[player].colour;
+  return { ...state, players: state.players.map((p, i) => (i === player ? { ...p, colour } : p.colour === colour ? { ...p, colour: old } : p)) };
+}
+
 // Back to normal rules: play phase, nothing pending, the bank holds whatever
 // the hands do not, and awards / VP / winner reflect the edited position. A
 // board still hidden by a twist is dealt now; the hands stay as they were typed.
@@ -134,7 +142,7 @@ function resume(state) {
   };
 }
 
-const OPS = { setBuilding, setRoad, setHand, setDevCards, setKnights, setRobber, setTurn, setName, resume };
+const OPS = { setBuilding, setRoad, setHand, setDevCards, setKnights, setRobber, setTurn, setName, setColour, resume };
 
 export function sandboxEdit(state, edit) {
   const op = edit && OPS[edit.op];

@@ -1,9 +1,12 @@
-import { useState, useRef } from 'react'
+import { useMemo, useState, useRef } from 'react'
 import { City, Settlement } from './BoardArt'
+import { MiniCard } from './Cards'
+import { reasons } from '../game/reasons'
 
+const byTrading = trades => (trades ? ` by trading ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}` : '')
 const WORDS = {
-  city: () => 'could still build a city',
-  settlement: () => 'could still build a settlement',
+  city: ({ trades }) => `could still build a city${byTrading(trades)}`,
+  settlement: ({ trades }) => `could still build a settlement${byTrading(trades)}`,
   discard: ({ n, held, times }) => `ended with ${held} card${held === 1 ? '' : 's'}, then ${times === 1 ? 'a 7' : `${times} sevens`} took ${n}`,
   road: () => 'lost Longest Road after this turn',
   army: () => 'lost Largest Army after this turn',
@@ -19,29 +22,65 @@ function Picture({ kind, n, colour }) {
   )
 }
 
-// The turns of one player worth another look. A press opens the replay there.
-export default function Moments({ moments, players, onOpen }) {
+const cards = n => `${n} card${n === 1 ? '' : 's'}`
+const either = list => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0])
+
+// One thing that held a player back: what to show, the fact, and a second line.
+function reasonWords(r, players) {
+  if (r.kind === 'missing') return [
+    <span key="p" className="g-minis">{r.resources.map(res => <MiniCard key={res} card={res} count={0} />)}</span>,
+    `No ${either(r.resources)} ${r.until === null ? 'all game' : `until turn ${r.until}`}`,
+    r.index === null ? 'None of their settlements touched it' : 'Go back to their second settlement',
+  ]
+  if (r.kind === 'slow') return [
+    <Picture key="p" kind="settlement" colour={players[r.best.player].colour} />,
+    r.turn === null ? 'Never built a new settlement or city' : `First new settlement or city on turn ${r.turn}`,
+    `${players[r.best.player].name} had one on turn ${r.best.turn}`,
+  ]
+  if (r.kind === 'dice') return [
+    <span key="p" className="g-moment-lost">🎲</span>,
+    `${cards(r.got)} from the dice`,
+    `Their numbers bring ${Math.round(r.expected)} on average`,
+  ]
+  return [
+    <span key="p" className="g-moment-lost">🥷<b>−{r.stolen + r.blocked}</b></span>,
+    [r.stolen && `${cards(r.stolen)} stolen`, r.blocked && `${r.stolen ? r.blocked : cards(r.blocked)} blocked by the robber`].filter(Boolean).join(', '),
+    r.most ? 'The most of anyone' : 'Someone else lost more',
+  ]
+}
+
+// What held one player back, then their turns worth another look. A press opens the replay there.
+export default function Moments({ states, actions, moments, players, onOpen }) {
   const [who, setWho] = useState(null)
   const section = useRef(null)
   const list = moments.filter(m => m.player === who)
+  const why = useMemo(() => (who === null ? [] : reasons(states, actions, who)), [states, actions, who])
   return (
     <div className="g-side-section" ref={section}>
-      <strong>Which turn cost the game?</strong>
-      <span className="g-dim">Pick a player to see the turns where they could still build, or lost something.</span>
+      <strong>What cost the game?</strong>
+      <span className="g-dim">Pick a player to see what held them back, and the turns worth another look.</span>
       <div className="g-row">
         {players.map((p, i) => (
           <button key={p.id} className={`g-btn${i === who ? ' g-btn-primary' : ''}`} style={{ borderColor: p.colour }} aria-pressed={i === who} onClick={() => { setWho(i === who ? null : i); section.current.scrollIntoView({ block: 'start', behavior: 'smooth' }) }}>
-            {p.name} ({moments.filter(m => m.player === i).length})
+            {p.name}
           </button>
         ))}
       </div>
-      {who !== null && list.length === 0 && <span className="g-dim">Nothing stands out for {players[who].name}.</span>}
+      {why.map((r, i) => {
+        const [picture, fact, more] = reasonWords(r, players)
+        const body = <><span className="g-moment-pictures">{picture}</span><span><b>{fact}</b>{more}</span></>
+        return r.kind === 'missing' && r.index !== null
+          ? <button key={i} className="g-moment" style={{ borderColor: players[who].colour }} onClick={() => onOpen(r.index)}>{body}<span className="g-moment-go" aria-hidden="true">›</span></button>
+          : <div key={i} className="g-moment" style={{ borderColor: players[who].colour }}>{body}</div>
+      })}
+      {who !== null && <strong>{list.length ? 'Turns worth another look' : 'No single turn stands out'}</strong>}
       {list.map(m => {
         const words = m.kinds.map(k => WORDS[k.kind](k)).join(', ')
         return (
           <button key={m.index} className="g-moment" style={{ borderColor: players[who].colour }} onClick={() => onOpen(m.index)}>
             <span className="g-moment-pictures">{m.kinds.map((k, i) => <Picture key={i} kind={k.kind} n={k.n} colour={players[who].colour} />)}</span>
             <span><b>Turn {m.turn}</b>{words[0].toUpperCase() + words.slice(1)}</span>
+            <span className="g-moment-go" aria-hidden="true">›</span>
           </button>
         )
       })}

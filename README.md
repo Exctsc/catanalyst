@@ -47,9 +47,11 @@ have had analysis boards for decades. Catan players have screenshots.
 
   ![The real game and the what if, side by side](docs/2026-12-24/shots/new-compare.jpg)
 
-- **Which turn cost the game?** Pick a player and see the turns that ended with a city or settlement
-  still possible, the cards lost to a 7, and where Longest Road or Largest Army went. One press opens
-  that turn in the replay. It lists facts and leaves the verdict to you.
+- **What cost the game?** Pick a player and see what held them back: resources they never produced,
+  how late they first grew, what the dice gave against the average, what the robber took. Then the turns
+  that ended with a city or settlement still possible (bank trades included), the cards lost to a 7, and where
+  Longest Road or Largest Army went. One press opens that turn in the replay. It lists facts and
+  leaves the verdict to you.
 - **Links that hold a moment**: Share copies a link to the whole game, opened at the exact move
   on screen. Whoever opens it can step through it or try their own move. The game is packed into
   the link itself (under 1,000 characters for a typical game), so nothing is uploaded. A link from

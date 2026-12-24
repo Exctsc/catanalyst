@@ -1,6 +1,6 @@
 // Moments worth another look: facts about a finished game that help a player
 // find the turn that cost it.
-import { replay, newGame, applyAction, legalSpots } from '../src/game/engine.js';
+import { replay, newGame, applyAction, legalSpots, dispatch } from '../src/game/engine.js';
 import { keyMoments } from '../src/game/moments.js';
 import { playGame } from './bot.mjs';
 
@@ -54,7 +54,7 @@ game = run(setUp([7], give(0, { wood: 9 })), [roll, { type: 'discard', player: 0
 check('a 7 before your first turn was over: the roll itself', momentsOf(game).length === 1 && game.actions[momentsOf(game)[0].index].type === 'roll');
 
 // Whole games: every moment is true, in order, and Longest Road is in there.
-let honest = true, inOrder = true, roads = 0, armies = 0, count = 0, lostTotal = 0, lostSeen = 0;
+let traded = 0, honest = true, inOrder = true, roads = 0, armies = 0, count = 0, lostTotal = 0, lostSeen = 0;
 for (let seed = 1; seed <= 12; seed++) {
   const g = playGame({ seed, diceMode: 'balanced' }), { states } = replay(g.options, g.actions), list = keyMoments(states, g.actions);
   inOrder &&= list.every((m, i) => i === 0 || m.index >= list[i - 1].index);
@@ -62,7 +62,11 @@ for (let seed = 1; seed <= 12; seed++) {
     count++;
     const s = states[m.index];
     honest &&= m.turn === s.turn && m.kinds.length > 0;
-    for (const { kind } of m.kinds) if (kind === 'city' || kind === 'settlement') honest &&= g.actions[m.index].type === 'endTurn' && s.currentPlayerIndex === m.player && legalSpots(s, kind).length > 0;
+    for (const { kind, trades = [] } of m.kinds) if (kind === 'city' || kind === 'settlement') {
+      const paid = trades.reduce((x, t) => dispatch(x, { type: 'bankTrade', player: m.player, give: t.give, receive: t.get }), s);
+      honest &&= g.actions[m.index].type === 'endTurn' && s.currentPlayerIndex === m.player && legalSpots(paid, kind).length > 0;
+      if (trades.length) traded++;
+    }
     roads += m.kinds.filter(k => k.kind === 'road').length; armies += m.kinds.filter(k => k.kind === 'army').length;
     lostSeen += m.kinds.filter(k => k.kind === 'discard').reduce((n, k) => n + k.n, 0);
   }
@@ -71,9 +75,19 @@ for (let seed = 1; seed <= 12; seed++) {
   honest &&= list.flatMap(m => m.kinds).filter(k => k.kind === 'road').length === moved('longestRoad') && list.flatMap(m => m.kinds).filter(k => k.kind === 'army').length === moved('largestArmy');
 }
 check(`whole games: each of ${count} moments is true`, honest && count > 0);
+check(`whole games: some were one or two bank trades away (${traded})`, traded > 0);
 check('whole games: in the order they happened', inOrder);
 check(`whole games: every discarded card is in the list (${lostSeen})`, lostSeen === lostTotal && lostTotal > 0);
 check(`whole games: losing Longest Road (${roads}) and Largest Army (${armies})`, roads + armies > 0);
+// One bank trade away counts too, and says which.
+{
+  const kinds = cards => only(momentsOf(run(setUp([12, 12], give(0, cards)), [roll, end, roll, end])), 0).flatMap(m => m.kinds);
+  const [k] = kinds({ ore: 2, wheat: 2, sheep: 4 });
+  check('four sheep for the last ore', k?.kind === 'city' && k.trades.length === 1 && k.trades[0].give === 'sheep' && k.trades[0].n === 4 && k.trades[0].get === 'ore');
+  check('three sheep are not enough', kinds({ ore: 2, wheat: 2, sheep: 3 }).length === 0);
+  check('nor are cards the city itself needs', kinds({ ore: 2, wheat: 5 }).length === 0);
+  check('with the cards in hand there is nothing to trade', kinds({ ore: 3, wheat: 2, sheep: 4 })[0].trades === undefined);
+}
 // Changing the position by hand is nobody's loss, and what comes after is measured from there.
 {
   const g = playGame({ seed: 1 }), { states } = replay(g.options, g.actions), at = states.findIndex(s => s.longestRoad !== null && s.phase === 'play' && !s.robber);

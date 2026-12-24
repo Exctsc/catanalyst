@@ -1213,7 +1213,12 @@ button.g-log-entry:not(:disabled):hover { background: #3a3220; }
   @media (max-height: 860px) { .g-moves { flex-direction: row; } .g-moves span { flex: 1 1 0; } }
 }
 .g-moment { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0 solid; border-left-width: 4px; border-radius: 8px; background: var(--g-panel-2); color: var(--g-text); font: inherit; text-align: left; cursor: pointer; }
-.g-moment:hover { background: #3a3220; }
+button.g-moment:hover { background: #3a3220; }
+div.g-moment { cursor: default; }
+.g-seat { display: flex; align-items: center; padding: 6px; font-size: 18px; }
+.g-seat-picked { outline: 3px solid var(--g-accent); }
+.g-moment-go { margin-left: auto; color: var(--g-text-dim); font-size: 22px; }
+.g-moment-pictures .g-minis { justify-content: center; max-width: 74px; gap: 1px; }
 .g-moment b { display: block; }
 .g-moment-pictures { display: flex; flex-shrink: 0; gap: 4px; min-width: 40px; justify-content: center; }
 .g-moment-lost { display: flex; align-items: center; font-size: 20px; }

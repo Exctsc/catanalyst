@@ -51,7 +51,8 @@ src/
     boardImage.js            screenshot tracing: colour → terrain, two-click alignment
     pieceImage.js            roads, settlements and cities from an aligned screenshot
     targets.js               what a press on the board means: the nearest corner or edge that fits
-    moments.js               turns worth another look, for "Which turn cost the game?"
+    moments.js               turns worth another look, for "What cost the game?"
+    reasons.js               what held a player back over the whole game, for the same panel
     viewport.js              zoom/pan maths
     online.js                online protocol: seats, who may act, host/guest message reducers (pure)
   net/
@@ -363,7 +364,7 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   colour goes to the player it looks most like. A reading that breaks the rules a lot (roads that lead to no building)
   is dropped whole. The robber, hands and dev cards are not read.
 - **Reload** opens the same game again, at the shared moment if it came from a link (`sessionStorage`, `catanalyst.open`).
-- **Which turn cost the game?** (`moments.js`, `Moments.jsx`, Analysis tab): turns that ended with a city or settlement still
+- **What cost the game?** (`reasons.js`, `moments.js`, `Moments.jsx`, Analysis tab): what a player never produced, how late they grew, dice against average, the robber. Then the turns: turns that ended with a city or settlement still
   possible, cards lost to a 7 (with the hand the turn ended on), Longest Road or Largest Army lost. Facts, no verdict.
 - **Log lines are buttons**: each opens the replay just before that move. In a replay the lines still to come are faint.
 - **Undo** takes back a whole real turn played in one press.

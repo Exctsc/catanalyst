@@ -1064,7 +1064,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               <div className="g-winner-card" style={{ background: winner.colour }}>
                 🏆 {winner.name} wins!
                 <button className="g-btn" onClick={() => setBannerSeen(true)}>Look at the board</button>
-                {!online && <button className="g-btn" onClick={() => { setBannerSeen(true); setTab('analysis'); setMenuOpen(true) }}>Which turn cost the game?</button>}
+                {!online && <button className="g-btn" onClick={() => { setBannerSeen(true); setTab('analysis'); setMenuOpen(true) }}>What cost the game?</button>}
               </div>
             </div>
           )}
@@ -1130,7 +1130,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             {tab === 'log' && <GameLog log={game.state.log} shown={gameState.log.length} players={gameState.players} onPick={guest || sandbox ? null : openLogLine} />}
             {tab === 'analysis' && history && (
               <>
-                {!online && !sandbox && <Moments moments={moments} players={game.state.players} onOpen={openReplay} />}
+                {!online && !sandbox && <Moments states={allStates} actions={game.actions} moments={moments} players={game.state.players} onOpen={openReplay} />}
                 <AnalysisPanel state={gameState} history={history} showPips={showPips} onTogglePips={setShowPips} />
               </>
             )}

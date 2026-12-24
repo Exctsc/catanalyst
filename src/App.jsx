@@ -172,7 +172,7 @@ export default function App() {
   function startGame({ board, diceMode, diceQueue, twist, editing = false, picture = null }) {
     const title = { pips: 'Flip the pips', hexes: 'Flip the hexes' }[twist] ?? 'Game'
     const bare = newGame({ seed: randomSeed(), board, diceMode, diceQueue, ...(twist ? { twist } : {}) })
-    const game = picture ? pieceEdits(picture).reduce((g, edit) => applyAction(g, { type: 'sandbox', edit }), bare) : bare
+    const game = picture ? pieceEdits(picture, picture.order).reduce((g, edit) => applyAction(g, { type: 'sandbox', edit }), bare) : bare
     const id = addGame(`${title} · ${stamp()}`, game)
     setEditFirst(editing ? { id, picture } : null)
   }

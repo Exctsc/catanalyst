@@ -1,14 +1,31 @@
 // Moments of a game worth another look, for finding the turn that cost it. Facts
 // only, no verdict: what a player could have built and did not, and what they lost.
-import { legalSpots, BUILD_COSTS } from './engine.js';
+import { legalSpots, dispatch, BUILD_COSTS } from './engine.js';
+import { portRate } from './gameActions.js';
 
 const total = cards => Object.values(cards).reduce((a, b) => a + b, 0);
 const canPay = (player, cost) => Object.entries(cost).every(([r, n]) => player.resources[r] >= n);
 
-// In order: [{ index, turn, player, kinds: [{ kind, n?, held? }] }]. `index` is the last
+// The one or two bank trades that would have paid for it from cards it doesn't need:
+// [] if the hand pays already, null if there are none. [{ give, n, get }]
+function tradesFor(state, player, cost) {
+  const trades = [];
+  let s = state;
+  while (!canPay(s.players[player], cost)) {
+    const hand = s.players[player].resources, get = Object.keys(cost).find(r => hand[r] < cost[r]);
+    const give = Object.keys(hand).find(r => hand[r] - (cost[r] ?? 0) >= portRate(s, player, r));
+    if (trades.length === 2 || !give) return null;
+    trades.push({ give, n: portRate(s, player, give), get });
+    s = dispatch(s, { type: 'bankTrade', player, give, receive: get });
+    if (typeof s === 'string') return null;
+  }
+  return trades;
+}
+
+// In order: [{ index, turn, player, kinds: [{ kind, n?, held?, trades? }] }]. `index` is the last
 // point where that player could still have done something else: just before their
 // turn ended, also for what happened to them after it. Kinds: 'city' or 'settlement'
-// (could have been built), 'discard' (held so many cards, and `times` 7s took n), 'road' or 'army' (lost
+// (could have been built, after these bank trades if any), 'discard' (held so many cards, and `times` 7s took n), 'road' or 'army' (lost
 // Longest Road or Largest Army). Edits of the position are no moments.
 export function keyMoments(states, actions) {
   const found = new Map(), lastEnd = {}; // player → where they last ended a turn
@@ -30,7 +47,10 @@ export function keyMoments(states, actions) {
     if (a.type === 'endTurn') {
       lastEnd[player] = i;
       for (const kind of ['city', 'settlement']) {
-        if (canPay(before.players[player], BUILD_COSTS[kind]) && legalSpots(before, kind).length) note(i, player, kind);
+        const trades = tradesFor(before, player, BUILD_COSTS[kind]);
+        if (!trades) continue;
+        const paid = trades.reduce((s, t) => dispatch(s, { type: 'bankTrade', player, give: t.give, receive: t.get }), before);
+        if (legalSpots(paid, kind).length) note(i, player, kind, trades.length ? { trades } : undefined);
       }
     }
     if (a.type === 'discard') {

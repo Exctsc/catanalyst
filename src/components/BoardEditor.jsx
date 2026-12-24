@@ -12,6 +12,8 @@ import HexBoard from './HexBoard'
 import BoardViewport from './BoardViewport'
 import FilePicker from './FilePicker'
 import BoardPalette from './BoardPalette'
+import { Settlement } from './BoardArt'
+import { COLOURS } from '../game/gameState'
 
 const CENTER_X = BOARD_MIN_X + BOARD_WIDTH / 2
 const CENTER_Y = BOARD_MIN_Y + BOARD_HEIGHT / 2
@@ -35,7 +37,7 @@ const TRACE_STEPS = {
   bottom: 'Now click the middle of the bottom-right hex.',
 }
 
-function TracePanel({ trace, onLoad, onRealign, onUse, onRemove }) {
+function TracePanel({ trace, order, onOrder, onLoad, onRealign, onUse, onRemove }) {
   if (!trace) {
     return (
       <div className="g-side-section">
@@ -73,6 +75,7 @@ function TracePanel({ trace, onLoad, onRealign, onUse, onRemove }) {
             {pieces.doubt.length > 0 && ' The ringed ones are worth a look.'} Robber and cards are yours to add.
           </span>
         )}
+        {pieces && <TurnOrder order={order} onOrder={onOrder} />}
         {!portsRead && <span className="g-errors">The ports could not be read. The ones on the board are not from your picture: paint them in below.</span>}
         <div className="g-row">
           <button className="g-btn" onClick={onRealign}>Line up again</button>
@@ -90,6 +93,32 @@ function TracePanel({ trace, onLoad, onRealign, onUse, onRemove }) {
         <button className="g-btn" onClick={onRemove}>Remove image</button>
       </div>
     </div>
+  )
+}
+
+const COLOUR_NAMES = ['red', 'blue', 'green', 'orange']
+
+// Who plays first, second and so on. Press two colours to swap them.
+function TurnOrder({ order, onOrder }) {
+  const [picked, setPicked] = useState(null) // the seat pressed first
+  const press = seat => {
+    if (picked === null) { setPicked(seat); return }
+    const next = [...order]
+    ;[next[picked], next[seat]] = [next[seat], next[picked]]
+    onOrder(next)
+    setPicked(null)
+  }
+  return (
+    <>
+      <span><b>Who plays first?</b> {picked === null ? 'Press two houses to swap them.' : 'Now press the one to swap it with.'}</span>
+      <div className="g-row">
+        {order.map((colour, seat) => (
+          <button key={seat} className={`g-btn g-seat${seat === picked ? ' g-seat-picked' : ''}`} aria-pressed={seat === picked} aria-label={`Seat ${seat + 1}: ${COLOUR_NAMES[colour]}`} onClick={() => press(seat)}>
+            {seat + 1}<svg viewBox="-20 -20 40 40" width={34} height={34} aria-hidden="true"><g transform="scale(1.9)"><Settlement x={0} y={0} colour={COLOURS[colour]} /></g></svg>
+          </button>
+        ))}
+      </div>
+    </>
   )
 }
 
@@ -159,12 +188,14 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
   const shuffleBoard = balanced => edit(() => generateBoard(createRng(randomSeed()), { balanced })[0])
 
   const pieces = trace?.step === 'done' ? trace.pieces : null
+  const [order, setOrder] = useState([0, 1, 2, 3]) // the picture's colours in turn order
   const lining = trace !== null && (trace.step === 'top' || trace.step === 'bottom')
   const startTrace = img => setTrace({ ...img, placement: fitPlacement(img.naturalWidth, img.naturalHeight), step: 'top' })
 
   async function loadTrace(file) {
     try {
       startTrace(await loadImage(file))
+      setOrder([0, 1, 2, 3])
       setTraceError(null)
     } catch (e) {
       setTraceError(e.message)
@@ -256,6 +287,8 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
           <TracePanel
             trace={trace}
             onLoad={loadTrace}
+            order={order}
+            onOrder={setOrder}
             onRealign={() => startTrace(trace)}
             onUse={() => { applyReading(trace.reading); setTrace({ ...trace, step: 'done' }) }}
             onRemove={() => setTrace(null)}
@@ -303,7 +336,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
             <button className="g-btn g-btn-primary" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, twist, ...options })}>
               Start game on this board
             </button>
-            <button className="g-btn" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, ...options, editing: true, picture: trace?.step === 'done' ? { roads: [], buildings: [], doubt: [], ...pieces, href: trace.href, ...withHeight(trace.placement, trace) } : null })}>
+            <button className="g-btn" disabled={errors.length > 0 || typeof options === 'string'} onClick={() => onStart({ board, ...options, editing: true, picture: trace?.step === 'done' ? { roads: [], buildings: [], doubt: [], ...pieces, order, href: trace.href, ...withHeight(trace.placement, trace) } : null })}>
               Set up a position on it
             </button>
           </div>

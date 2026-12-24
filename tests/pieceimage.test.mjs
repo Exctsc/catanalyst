@@ -1,5 +1,6 @@
 // Reading pieces off a screenshot. The pictures here are drawn by this file, in
 // several styles, from positions out of real games.
+import { COLOURS } from '../src/game/gameState.js';
 import { readPieces, piecesFor, pieceEdits } from '../src/game/pieceImage.js';
 import { HEX_CENTERS, SIZE, VERTICES, EDGES } from '../src/game/gameRules.js';
 import { replay, newGame, applyAction } from '../src/game/engine.js';
@@ -107,6 +108,13 @@ for (const [name, style] of Object.entries(STYLES)) {
   for (const edit of [...pieceEdits(pieces), { op: 'resume' }]) made = applyAction(made, { type: 'sandbox', edit });
   const spots = s => s.players.map(q => [q.roads.map(r => r.edgeIndex), q.settlements.map(b => b.intersectionIndex), q.cities.map(b => b.intersectionIndex)].map(l => l.sort((x, y) => x - y).join()).join('|')).sort().join(' / ');
   check('a picture of a position becomes that position', typeof made !== 'string' && spots(made.state) === spots(state));
+
+  // Who plays first is not in the colours, so the seats can be put in another order.
+  const order = [2, 0, 3, 1], byColour = s => s.players.map(q => `${q.colour} ${spots({ players: [q] })}`).sort().join(' / ');
+  let seated = newGame({ seed: 1, board: state.board });
+  for (const edit of pieceEdits(pieces, order)) seated = applyAction(seated, { type: 'sandbox', edit });
+  check('the seats take the colours in the order given', seated.state?.players.map(q => q.colour).join() === order.map(c => COLOURS[c]).join());
+  check('and each colour keeps its pieces', byColour(seated.state) === byColour(made.state) && seated.state.players[0].roads.length !== made.state.players[0].roads.length);
 
   const many = { colours: [lab('#c62f2f')], roads: EDGES.slice(0, 16).map((_, edge) => ({ edge, colour: 0 })), buildings: [], doubt: [] };
   check('more pieces than the box holds is no reading', piecesFor(many) === null);

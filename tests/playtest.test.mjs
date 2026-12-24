@@ -1,6 +1,6 @@
 // Bugs found by playtesting the live site on 2026-12-24.
 import { isDeepStrictEqual } from 'node:util';
-import { createGame, RULES } from '../src/game/gameState.js';
+import { createGame, RULES, COLOURS } from '../src/game/gameState.js';
 import { dispatch, newGame, applyAction, undo, replayStops, leftEditing } from '../src/game/engine.js';
 import { collectResources } from '../src/game/gameActions.js';
 import { handProblem, devProblem, editProblem, draftEdits, clickEdit, positionWarnings } from '../src/game/sandbox.js';
@@ -204,6 +204,13 @@ check('rolling again after undo gives the same roll', isDeepStrictEqual(applyAct
   s = put(...spots.slice(0, 6).map(v => house(v)));
   check('more settlements than there are', positionWarnings(s).length === 1 && positionWarnings(s)[0].text.includes('5'));
   check('real games never set it off', [1, 2, 3].every(seed => positionWarnings(playGame({ seed }).state).length === 0));
+}
+
+// Colours are swapped, never shared.
+{
+  const g = applyAction(newGame({ seed: 1 }), { type: 'sandbox', edit: { op: 'setColour', player: 0, colour: COLOURS[2] } });
+  check('a player takes a colour and its owner gets the old one', g.state?.players.map(p => COLOURS.indexOf(p.colour)).join() === '2,1,0,3');
+  check('only the four colours', typeof applyAction(newGame({ seed: 1 }), { type: 'sandbox', edit: { op: 'setColour', player: 0, colour: 'url(x)' } }) === 'string');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
