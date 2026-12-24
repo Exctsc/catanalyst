@@ -130,7 +130,33 @@ three rounds later the picture is less and less real. They would still use Colon
 | 4 of 9 ports read wrong from a picture, with no warning | All doubtful ports are ringed, as doubtful numbers are |
 
 **Not changed:** settlements too close together get a warning, but the editor still lets you go on. Rebuilding a whole position by hand took 40 clicks and
-12 typed numbers, and they would not do that after a loss. Reading the pieces off a screenshot is what they want most.
+12 typed numbers, and they would not do that after a loss. Reading the pieces off a screenshot is what they want most. So we built it:
+
+## A whole position from a screenshot
+
+![A drawn game screen on the left, the position it became on the right](shots/new-pieces.jpg)
+
+Load the picture and click two hexes. The land, numbers, ports, roads, settlements and cities go on the board, each colour to a
+player. Your picture stays under the board, so anything wrong is easy to see and one click puts it right. You add the robber and the cards.
+**It has only been tried on pictures we drew ourselves** (left). See "Not checked".
+
+## A total beginner on a phone
+
+A sixth AI tester had never played Catan. Would they use it? **"Maybe, to play pass-and-play on one phone. Not to 'study'."** And:
+**"The road tapping would have made me quit on my first game."**
+
+| They said | Now |
+|---|---|
+| Roads were almost impossible to tap on a phone | A tap goes to the nearest spot that fits. 8 of 8 off-centre finger taps landed in our check |
+| No way out of Replay or Edit position on a laptop | "✕ Close replay" and "✓ Done editing" at the top |
+| Back from a replay went all the way home | It closes the replay |
+| Grey buttons said nothing | Press one: it says why, and shows the cards you still need |
+| A double tap on Roll also ended the turn | It doesn't |
+| Discarding showed another player's cards | It shows the hand of whoever must discard |
+| After a steal, no sign of what came in | A green +1 on the card |
+| A friend's link ended on "Back to the game". Which game? | "Play on from here" |
+
+**Left as it is:** words like pip, hex, VP and 4:1 are not explained, and the first page speaks to serious players, because that is who it is for. Nothing says who sent a shared link.
 
 ## Not checked
 
@@ -138,9 +164,13 @@ three rounds later the picture is less and less real. They would still use Colon
   big to small, some squeezed as JPEG, some with pieces and a robber on them. All 1,824 hexes were read right. Numbers went from 1,628 to
   1,715 of 1,728 after fixes, and of the 13 still wrong or empty all but one are ringed for you to check. Because we drew them in the layout the
   reader expects, real screenshots may do worse. The ports prove little: we drew our own ships and icons, and a third of the port types came out wrong.
+- **Pieces from a screenshot were only tried on pictures we drew**, and the reader was adjusted until those worked. The
+  honest number is from the last set of 180 drawings, made after the adjusting: 16 of 5,520 roads and 10 of 1,860
+  settlements and cities wrong. On 30 pictures of Catanalyst's own board: none of 741 roads wrong, 3 of 273 buildings the wrong size.
+  Real screenshots may do worse. The robber, the cards in hand and the dev cards are not read.
 - No real phone, no real players, no sound check.
 
 ## Good next steps
 
 1. **Draw arrows on the board, and download it as a picture.** The other Catanalyst website has both, and creators need them.
-2. **Read settlements, cities and roads from a screenshot**, not just the board. Nobody has this.
+2. **Try the screenshot reader on real Colonist screenshots** from your own games, and send the ones it gets wrong.

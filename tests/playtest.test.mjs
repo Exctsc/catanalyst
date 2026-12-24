@@ -1,6 +1,6 @@
 // Bugs found by playtesting the live site on 2026-12-24.
 import { isDeepStrictEqual } from 'node:util';
-import { createGame } from '../src/game/gameState.js';
+import { createGame, RULES } from '../src/game/gameState.js';
 import { dispatch, newGame, applyAction, undo, replayStops, leftEditing } from '../src/game/engine.js';
 import { collectResources } from '../src/game/gameActions.js';
 import { handProblem, devProblem, editProblem, draftEdits, clickEdit, positionWarnings } from '../src/game/sandbox.js';
@@ -66,14 +66,14 @@ check('other cards are still paid out', (() => {
 const oldState = collectResources({ ...position({ 0: { settlements: at([a]) }, 1: { settlements: at([c]) } }), rules: 1, bank: { brick: 1, wood: 19, ore: 19, wheat: 19, sheep: 19 } }, number);
 check('a game from before keeps the old payout', oldState.players[0].resources.brick === 1 && oldState.players[1].resources.brick === 0);
 const fresh = newGame({ seed: 4, board: DEFAULT_BOARD });
-check('new games use the current rules', fresh.state.rules === 2 && fresh.options.rules === 2);
+check('new games use the current rules', fresh.state.rules === RULES && fresh.options.rules === RULES);
 const file = JSON.parse(exportGame(fresh, 'x'));
-check('the file records the rules', file.options.rules === 2 && importGame(JSON.stringify(file)).game.state.rules === 2);
+check('the file records the rules', file.options.rules === RULES && importGame(JSON.stringify(file)).game.state.rules === RULES);
 delete file.options.rules;
 check('a file without them is an old game', importGame(JSON.stringify(file)).game.state.rules === 1);
 file.options.rules = 'x';
 check('nonsense rules are refused', typeof importGame(JSON.stringify(file)) === 'string');
-check('the library keeps them too', parseLibrary(serializeLibrary([{ id: 'a', name: 'n', game: fresh }], 'a')).games[0].game.state.rules === 2);
+check('the library keeps them too', parseLibrary(serializeLibrary([{ id: 'a', name: 'n', game: fresh }], 'a')).games[0].game.state.rules === RULES);
 
 // --- Position editor.
 const hand = (s, player, resources) => handProblem(s, player, { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0, ...resources });

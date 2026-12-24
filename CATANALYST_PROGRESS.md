@@ -49,6 +49,9 @@ src/
     saveFile.js              export/import format, autosave library (de)serialisation
     analysis.js              pips, expected income, roll histogram, income breakdown
     boardImage.js            screenshot tracing: colour → terrain, two-click alignment
+    pieceImage.js            roads, settlements and cities from an aligned screenshot
+    targets.js               what a press on the board means: the nearest corner or edge that fits
+    moments.js               turns worth another look, for "Which turn cost the game?"
     viewport.js              zoom/pan maths
     online.js                online protocol: seats, who may act, host/guest message reducers (pure)
   net/
@@ -345,8 +348,20 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   first move that is not possible, and is not offered once the turn has gone another way.
 - **Dev pile**: under rules 2 an edit keeps the pile to what the 25 cards leave (`trimDeck`). `editProblem`
   refuses impossible hands in the editor; `positionWarnings` only points out impossible pieces.
-- **Browser Back** goes from a game or the editor to Home (`history.state.inside` in `App.jsx`), and closes the
-  comparison or Big board first (`history.state.over` in `GameScreen.jsx`).
+- **Browser Back** goes from a game or the editor to Home (`history.state.inside` in `App.jsx`). It first closes what lies
+  on top: the comparison or Big board, then the replay. `history.state.over` in `GameScreen.jsx` counts those steps, and
+  Home goes back over all of them at once.
+- **Ways out**: the header has "✕ Close replay" and "✓ Done editing" while either is open.
+- **Presses on the board** go through one click handler on the svg and `boardTarget`: the nearest corner or edge, with
+  the spots that fit counted as nearer. Only edges while a road is placed, only corners while a building is.
+- **Greyed tiles** can be pressed: `aboutTile` says why, with the cost as cards and a tick on those in the hand.
+- **`useGains`**: a green +n on the cards that came in with the last move.
+- **Pieces from a screenshot** (`readPieces`, `piecesFor`, `pieceEdits`): the bare borders show how far the two clicks were
+  off, which is put right first. An edge where the border does not show has a road; the colours of those edges are the
+  players; a building is a player's colour spread out from a corner, a city a bigger one. Borders come in two kinds, one
+  with a colour of its own and a thin line with land right up to it, and the kind that explains more edges is used. Each
+  colour goes to the player it looks most like. A reading that breaks the rules a lot (roads that lead to no building)
+  is dropped whole. The robber, hands and dev cards are not read.
 - **Reload** opens the same game again, at the shared moment if it came from a link (`sessionStorage`, `catanalyst.open`).
 - **Which turn cost the game?** (`moments.js`, `Moments.jsx`, Analysis tab): turns that ended with a city or settlement still
   possible, cards lost to a 7 (with the hand the turn ended on), Longest Road or Largest Army lost. Facts, no verdict.
@@ -413,6 +428,6 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - The dev deck is the standard 25 (14 Knight, 5 VP, 2 each Road Building / Year of Plenty / Monopoly).
 - A Knight uses the robber flow at the move stage (no discard); its Largest Army recompute happens first, so an army-driven win skips the move. Hidden VP cards count toward the win the moment they are drawn.
 - Longest Road's tie/handoff rule also strips a holder whose chain drops below 5.
-- Buying a dev card is allowed before rolling (only building and trading are gated).
+- Dev cards are not sold before the roll, as in the rulebook and on Colonist (changed 2026-12-24: it used to be allowed). Games saved under rules 1 or 2 replay as they were played.
 - Panning works from anywhere on the board; a press becomes a pan only past 12px of travel.
 - Zoom is 0.5×–3×; initial/reset view is fit-to-frame. A win plays only the win fanfare.

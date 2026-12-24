@@ -47,6 +47,9 @@ have had analysis boards for decades. Catan players have screenshots.
 
   ![The real game and the what if, side by side](docs/2026-12-24/shots/new-compare.jpg)
 
+- **Which turn cost the game?** Pick a player and see the turns that ended with a city or settlement
+  still possible, the cards lost to a 7, and where Longest Road or Largest Army went. One press opens
+  that turn in the replay. It lists facts and leaves the verdict to you.
 - **Links that hold a moment**: Share copies a link to the whole game, opened at the exact move
   on screen. Whoever opens it can step through it or try their own move. The game is packed into
   the link itself (under 1,000 characters for a typical game), so nothing is uploaded. A link from
@@ -75,7 +78,10 @@ have had analysis boards for decades. Catan players have screenshots.
   click the top-left and bottom-right hexes to line it up, and the terrain, number tokens and all
   9 ports fill in. Runs entirely in the browser, no OCR: terrain by colour; numbers from the
   token's pips, digit count and closed loops; ports by finding each ship, following its docks to
-  the coastal edge, and reading the sail's icon.
+  the coastal edge, and reading the sail's icon. Roads, settlements and cities are read as well, and
+  **Set up a position on it** starts with them on the board and the screenshot underneath, so you can see
+  what still needs a click. Anything doubtful is ringed. The pieces have only been measured on pictures
+  drawn for the tests, not yet on real screenshots.
 - **Board editor**: pick a picture (land, number or port) and click the board to put it down, and slide
   ports along the coast. Validates
   against standard counts, with a free mode for custom layouts.
@@ -146,7 +152,7 @@ and join links work).
   steals, the dev deck shuffle, random boards) comes from a counter-based seeded PRNG whose
   seed and position live in game state. A game is just `{ options, actions }`, which is what
   makes replay, branching, autosave and export cheap and exact.
-- **Tests**: 38 Node suites (`tests/*.test.mjs`, about 960 assertions). These include a
+- **Tests**: 41 Node suites (`tests/*.test.mjs`, over 1,000 assertions). These include a
   scripted bot that plays complete games, which must replay to a deep-equal state.
 - The SVG board sits inside a CSS-transformed viewport, so hit-testing stays exact at
   any zoom.

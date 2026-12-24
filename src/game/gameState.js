@@ -15,7 +15,8 @@ export const COLOURS = ['#E74C3C', '#3498DB', '#2ECC71', '#F39C12'];
 // Bumped when a rule fix would change how an already saved game replays:
 //   1  a short bank paid players in seat order
 //   2  a short bank pays nobody (unless only one player is owed)
-export const RULES = 2;
+//   3  dev cards are not sold before the roll
+export const RULES = 3;
 
 // A new game is a pure function of its options, so a saved game only needs
 // these options plus its action list to be rebuilt exactly.

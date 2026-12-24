@@ -74,6 +74,17 @@ check(`whole games: each of ${count} moments is true`, honest && count > 0);
 check('whole games: in the order they happened', inOrder);
 check(`whole games: every discarded card is in the list (${lostSeen})`, lostSeen === lostTotal && lostTotal > 0);
 check(`whole games: losing Longest Road (${roads}) and Largest Army (${armies})`, roads + armies > 0);
+// Changing the position by hand is nobody's loss, and what comes after is measured from there.
+{
+  const g = playGame({ seed: 1 }), { states } = replay(g.options, g.actions), at = states.findIndex(s => s.longestRoad !== null && s.phase === 'play' && !s.robber);
+  const holder = states[at].longestRoad, cut = { options: g.options, actions: g.actions.slice(0, at), state: states[at] };
+  const bare = run(cut, [...states[at].players[holder].roads.slice(1).map(r => edit({ op: 'setRoad', edge: r.edgeIndex, player: null })), edit({ op: 'resume' })]);
+  check('taking roads off by hand does not lose Longest Road', bare.state.longestRoad !== holder && !momentsOf(bare).some(m => m.kinds.some(k => k.kind === 'road')));
+  let given = run(setUp([12, 7]), [roll, end, give(0, { sheep: 9 }), edit({ op: 'resume' }), roll]);
+  given = run(given, [{ type: 'discard', player: 0, cards: hand({ sheep: 4 }) }]);
+  const [lost] = only(momentsOf(given), 0).flatMap(m => m.kinds).filter(k => k.kind === 'discard');
+  check('a hand set by hand is the one a 7 takes from', lost.held === 9 && lost.n === 4);
+}
 check('a game in its setup has none', keyMoments(replay(newGame({ seed: 1 }).options, []).states, []).length === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);

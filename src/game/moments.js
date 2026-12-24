@@ -9,7 +9,7 @@ const canPay = (player, cost) => Object.entries(cost).every(([r, n]) => player.r
 // point where that player could still have done something else: just before their
 // turn ended, also for what happened to them after it. Kinds: 'city' or 'settlement'
 // (could have been built), 'discard' (held so many cards, and `times` 7s took n), 'road' or 'army' (lost
-// Longest Road or Largest Army).
+// Longest Road or Largest Army). Edits of the position are no moments.
 export function keyMoments(states, actions) {
   const found = new Map(), lastEnd = {}; // player → where they last ended a turn
   let lastRoll = 0;
@@ -22,6 +22,8 @@ export function keyMoments(states, actions) {
   };
   actions.forEach((a, i) => {
     const before = states[i], after = states[i + 1];
+    // Changed by hand: nobody's loss, and what comes after is measured from here.
+    if (a.type === 'sandbox') { for (const p in lastEnd) delete lastEnd[p]; lastRoll = i + 1; return; }
     if (before.phase !== 'play' || !after) return;
     const player = before.currentPlayerIndex;
     if (a.type === 'roll') lastRoll = i;

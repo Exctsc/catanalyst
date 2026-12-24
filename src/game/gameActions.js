@@ -748,6 +748,7 @@ export function buyDevCard(gameState, playerIndex) {
   if (gameState.phase === 'setup') return 'Cannot buy dev cards during setup';
   if (gameState.robber) return 'Resolve the robber first';
   if (gameState.roadBuilding) return 'Finish placing your free roads first';
+  if (gameState.dice === null && gameState.rules >= 3) return 'Roll the dice first';
   if (gameState.devCardDeck.length === 0) return 'The dev card deck is empty';
 
   const res = gameState.players[playerIndex].resources;
