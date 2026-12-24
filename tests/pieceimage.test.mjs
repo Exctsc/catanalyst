@@ -96,6 +96,15 @@ for (const [name, style] of Object.entries(STYLES)) {
   check('a settlement with no road of its own is one to check', g.doubt.some(d => d.vertex === mid.players[0].settlements[0].intersectionIndex));
 }
 
+// All of one size: nothing to compare with, so big ones are for the player to look at.
+{
+  const game = playGame({ seed: 4 }), mid = replay(game.options, game.actions).states[Math.floor(game.actions.length * 0.6)];
+  const all = (from, to) => ({ ...mid, players: mid.players.map(q => ({ ...q, [to]: [...q.cities, ...q.settlements], [from]: [] })) });
+  const look = (state, style) => { const p = picture(state, style), f = readPieces(p.getPixel, p.placement, p.px); return f.buildings.filter(b => f.doubt.some(d => d.vertex === b.vertex)).length / f.buildings.length; };
+  check('a board of only cities is ringed', Object.values(STYLES).every(style => look(all('settlements', 'cities'), style) === 1));
+  check('a board of only settlements is not', Object.values(STYLES).every(style => look(all('cities', 'settlements'), style) === 0));
+}
+
 // From colours in a picture to players, and on to a position that can be played.
 {
   const lab = hex => toLab(rgb(hex)), fit = hexes => piecesFor({ colours: hexes.map(lab), roads: hexes.map((_, colour) => ({ edge: colour * 20, colour })), buildings: hexes.map((_, colour) => ({ vertex: EDGES[colour * 20][0], colour, city: false })), doubt: [] });

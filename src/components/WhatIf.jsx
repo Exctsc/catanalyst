@@ -95,7 +95,7 @@ export function WhatIfPanel({ cmp, gone, onCompare, onRetry, onParent }) {
           })}
         </tbody>
       </table>
-      {cmp.since.all > cmp.since.same && (
+      {cmp.since && cmp.since.all > cmp.since.same && (
         <span>{cmp.since.all === 1 ? 'The turn since then did not go' : `${cmp.since.same || 'None'} of the ${cmp.since.all} turns since then went`} as in the real game, so this gap is not from that one move alone.</span>
       )}
       <button className="g-btn g-btn-primary" onClick={onCompare}>See both boards</button>

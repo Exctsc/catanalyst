@@ -1,6 +1,6 @@
 // What held a player back: facts about a game, each checked against a second way of counting.
 import { replay, newGame, applyAction } from '../src/game/engine.js';
-import { reasons } from '../src/game/reasons.js';
+import { reasons, countedFrom } from '../src/game/reasons.js';
 import { playerPips } from '../src/game/analysis.js';
 import { VERTEX_TO_HEXES, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { playGame } from './bot.mjs';
@@ -66,6 +66,21 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   const all = run(g, [...spots.map(v => place(0, v)), edit({ op: 'resume' })]);
   check('a player on every kind of land misses nothing', playerPips(all.state)[0].brick > 0 && kindOf(reasonsOf(all, 0), 'missing').length === 0);
   check('nobody was robbed there', kindOf(reasonsOf(g, 0), 'robber').length === 0);
+}
+// Edits half way through a game.
+{
+  const whole = playGame({ seed: 1 }), cut = Math.floor(whole.actions.length * 0.7), { states } = replay(whole.options, whole.actions);
+  let at = cut; while (states[at].robber || states[at].phase !== 'play') at--;
+  const game = { options: whole.options, actions: whole.actions.slice(0, at), state: states[at] }, before = reasonsOf(game, 0);
+  const now = states[at].currentPlayerIndex;
+  const renamed = run(game, [edit({ op: 'setName', player: 0, name: 'Ann' }), edit({ op: 'setColour', player: 0, colour: states[at].players[2].colour }), edit({ op: 'setTurn', player: now, rolled: false }), edit({ op: 'resume' })]);
+  check('a new name or colour changes none of it', before.length > 2 && JSON.stringify(reasonsOf(renamed, 0)) === JSON.stringify(before));
+  check('and it is still counted from the start', countedFrom(replay(renamed.options, renamed.actions).states, renamed.actions) === null);
+  const hand = run(game, [edit({ op: 'setHand', player: 0, resources: { brick: 5, wood: 0, ore: 0, wheat: 0, sheep: 0 } }), edit({ op: 'resume' })]);
+  check('nor do other cards in hand', JSON.stringify(reasonsOf(hand, 0)) === JSON.stringify(before));
+  const gone = states[at].players[1].settlements[0]?.intersectionIndex ?? states[at].players[1].cities[0].intersectionIndex;
+  const moved = run(game, [edit({ op: 'setBuilding', player: 1, vertex: gone, kind: null }), edit({ op: 'resume' })]);
+  check('with a building put or taken by hand it counts from there, and says so', countedFrom(replay(moved.options, moved.actions).states, moved.actions) === states[at].turn && kindOf(reasonsOf(moved, 0), 'dice').length === 0);
 }
 check('a game in its setup has none', reasons(replay(newGame({ seed: 1 }).options, []).states, [], 0).length === 0);
 

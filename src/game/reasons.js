@@ -6,16 +6,22 @@ import { RESOURCES, playerPips, expectedPerRoll } from './analysis.js';
 const total = cards => Object.values(cards).reduce((a, b) => a + b, 0);
 const size = p => p.settlements.length + 2 * p.cities.length;
 
+// Where a settlement or city was put or taken by hand it is another position, so all
+// is counted from the last such edit on. Other edits (names, cards) leave the facts true.
+const lastSetUp = actions => actions.findLastIndex(a => a.type === 'sandbox' && a.edit.op === 'setBuilding');
+const startOf = (states, actions) => states.findIndex((s, i) => i > lastSetUp(actions) && s.phase === 'play');
+
+// The turn it counts from if that is not the start of the game, else null.
+export const countedFrom = (states, actions) => (lastSetUp(actions) < 0 ? null : states[startOf(states, actions)]?.turn ?? null);
+
 // [{ kind, ... }], in this order, each only when there is something to say:
 //   missing  { resources, until, index }  no pips on these at the start, until that turn (null: never).
 //            `index` is their second settlement, null if the position was set up by hand
 //   slow     { turn, best: { player, turn } }  first new settlement or city (null: none), against the quickest
 //   dice     { got, expected }  cards from rolls, against what their numbers bring on average
-//   robber   { stolen, blocked, most }  cards taken, cards the robber's hex kept back, and if nobody lost more
-// A game changed by hand is measured from the last change.
+//   robber   { stolen, blocked, most }  cards taken, cards the robber's hex kept back, and whether nobody lost more
 export function reasons(states, actions, player) {
-  const edited = actions.findLastIndex(a => a.type === 'sandbox');
-  const start = states.findIndex((s, i) => i > edited && s.phase === 'play');
+  const start = startOf(states, actions);
   if (start < 0) return [];
   const out = [], since = states.slice(start);
 
@@ -24,7 +30,7 @@ export function reasons(states, actions, player) {
     const until = since[pipsAt.findIndex(p => p[r] > 0)]?.turn ?? null;
     waits.set(until, [...(waits.get(until) ?? []), r]);
   }
-  const second = edited >= 0 ? -1 : actions.findIndex((a, i) => a.type === 'placeSettlement' && states[i].phase === 'setup'
+  const second = lastSetUp(actions) >= 0 ? -1 : actions.findIndex((a, i) => a.type === 'placeSettlement' && states[i].phase === 'setup'
     && states[i].currentPlayerIndex === player && states[i].players[player].settlements.length === 1);
   for (const [until, resources] of [...waits].sort((a, b) => (b[0] ?? Infinity) - (a[0] ?? Infinity))) {
     out.push({ kind: 'missing', resources, until, index: second < 0 ? null : second });

@@ -348,7 +348,7 @@ export default function App() {
         parent={current.parent ? { game: origin?.game, at: current.parent.at } : null}
         onWhatIf={(at, fresh) => branch(current, at, fresh)}
         onRetry={() => origin && branch(origin, current.parent.at, false)}
-        onOpenParent={() => { if (origin) { stopHosting(); setCurrentId(origin.id) } }}
+        onOpenParent={() => { if (origin) { stopHosting(); setEditFirst(null); setCurrentId(origin.id) } }}
         onHostOnline={startHosting} onHome={goHome} onExport={handleExport}
       />
     )

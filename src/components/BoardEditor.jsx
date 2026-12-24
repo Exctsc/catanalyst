@@ -71,7 +71,7 @@ function TracePanel({ trace, order, onOrder, onLoad, onRealign, onUse, onRemove 
         {checkPorts.length > 0 && <span className="g-errors">{checkPorts.length === 1 ? 'One port is' : `${checkPorts.length} ports are`} hard to read. Look at the ringed {checkPorts.length === 1 ? 'one' : 'ones'} too.</span>}
         {pieces && (
           <span className="g-ok">
-            Also found {pieces.roads.length} roads and {pieces.buildings.length} buildings of {new Set(pieces.roads.map(r => r.player)).size} players. <b>Set up a position on it</b> starts with them on the board.
+            Also found {pieces.roads.length} roads, {pieces.buildings.filter(b => !b.city).length} settlements and {pieces.buildings.filter(b => b.city).length} cities of {new Set(pieces.roads.map(r => r.player)).size} players. <b>Set up a position on it</b> starts with them on the board.
             {pieces.doubt.length > 0 && ' The ringed ones are worth a look.'} Robber and cards are yours to add.
           </span>
         )}

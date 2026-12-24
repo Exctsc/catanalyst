@@ -323,6 +323,11 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
   check('real turns: no word once the turn went another way', compareLines(real, cut, applyAction(broke, { type: 'endTurn' })).turnProblem !== stop.problem);
   check('real turns: not with new dice', compareLines(real, at, freshBranch(real, at, 3)).turn === null);
 
+  // With new dice no turn is the real one, whatever is pressed.
+  let elsewhere = freshBranch(real, at, 3);
+  for (let k = 0; k < 3; k++) for (const n = elsewhere.state.turn; elsewhere.state.turn === n && elsewhere.state.winner === null;) elsewhere = applyAction(elsewhere, chooseAction(elsewhere.state, { traded: true }));
+  check('real turns: none are counted with new dice', compareLines(real, at, elsewhere).since === null);
+
   // A line cut from a "New dice" line, before the point where its luck changed.
   let lucky = freshBranch(real, at, 3);
   for (let k = 0; k < 3; k++) for (const n = lucky.state.turn; lucky.state.turn === n && lucky.state.winner === null;) lucky = applyAction(lucky, chooseAction(lucky.state, { traded: true }));

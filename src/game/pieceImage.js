@@ -198,7 +198,7 @@ function pieces({ at, land, sea, border, roads: edges }) {
   const line = between(buildings.map(b => b.size)), plain = median(buildings.map(b => b.size));
   for (const b of buildings) {
     b.city = b.size > line;
-    b.unsure = line < Infinity ? Math.abs(b.size - line) < 0.05 * line : b.size > 1.12 * plain; // neither small nor big
+    b.unsure = line < Infinity ? Math.abs(b.size - line) < 0.05 * line : plain > ONE_KIND || b.size > 1.12 * plain; // neither small nor big, or all big
   }
 
   // What can't be: a building without a road of its own or with a neighbour, a road
@@ -221,6 +221,9 @@ function houseSize(ways, area, wide) {
   }
   return Math.min(REACH, free.sort((a, b) => a - b)[Math.min(free.length - 1, Math.round(area / FINE ** 2))]);
 }
+
+// If all are alike there is nothing to compare: above this they may well be cities.
+const ONE_KIND = 0.23;
 
 // Where to split sizes into small and big; beyond them all if they are of one kind.
 function between(all) {

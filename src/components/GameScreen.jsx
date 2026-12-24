@@ -906,15 +906,15 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   }
   // What a tile costs and why it is greyed out, asked by pointing at it or pressing it.
   // The answer goes with the next move: on a phone nothing else would take it away.
-  const [question, setQuestion] = useState(null) // null | { kind: 'road' | 'settlement' | 'city' | 'devCard', at }
-  const ask = kind => on => setQuestion(was => (on ? { kind, at: game.actions.length } : was?.kind === kind ? null : was))
-  const asked = question?.at === game.actions.length ? question.kind : null
+  const [question, setQuestion] = useState(null) // null | { kind: 'road' | 'settlement' | 'city' | 'devCard', at: the moves so far }
+  const ask = kind => on => setQuestion(was => (on ? { kind, at: game.actions } : was?.kind === kind ? null : was))
+  const asked = question?.at === game.actions ? question.kind : null
   function aboutTile(kind) {
     if (isSetup) return 'You build once everyone has placed two settlements'
     const cost = BUILD_COSTS[kind], hand = currentPlayer.resources
     const short = Object.entries(cost).some(([r, n]) => hand[r] < n)
     if (kind === 'devCard' ? gameState.devCardDeck.length === 0 : piecesLeft[kind] <= 0) return 'None left'
-    if (!short && preRoll) return 'Roll the dice first'
+    if (!short && preRoll && !(kind === 'devCard' && canAffordDev)) return 'Roll the dice first' // older games sell them before the roll
     if (!short && kind !== 'devCard' && !spots?.[kind].length) return { road: 'No free edge to build on', settlement: 'No free corner on your roads', city: 'No settlement to upgrade' }[kind]
     return <>{{ road: 'Road', settlement: 'Settlement', city: 'City', devCard: 'Dev card' }[kind]} needs <CostCards cost={cost} hand={hand} /></>
   }

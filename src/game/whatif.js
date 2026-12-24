@@ -72,8 +72,9 @@ function turnsAfter(states, actions, at) {
 
 // The whole turns after the one with the first new move, and how many of them went
 // move for move as in the real game: the rest is somebody's own play, not the change.
+// The turn still going on is not counted, unless it won the game.
 function sinceSplit(real, realActions, mine, lineActions, at) {
-  const then = turnsAfter(real, realActions, at), now = turnsAfter(mine, lineActions, at).slice(0, -1);
+  const then = turnsAfter(real, realActions, at), now = turnsAfter(mine, lineActions, at).slice(0, mine.at(-1).winner === null ? -1 : undefined);
   const same = now.map((t, i) => JSON.stringify(t) === JSON.stringify(then[i])), split = same.indexOf(false);
   const after = split < 0 ? [] : same.slice(split + 1);
   return { same: after.filter(Boolean).length, all: after.length };
@@ -192,7 +193,7 @@ export function compareLines(parent, at, line) {
     sameDice,
     turn: next?.actions ? next : null,
     turnProblem: next?.problem ?? null,
-    since: sinceSplit(real, parent.actions, mine, line.actions, at),
+    since: sameDice ? sinceSplit(real, parent.actions, mine, line.actions, at) : null, // new dice: no turn is the real one
     rolled,
     dice: realRolls.map(i => real[i + 1].dice),
     split,

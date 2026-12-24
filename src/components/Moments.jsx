@@ -1,7 +1,7 @@
 import { useMemo, useState, useRef } from 'react'
 import { City, Settlement } from './BoardArt'
 import { MiniCard } from './Cards'
-import { reasons } from '../game/reasons'
+import { reasons, countedFrom } from '../game/reasons'
 
 const byTrading = trades => (trades ? ` by trading ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}` : '')
 const WORDS = {
@@ -26,10 +26,10 @@ const cards = n => `${n} card${n === 1 ? '' : 's'}`
 const either = list => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0])
 
 // One thing that held a player back: what to show, the fact, and a second line.
-function reasonWords(r, players) {
+function reasonWords(r, players, from) {
   if (r.kind === 'missing') return [
     <span key="p" className="g-minis">{r.resources.map(res => <MiniCard key={res} card={res} count={0} />)}</span>,
-    `No ${either(r.resources)} ${r.until === null ? 'all game' : `until turn ${r.until}`}`,
+    `No ${either(r.resources)} ${r.until === null ? (from === null ? 'all game' : 'since then') : `until turn ${r.until}`}`,
     r.index === null ? 'None of their settlements touched it' : 'Go back to their second settlement',
   ]
   if (r.kind === 'slow') return [
@@ -45,7 +45,7 @@ function reasonWords(r, players) {
   return [
     <span key="p" className="g-moment-lost">🥷<b>−{r.stolen + r.blocked}</b></span>,
     [r.stolen && `${cards(r.stolen)} stolen`, r.blocked && `${r.stolen ? r.blocked : cards(r.blocked)} blocked by the robber`].filter(Boolean).join(', '),
-    r.most ? 'The most of anyone' : 'Someone else lost more',
+    r.most ? 'Nobody lost more' : 'Someone else lost more',
   ]
 }
 
@@ -55,6 +55,7 @@ export default function Moments({ states, actions, moments, players, onOpen }) {
   const section = useRef(null)
   const list = moments.filter(m => m.player === who)
   const why = useMemo(() => (who === null ? [] : reasons(states, actions, who)), [states, actions, who])
+  const from = who === null ? null : countedFrom(states, actions)
   return (
     <div className="g-side-section" ref={section}>
       <strong>What cost the game?</strong>
@@ -66,8 +67,9 @@ export default function Moments({ states, actions, moments, players, onOpen }) {
           </button>
         ))}
       </div>
+      {from !== null && <span className="g-dim">Counted from turn {from}, where the position was set up by hand.</span>}
       {why.map((r, i) => {
-        const [picture, fact, more] = reasonWords(r, players)
+        const [picture, fact, more] = reasonWords(r, players, from)
         const body = <><span className="g-moment-pictures">{picture}</span><span><b>{fact}</b>{more}</span></>
         return r.kind === 'missing' && r.index !== null
           ? <button key={i} className="g-moment" style={{ borderColor: players[who].colour }} onClick={() => onOpen(r.index)}>{body}<span className="g-moment-go" aria-hidden="true">›</span></button>

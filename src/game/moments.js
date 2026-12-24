@@ -40,6 +40,7 @@ export function keyMoments(states, actions) {
   actions.forEach((a, i) => {
     const before = states[i], after = states[i + 1];
     // Changed by hand: nobody's loss, and what comes after is measured from here.
+    if (a.type === 'sandbox' && ['setName', 'setColour', 'resume'].includes(a.edit.op)) return;
     if (a.type === 'sandbox') { for (const p in lastEnd) delete lastEnd[p]; lastRoll = i + 1; return; }
     if (before.phase !== 'play' || !after) return;
     const player = before.currentPlayerIndex;

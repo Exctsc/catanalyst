@@ -99,6 +99,12 @@ check(`whole games: losing Longest Road (${roads}) and Largest Army (${armies})`
   const [lost] = only(momentsOf(given), 0).flatMap(m => m.kinds).filter(k => k.kind === 'discard');
   check('a hand set by hand is the one a 7 takes from', lost.held === 9 && lost.n === 4);
 }
+// A new name is no new position.
+{
+  const plain = run(setUp([12, 7], give(0, { sheep: 9 })), [roll, end]), named = run(plain, [edit({ op: 'setName', player: 0, name: 'Ann' }), edit({ op: 'resume' })]);
+  const seven = g => { const s = run(g, [roll]); return only(momentsOf(run(s, [{ type: 'discard', player: 0, cards: hand({ sheep: 4 }) }])), 0).find(m => m.kinds.some(k => k.kind === 'discard')); };
+  check('a rename does not move a loss to another turn', seven(plain).index === seven(named).index);
+}
 check('a game in its setup has none', keyMoments(replay(newGame({ seed: 1 }).options, []).states, []).length === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);
