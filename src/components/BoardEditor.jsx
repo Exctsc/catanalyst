@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, EDGES, COAST_RING, portSlot } from '../game/gameRules'
+import { BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, EDGES, COAST_RING, HEX_CENTERS, portSlot } from '../game/gameRules'
 import { detectTerrains, readNumbers, readPorts, alignFromHexes, toImagePixel, hexesOutside, readingProblem, landOdds } from '../game/boardImage'
 import { lineUp } from '../game/lineUp'
 import { readPieces, piecesFor, drawnPieces } from '../game/pieceImage'
@@ -31,20 +31,30 @@ function loadImage(file) {
   })
 }
 
-// Screenshot tracing. The image sits under a see-through board; the user
-// clicks the centre of the top-left hex, then the bottom-right hex, in the
-// screenshot. That pins the image to the board, and the terrain is read off it.
+// Screenshot tracing. The picture stands alone at first; the user presses the
+// middle of its top-left hex, then of its bottom-right hex. That pins it to the
+// board, the terrain is read off it, and it goes under a see-through board.
 const TRACE_STEPS = {
-  top: 'Click the middle of the top-left hex in your screenshot.',
-  bottom: 'Now click the middle of the bottom-right hex.',
+  top: 'Press the middle of the top left tile',
+  bottom: 'Now the bottom right one',
 }
+
+// Which tile to press next: gold. The one already pressed keeps a ring.
+const WhichTile = ({ step }) => (
+  <svg className="g-which" viewBox="-226 -48 452 412" aria-hidden="true">
+    {HEX_CENTERS.map(({ cx, cy }, i) => {
+      const now = i === (step === 'top' ? 0 : 18), done = step === 'bottom' && i === 0;
+      return <path key={i} className={now ? 'g-which-now' : undefined} d="M0,-46L39.8,-23V23L0,46L-39.8,23V-23Z" transform={`translate(${cx},${cy})`} fill={now ? '#ffd873' : '#29465a'} stroke={done ? '#ffd873' : 'none'} strokeWidth={6} />
+    })}
+  </svg>
+)
 
 function TracePanel({ trace, tiles, order, onOrder, onLoad, onRealign, onUse, onRemove }) {
   if (!trace) {
     return (
       <div className="g-side-section">
         <strong>Board from a screenshot</strong>
-        <span className="g-dim">Load a screenshot of an online game and click two hexes to line it up: terrain, numbers and ports fill in.</span>
+        <span className="g-dim">Press two tiles in a picture of a game. The land, numbers and ports fill in.</span>
         <FilePicker label="Choose screenshot" accept="image/*" onFile={onLoad} />
       </div>
     )
@@ -90,9 +100,9 @@ function TracePanel({ trace, tiles, order, onOrder, onLoad, onRealign, onUse, on
   }
   return (
     <div className="g-side-section">
-      <strong>Line up the screenshot</strong>
-      <span>{TRACE_STEPS[step]}</span>
-      <span className="g-dim">Zoom in with + if the hexes are small.</span>
+      <strong className="g-which-words">{TRACE_STEPS[step]}</strong>
+      <WhichTile step={step} />
+      <span className="g-dim">Tiles too small? Zoom in first.</span>
       <div className="g-row">
         <button className="g-btn" onClick={onRemove}>Remove image</button>
       </div>
@@ -136,6 +146,18 @@ function fitPlacement(naturalWidth, naturalHeight) {
 }
 
 const withHeight = (p, trace) => ({ ...p, height: p.width * (trace.naturalHeight / trace.naturalWidth) })
+
+// The picture alone, while its two tiles are pressed; a ring where the first press was.
+function Picture({ trace: { href, placement, q0, step, ...trace } }) {
+  const { x, y, width, height } = withHeight(placement, trace), k = width / trace.naturalWidth
+  return (
+    <svg width={BOARD_WIDTH} height={BOARD_HEIGHT} viewBox={`${BOARD_MIN_X} ${BOARD_MIN_Y} ${BOARD_WIDTH} ${BOARD_HEIGHT}`} style={{ display: 'block', overflow: 'visible' }}>
+      <image href={href} x={x} y={y} width={width} height={height} />
+      {step === 'bottom' && <circle cx={x + q0.x * k} cy={y + q0.y * k} r={16} fill="none" stroke="#fff" strokeWidth={5} paintOrder="stroke" />}
+      {step === 'bottom' && <circle cx={x + q0.x * k} cy={y + q0.y * k} r={16} fill="none" stroke="#17242c" strokeWidth={2} />}
+    </svg>
+  )
+}
 
 // Click a hex to set its terrain and number, click a port to set its type.
 // Start is blocked until the board matches standard counts, unless free mode.
@@ -263,7 +285,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
   }
 
   return (
-    <div className="g-app g-maker">
+    <div className={`g-app g-maker${lining ? ' g-lining' : ''}`}>
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home"><Icon name="hex" size={28} /> Catanalyst</button>
         <span className="g-turn">Board editor</span>
@@ -274,7 +296,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
         <main className="g-center">
           <BoardViewport contentWidth={BOARD_WIDTH} contentHeight={BOARD_HEIGHT}>
             <div onClick={lining ? handleTraceClick : undefined} style={lining ? { cursor: 'crosshair' } : undefined}>
-              <HexBoard
+              {lining ? <Picture trace={trace} /> : <HexBoard
                 water
                 board={board}
                 underlay={trace && { href: trace.href, ...withHeight(trace.placement, trace) }}
@@ -282,10 +304,10 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
                 marks={trace?.step === 'done' ? [...trace.check.map(number => ({ number })), ...trace.checkPorts.map(port => ({ port })), ...(pieces?.doubt ?? [])] : []}
                 {...(pieces ? drawnPieces(pieces) : {})}
                 robberHex={board.tiles.indexOf('desert')}
-                onHexClick={lining ? undefined : handleHex}
-                onPortClick={lining ? undefined : handlePort}
-                selectedPort={lining ? null : selectedPort}
-              />
+                onHexClick={handleHex}
+                onPortClick={handlePort}
+                selectedPort={selectedPort}
+              />}
             </div>
           </BoardViewport>
         </main>
@@ -303,7 +325,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
             onRemove={() => setTrace(null)}
           />
           {traceError && <ul className="g-errors g-side-section"><li>{traceError}</li></ul>}
-          {trace && <BoardPalette board={board} brush={brush} onPick={setBrush} />}
+          {trace && !lining && <BoardPalette board={board} brush={brush} onPick={setBrush} />}
           {selectedPort !== null && (
             <div className="g-side-section">
               <strong>Slide this port along the coast</strong>

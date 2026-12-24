@@ -56,9 +56,9 @@ Each round a new critic, told to be harsh, who had not seen the earlier rounds. 
 | Round | Grade | Its biggest complaint | What changed |
 |---|---|---|---|
 | 1 | 5.8 | Things popped in and out, nothing moved | Dice, cards, robber, pieces and wins all got real motion |
-| 2 | 6.5 | One great idea, the same dice, in ordinary boxes | The island that tears in two, on the home screen and in the comparison |
+| 2 | 6.5 | The board had no depth or light, and could not be played by keyboard | Raised tiles, one sun with real shadows, a moving sea, arrow keys on the board |
 | 3 | 6.2 | Comparison and loss review were small spreadsheets, worst on a phone | Both became a live board with one plain sentence |
-| 4 | 6.6 | Pieces hid numbers, and the loss review was still text | Nothing covers a number any more; the loss review plays the move |
+| 4 | 6.6 | The loss review cut its board off and gave two answers; the robber's glow hid a number | One whole live board, one sentence, one button; nothing covers a number any more |
 | 5 | 6.4 | The right column was cramped, and the loss review did not show the move it named | Scores in one row, only the new piece marked, cards leave the hand |
 
 ## Speed and access
