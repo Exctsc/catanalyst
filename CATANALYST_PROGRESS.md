@@ -28,17 +28,23 @@
 - **Ships lie where `dock` in `gameRules.js` puts them**: straight out from the middle of their two corners, one hex size away, for old saves too. The board is
   only as wide as its ships (`PADDING_X`, `PADDING_Y`), so an island fills a phone from side to side.
 - **The log has one line for a roll and all it paid** (`logGroups` in `game/logWords.js`). In a replay the hands give way while the Analysis tab is open.
+- **What belongs to a player or can be chosen is cream, like the sails in harbour** (`#fbf0d6`, ink `#1c2a33`, a band in the player's colour): the scores, the
+  hands in a replay, the players in a comparison and on the big board, and what a new game can be. A card in hand carries its count on a number token. The rest of the
+  column floats on the sea.
 - **The four scores are one row** over the log on a wide screen (`g-players-row`), and they stay in sight while something opens under them. On a phone the
   tray has a small handle on its edge, the cards across the whole width, the prompt with undo beside it, and the build buttons.
-- **During setup every free corner is lit**; the mouse or the arrow keys on one outline its tiles and say how many pips it has. After setup the corners are faint.
+- **During setup every free corner is lit**; the mouse or the arrow keys on one outline its tiles and say how many pips it has, and the column
+  shows what it would bring (`Corner.jsx`, `cornerBrings` in `game/analysis.js`; `wire.js` carries the corner there without drawing the game again). After setup the corners are faint.
 - **A what-if lies in a violet sea** (`OtherSea`, on `HexBoard`'s `other`) with a sign over it (`WhatIfSign`), so it is never taken for the real game. The
   comparison uses the same two seas.
+- **A comparison never dims a board.** Gold is what only this game has, dashed is what only the other has, and the legend lies on the sea. On a phone
+  "Large" gives one board the whole height, and a press on it turns to the other.
 - **Nothing covers a number.** The robber stands behind his tile's number, his gold runs along the tile's edge, what only the other game has shows
   through in a dashed line (`piecesOnlyIn` says which piece and whose), and the sums of a win hang over a road (`byRoof`).
 - **`Verdict.jsx` is the page behind "What cost the game?"**: one live island (`Stage`) that plays the line move by move (`playOut` in
   `game/lineWords.js`), marks only the new piece (`lineMarks`), shows the hand with what each move takes and gives (`cardMoves`) and counts the points,
   one sentence (`lineSaid`), one button, and the facts as one line each, which say the rest when pressed. Pressing a fact shows its
-  place on the island. `game/headline.js` picks the headline (tested). The page opens from the win and from the Analysis tab.
+  place on the island. A chance is drawn as cards face down, the winning ones turned up (`Odds`). `game/headline.js` picks the headline (tested). The page opens from the win and from the Analysis tab.
   A fact that did not set the player back next to the winner (`setBack` in `game/reasons.js`, tested) goes under "Not the reason". A tile to notice
   gets its edge drawn, never a ring over its number.
 - **On a what-if line the column has a third tab, "What if"**: whose cards differ from the real game, and the ways back.
@@ -51,16 +57,16 @@
   aloud (tested); `HexBoard` gathers the places from whatever can be pressed at that moment.
 - Keep `:has()` off `:root` and off anything that wraps the board: it made every step of a replay restyle the whole page.
 - `Dice.jsx` CSS cubes, thrown in from the right and in sight from the first frame; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx`
-  the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`). One line over the lanes says
-  the turn and what was just done, or why the pin under the mouse is there; "Try another move here" stands at its end. Points read the same there and in the list.
+  the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`). A sign on the sea says
+  the turn and what was just done, or why the pin under the mouse is there; a pin rings the places where that build was possible (`couldBuild` in `game/moments.js`); "Try another move here" stands at its end. Points read the same there and in the list.
   `Compare.jsx` both games, one tile a player and the road that forks (`forkSigns`). The strip's signs are drawn once: only the handle knows where the replay
   stands, and its flag says the turn and what was just done.
 - What a scrub step does not change must stay the same object: `Land`, `Port`, `Road`, the houses and the log are memoised, and
   the log and the sounds wait while the handle is held.
 - **The light follows the leader.** `hour(state)` in `game/events.js` goes from morning (0) to dusk (4, at nine points on view); 5 is the evening while
   a win is counted. `HexBoard` lays one flat colour over the sea and one over the land; pieces and numbers stay clear of it.
-- **A win keeps the board readable**: the winner's pieces light up one by one, the others step back a little, a light runs along the winner's roads and every
-  ship in harbour runs up the winner's flag. The robber's tile keeps its colour under dark stripes. Every piece has a pale rim (`Rim`, `RoadRim`).
+- **A win keeps the board readable**: the winner's pieces light up one by one, the others step back a little, a light runs along the winner's roads and the
+  ships in the winner's own harbours run up a flag. The robber's tile keeps its colour under dark stripes. Every piece has a pale rim (`Rim`, `RoadRim`).
 - **What just happened is staged.** `game/events.js` works out which cards moved, whose points to count and in what order (tested);
   `Flights.jsx` flies the cards, `Won.jsx` and `Count` in `HexBoard.jsx` count a win, `GameLog.jsx` + `game/logWords.js` show the log in pictures.
 - **Anything that keeps moving sits on a sheet of its own** (`Sea`, `Beckon`, `Trail`, `Fleet`: transform and opacity only). An animation inside the board's own
