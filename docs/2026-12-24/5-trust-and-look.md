@@ -2,9 +2,9 @@
 
 December 24, 2026, the second half of the day. Two jobs: make "What cost the game?" right, then make the app worth looking at.
 
-**The look is not settled.** Tony likes the layout and wants a different art style: crisper, cleaner, more abstract. So work on the art below stopped after
-round nine, and there are [five art directions](../art-directions/index.html) to pick from (download the file and open it in a browser), or as pictures:
-[1 Cut](../art-directions/1-cut.png), [2 Count](../art-directions/2-count.png), [3 Metro](../art-directions/3-metro.png), [4 Cloth](../art-directions/4-cloth.png), [5 Horizon](../art-directions/5-horizon.png). The app is not redrawn until he has picked.
+**The look is not settled.** Tony likes the layout, not the art. He was shown [five flat art directions](../art-directions/index.html) and turned all five down:
+they did not feel different or unique. What he wants is nice to look at, calm colours, clean and glossy real rendering. So the next look is 3D renders, made
+elsewhere, and the app takes them as picture files (see "Room for new art" below). The drawn art stays until he has picked.
 
 The testers and design critics below are AI ones playing those parts, not real people.
 
@@ -27,7 +27,7 @@ game there with those moves made.
 | **Turn 62: a 64% chance did not come** | They played that chance and lost it. Nothing was missed |
 | **Not sure about turn 21** | Too many ways to play it to try them all |
 | **With hindsight, turn 20** | Another move a turn earlier would have won, but only on the dice that came |
-| **No wood or ore all game** | No turn could have been won, so it names what cost the most cards against the winner: here the bank took 34 cards for 11. It can also be the robber, the dice, or never building |
+| **No wood or ore all game** | No turn could have been won, so it names what cost the most cards against the winner: here they paid the bank 34 cards for 11. It can also be the robber, the dice, or never building |
 | **No sure win in any of 21 turns** | It looked at every turn and found none |
 
 **Checked against brute force.** A slow second program knows only the rules and presses every button.
@@ -41,7 +41,30 @@ game there with those moves made.
 - 207 positions had too many ways to play for the slow program, so those were not compared.
 - Once it was right but bought one thing too many. Fixed, and those games were checked again: 50 games, 1,290 positions, 0 wrong.
 
-TESTER
+![A win that hung on a card bought that same turn, and the same page's replay on a phone](shots/new-win-hidden-card.jpg)
+
+**A tournament tester** (AI, had not seen the app before) read the page for five games, then checked about 1,500 positions with a search of their own. They found no missed win and nothing false.
+
+| | Before | Now |
+|---|---|---|
+| Can I trust it? | 6 | **7** |
+| How fast do I understand it? | 5 | **7** |
+
+They trust what it says about single turns. They do not yet trust its list of reasons as the story of a whole game. What they found misleading, and what happened to it:
+
+| Their complaint | Now |
+|---|---|
+| A win that only existed because of a card bought that same turn did not say so | It says so |
+| "10 points" when the board shows 8 | "10 points, 2 of them hidden dev cards" |
+| "The bank took 34 cards for 9", "14 pips, theirs 2" | "They paid the bank 34 cards for 9", "The corner they took had 2" |
+| Longest Road lost, but not to whom, and on the wrong turn | "Lost Longest Road to Player 1 on turn 16" |
+| On a phone the button over the replay hid the scores, and one button was cut off | Both fit |
+| It never says that it only judges your own moves | In "How this was checked", but not on the page itself |
+| Three cities not built and nine cards lost to sevens stood below a 1 in 5 chance | **Not changed** |
+| "No settlement on sheep" is a fact, not a reason | **Not changed** |
+| Nothing about what could have held the winner back earlier | **Not changed**, only said |
+
+The grades are from before these fixes. Nobody graded it again.
 
 ## 2. The look
 
@@ -62,7 +85,15 @@ Everything is drawn in code for this app: no pictures from Catan, Colonist or a 
 - **Scores are cream sails**, like the harbour ships, and each card in hand carries its count on a number token, like the tiles.
 - **The home screen** is one island torn in two: 8 points as it happened, 10 with one more road. Press the dice to roll both.
 
+## Room for new art
+
+A picture file put in `src/art` takes the place of its drawing everywhere: on the board, in the log, on the cards and in a saved picture. What has no file stays drawn, so the art can
+come in piece by piece. Pieces are made once in neutral grey and coloured for each player by `tools/pictures.py`. Numbers, harbours, sea and beach are always drawn. There are no files yet, and
+without them the board is the same to the pixel as before. It was tried with rough stand-ins, which are not in the repo.
+
 ## Critic grades
+
+These are for the drawn art that is in the app now.
 
 Each round a new critic, told to be harsh, who had not seen the earlier rounds. 8 means "I would show this to other designers". It never got there: the best was 6.8.
 
@@ -80,7 +111,22 @@ Each round a new critic, told to be harsh, who had not seen the earlier rounds. 
 
 ## Speed and access
 
-SPEED
+Measured on a phone-sized page with the processor slowed four times, on a slow laptop with nothing else running. Smooth is 60 frames a second.
+
+| | Frames a second | Longest pause |
+|---|---|---|
+| A house or a road is placed | 49 to 58 | 0.17 s |
+| A roll, cards fly to the players | 53 to 59 | 0.20 s |
+| The robber leaps | 54 to 58 | 0.13 s |
+| A win is counted | 60 | 0.03 s |
+| Dragging and pinching the board | 58 to 60 | 0.05 s |
+| Dragging through the replay | 44 to 57 | 0.10 s |
+| The replay plays by itself | 55 to 58 | 0.15 s |
+
+With other work running on the same laptop it dropped as low as 12. At the laptop's full speed everything stayed at 55 to 60.
+
+- **Keyboard:** setup, the board, the dice, the replay and the comparison were all played without a mouse.
+- **Reduce Motion:** nothing moves, things only fade or change colour.
 
 ## Not checked
 
@@ -93,6 +139,6 @@ SPEED
 
 ## For Tony to decide
 
-- **The art.** Pick from the [five directions](../art-directions/index.html), whole or in parts: "hexes from 5, robber from 4".
+- **The art.** The five flat directions are off. Glossy 3D renders come next, and nothing in the app is redrawn until he likes one.
 - The name. It is still Catanalyst.
 - Merging. This pull request sits on top of the first one, and both are drafts. Nothing is live.
