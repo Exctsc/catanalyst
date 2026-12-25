@@ -1031,7 +1031,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               roll={news?.roll?.total === 7 ? null : news?.roll}
               count={counting ? { steps: countPoints(gameState, gameState.winner), colour: winner.colour } : null}
               marks={sandbox ? [...warnings.flatMap(w => w.marks), ...doubt] : rings?.marks ?? possible}
-              underlay={sandbox && tracing ? picture : null}
+              underlay={sandbox && tracing ? { ...picture, numbered: true } : null}
               hexOpacity={sandbox && tracing ? 0.3 : 1}
               robberHex={gameState.robberHex}
               highlightVertices={spots ? (spotKind && spotKind !== 'road' ? glow : []) : undefined}

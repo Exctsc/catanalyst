@@ -1104,6 +1104,8 @@ a.g-btn {
 
   /* Home: smaller type, saved games stack name over buttons. */
   .g-edit-tray { display: flex; flex-direction: column; gap: 8px; }
+  .g-edit-tray .g-tools .g-pick { gap: 2px; padding: 5px 2px; }
+  .g-edit-tray .g-tools svg { width: 32px; height: 32px; }
   .g-edit-tray > .g-row:first-child .g-btn { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
   .g-field select, .g-field input[type='text'] { min-width: 0; width: 100%; }
   .g-field input.g-turn-number { width: 64px; }
@@ -2383,7 +2385,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 
   /* A replay: the share sign beside the way out, and two slim choices, so that the board has the room. */
   .g-header .g-way-out, .g-header .g-way-out:hover:not(:disabled) { background: var(--g-card); color: var(--g-text); box-shadow: var(--g-raised); }
-  .g-replay-tray .g-whatif-picks .g-pick { flex-direction: row; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 6px 8px 7px; }
+  .g-replay-tray:not(.g-edit-tray) .g-whatif-picks .g-pick { flex-direction: row; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 6px 8px 7px; }
   .g-replay-tray .g-whatif-picks .g-pick > span { display: none; }
   .g-replay-tray .g-side-section { gap: 6px; padding-bottom: 12px; }
 }

@@ -136,7 +136,8 @@ export function toImagePixel(point, placement, naturalWidth) {
 
 const luma = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
 const chroma = c => Math.max(...c) - Math.min(...c);
-const isPaper = c => luma(c) >= 185 && chroma(c) <= 70;
+const isPaper = (c, least = PALEST[0]) => luma(c) >= least && chroma(c) <= 70;
+const PALEST = [185, 215, 238]; // where paper begins; the later ones for a token with something nearly white beside it
 
 // 4-connected components of the cells where mask[i] is true. w × h grid.
 function components(mask, w, h) {
@@ -235,6 +236,17 @@ export function readToken(getPixel, cx, cy, reach) {
     const f = Math.ceil(2 * SMALL_REACH / reach);
     return readToken(enlarged(getPixel, f), cx * f, cy * f, reach * f);
   }
+  // A shine or a pale table beside the token can run into it. Then the patch is no disc and no square: look for whiter paper.
+  const tries = [];
+  for (const least of PALEST) {
+    const found = tokenOn(getPixel, cx, cy, reach, least);
+    if (found?.whole) return found.token;
+    tries.push(found);
+  }
+  return tries.find(Boolean)?.token ?? null;
+}
+
+function tokenOn(getPixel, cx, cy, reach, least) {
   const left = Math.round(cx - reach), top = Math.round(cy - reach);
   const w = Math.round(2 * reach), h = w;
   const px = new Array(w * h);
@@ -242,7 +254,7 @@ export function readToken(getPixel, cx, cy, reach) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const c = getPixel(left + x, top + y);
     px[y * w + x] = c;
-    paper[y * w + x] = c && isPaper(c) ? 1 : 0;
+    paper[y * w + x] = c && isPaper(c, least) ? 1 : 0;
   }
 
   const isRed = c => c && c[0] - Math.max(c[1], c[2]) > 60;
@@ -301,7 +313,9 @@ export function readToken(getPixel, cx, cy, reach) {
   const closed = digits === 1 ? closedAbove(own[0], (x, y) => px[(comp.y0 + y) * w + comp.x0 + x]) : 0;
 
   const token = { pips, digits, loops, red, closed, row };
-  return { number: numberOf(token), ...token };
+  // A disc or a square: about as wide as high, and full.
+  const full = holes(i => label[i] === comp.id, w, comp).hole.reduce((n, x) => n + x, comp.cells.length);
+  return { whole: Math.abs(comp.w - comp.h) < 0.2 * comp.h && full > 0.72 * comp.w * comp.h, token: { number: numberOf(token), ...token } };
 }
 
 function numberOf({ pips, digits, red, closed }) {
@@ -516,9 +530,14 @@ export function assignPortTypes(features) {
 const DOUBTFUL_ICON = 5;
 export function unsurePorts(features, types) {
   const strange = features.flatMap((f, i) => (!f || iconDistance(f, types[i]) > DOUBTFUL_ICON ? [i] : []));
-  // Where a crop left only a few, one strange icon is enough to doubt the drawings.
-  const other = features.length < 9 ? strange.some(i => features[i]) : strange.length > 2;
-  return other ? features.map((_, i) => i) : strange; // other artwork: none can be trusted
+  return strange.length > 2 ? features.map((_, i) => i) : strange; // other artwork: none can be trusted
+}
+
+// Which of the ports to check: `cut` are the ones partly in the picture, `guessed` the ones not in it.
+// The kinds are told apart by the board having one of each. With one missing that doesn't hold, so check all.
+export function portsToCheck(features, types, cut, guessed) {
+  if (guessed.length) return [...features.map((_, i) => i), ...guessed];
+  return [...new Set([...unsurePorts(features, types), ...cut])].sort((a, b) => a - b);
 }
 
 // Find up to 9 ships: strongest sail first, its docks choose the edge.
@@ -582,7 +601,7 @@ export function readPorts(getPixel, placement, naturalWidth) {
   const features = ships.map(s => s.features), types = assignPortTypes(features);
   const { ports, guessed } = fillPorts(ships.map((s, i) => ({ ...portSlot(s.edge), type: types[i] })));
   const cut = ships.flatMap((s, i) => (s.cut ? [i] : []));
-  return { ports, guessed, unsure: [...new Set([...unsurePorts(features, types), ...cut, ...guessed])].sort((a, b) => a - b) };
+  return { ports, guessed, unsure: portsToCheck(features, types, cut, guessed) };
 }
 export const detectPorts = (...args) => readPorts(...args)?.ports ?? null;
 

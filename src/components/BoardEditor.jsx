@@ -414,7 +414,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
               {checks.length > 0 ? `Start anyway, ${checks.length} not checked` : 'Start game on this board'}
             </button>
             <button className="g-btn" disabled={errors.length > 0 || typeof options === 'string' || crowded} onClick={() => onStart({ board, format, ...options, editing: true, picture: trace?.step === 'done' ? { roads: [], buildings: [], ...pieces, doubt: checks.filter(c => c.vertex !== undefined || c.edge !== undefined), order, href: trace.href, ...withHeight(trace.placement, trace) } : null })}>
-              Set up a position on it
+              Set up a position on it{checks.length > 0 && `, ${checks.length} not checked`}
             </button>
           </div>
         </aside>

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { findShips, detectPorts, assignPortTypes, iconDistance, unsurePorts } from '../src/game/boardImage.js';
+import { findShips, detectPorts, assignPortTypes, iconDistance, unsurePorts, portsToCheck } from '../src/game/boardImage.js';
 import { encodeBoard, decodeBoard } from '../src/game/boardCode.js';
 import { validateBoard } from '../src/game/boardGen.js';
 import {
@@ -72,9 +72,13 @@ const strange = truth.map((t, i) => (i === 4 ? { ink: 0.3, dom: 0.9, aspect: 0.4
 check('an icon unlike all of them is, and the port it changed places with', isDeepStrictEqual(unsurePorts(strange, assignPortTypes(strange)), [4, 6]));
 const foreign = truth.map((t, i) => (i < 3 ? { ink: 0.3, dom: 0.9, aspect: 0.4 } : PROFILE[t]));
 check('several strange icons are another site\'s drawings: check every port', unsurePorts(foreign, assignPortTypes(foreign)).length === 9);
-check('so is a single strange one among the few a crop left', unsurePorts(strange.slice(3, 7), assignPortTypes(strange.slice(3, 7))).length === 4);
-check('the few of a crop that are like the measured ones are not doubted', unsurePorts(truth.slice(0, 4).map(t => PROFILE[t]), truth.slice(0, 4)).length === 0);
 check('and so is a sail that could not be read', isDeepStrictEqual(unsurePorts([PROFILE.wood, null], ['wood', 'generic']), [1]));
+
+// One of each kind and four 3:1 is what tells the icons apart. With a port cut off that no longer holds.
+const measured = truth.map(t => PROFILE[t]);
+check('nine ports in the picture, all like the measured ones: none to check', portsToCheck(measured, truth, [], []).length === 0);
+check('nine, and one of them partly cut off: that one', isDeepStrictEqual(portsToCheck(measured, truth, [3], []), [3]));
+check('one port not in the picture: every port is to be checked', isDeepStrictEqual(portsToCheck(measured.slice(0, 8), truth.slice(0, 8), [], [8]), [0, 1, 2, 3, 4, 5, 6, 7, 8]));
 
 // --- where a harbour lies: near its coast, whole on the board (the mast of the boat too), clear of the others and of every number
 const SHIP = { left: 22, right: 22, up: 33.7, down: 27.3 }, sized = ({ x }, side) => SHIP[side] * portScale({ x });

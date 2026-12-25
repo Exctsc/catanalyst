@@ -384,6 +384,8 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       ))}
     </g>
     {art && <Numbers numbers={board.numbers} hidden={hidden} dealt={dealt} />}
+    {/* In the position editor ours cover the picture's, in the middle of its tiles: a misread one must not look right. */}
+    {!art && underlay?.numbered && <g transform={`translate(0,${-TOKEN_Y})`}><Numbers numbers={board.numbers} /></g>}
   </>);
   const split = apart && art && !view; // the land on a sheet of its own: moves only draw the pieces again
   const stepsBack = colour => Boolean(count) && colour !== count.colour; // while a win is counted, the others

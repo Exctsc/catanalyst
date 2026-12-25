@@ -49,21 +49,28 @@ const LAND = { hills: '#c8642c', forest: '#2e7d32', pasture: '#9ccc65', fields: 
 const over = (c, by, to) => c.map((v, i) => v * (1 - by) + to[i] * by);
 
 // A whole board as { getPixel, w, placement }. `night`: dark sea and dim land; `dark`: tokens with light
-// ink on a dark disc; `light`: what the screen does to red, green and blue; `land`: other colours.
-export function boardPicture(board, { w = 1000, night = false, dark = false, light = [1, 1, 1], land = LAND, noise = 6 } = {}) {
+// ink on a dark disc; `light`: what the screen does to red, green and blue; `land`: other colours;
+// `art`: glossy tiles, lit from the upper left, with a thing standing in their upper half and a white
+// number plate below it, a shine beside the number and a cream table round it all.
+export function boardPicture(board, { w = 1000, night = false, dark = false, light = [1, 1, 1], land = LAND, noise = 6, art = false } = {}) {
   const width = 620, placement = { x: -width / 2, y: -150, width }, k = w / width;
   let seed = 5;
   const jitter = () => { seed = (seed * 16807) % 2147483647; return ((seed % 1000) / 500 - 1) * noise; };
   const dim = c => (night ? over(c, 0.3, [18, 24, 48]) : c);
-  const paper = dark ? [35, 42, 63] : [250, 242, 222], sand = dim([225, 180, 105]), sea = night ? [20, 32, 58] : [60, 143, 209];
+  const paper = dark ? [35, 42, 63] : art ? [255, 255, 255] : [250, 242, 222], sand = dim([225, 180, 105]), sea = night ? [20, 32, 58] : [60, 143, 209];
   const at = (x, y) => {
     let h = 0, near = Infinity;
     HEX_CENTERS.forEach((c, i) => { const d = Math.hypot(c.cx - x, c.cy - y); if (d < near) { near = d; h = i; } });
-    const { cx, cy } = HEX_CENTERS[h], n = board.numbers[h], R = 0.32 * SIZE;
-    const side = Math.max(...[0, 1, 2].map(i => Math.abs((x - cx) * Math.cos((i * Math.PI) / 3) + (y - cy) * Math.sin((i * Math.PI) / 3)))) / SIZE;
-    if (side > 0.95) return sea;
-    if (side > 0.82) return sand;
-    if (n === null || near > R) return dim(rgb(land[board.tiles[h]]));
+    const { cx, cy: middle } = HEX_CENTERS[h], n = board.numbers[h], R = 0.32 * SIZE;
+    const side = Math.max(...[0, 1, 2].map(i => Math.abs((x - cx) * Math.cos((i * Math.PI) / 3) + (y - middle) * Math.sin((i * Math.PI) / 3)))) / SIZE, cy = middle + (art ? 0.29 * SIZE : 0);
+    if (side > 0.95) return art && !night ? [241, 236, 228] : sea;
+    const own = rgb(land[board.tiles[h]]);
+    if (art && x > cx && y > middle + 0.15 * SIZE && Math.hypot(x - cx, y - cy) > R && Math.abs(Math.hypot(x - cx, y - middle) - 0.64 * SIZE) < 0.05 * SIZE) return dim([235, 232, 229]);
+    if (art && side > 0.85) return dim([236, 230, 220]);
+    if (art && side > 0.72) return dim(over(own, 0.4, x - cx + y - middle < 0 ? [255, 255, 255] : [60, 50, 40]));
+    if (!art && side > 0.82) return sand;
+    if (art && Math.hypot(x - cx, y - cy) > R && Math.hypot(x - cx, y - middle + 0.25 * SIZE) < 0.5 * SIZE) return dim(over(own, 0.35, (x - cx) * 2 + y - middle < -0.3 * SIZE ? [255, 255, 255] : [30, 30, 30]));
+    if (n === null || Math.hypot(x - cx, y - cy) > R) return dim(own);
     const red = n === 6 || n === 8, ink = dark ? (red ? [255, 122, 107] : [233, 237, 247]) : red ? [200, 30, 30] : [40, 30, 20];
     const digits = String(n).split(''), cell = R / 9, gw = 5 * cell, gap = cell, left = cx - (digits.length * gw + (digits.length - 1) * gap) / 2, top = cy - 0.5 * R;
     const pips = PIPS(n), pitch = 0.24 * R;
