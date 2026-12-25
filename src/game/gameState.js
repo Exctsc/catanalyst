@@ -18,6 +18,9 @@ export const COLOURS = ['#E74C3C', '#3498DB', '#2ECC71', '#F39C12'];
 //   3  dev cards are not sold before the roll
 export const RULES = 3;
 
+// Where the robber stands before anyone moves it: on the desert, or nowhere.
+export const robberStart = tiles => (tiles.includes('desert') ? tiles.indexOf('desert') : null);
+
 // A new game is a pure function of its options, so a saved game only needs
 // these options plus its action list to be rebuilt exactly.
 export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [], rules = RULES, twist = null } = {}) {
@@ -55,7 +58,7 @@ export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random
     // Non-null while a twist keeps the numbers or the terrain face down; see twist.js.
     hidden,
     // On the desert; a free-mode board without one starts with the robber off-board.
-    robberHex: board.tiles.includes('desert') ? board.tiles.indexOf('desert') : null,
+    robberHex: robberStart(board.tiles),
     // Non-null while a rolled 7 is being resolved:
     //   { stage: 'discard', pending: [playerIndexes], required: { playerIndex: count } }
     //   { stage: 'move' }

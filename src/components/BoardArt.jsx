@@ -1,7 +1,7 @@
 // The board's pieces: pictures of glossy 3D models (src/art, see pictures.js), and what is drawn round them.
 // All are placed round (0, 0) in board units. The light always comes from the top left.
 import { memo } from 'react';
-import { canvasOf, shadowOf, roadName, ROAD, TILE } from './pictures.js';
+import { canvasOf, shadowOf, roadName, portName, pierTo, ROAD, TILE, PLATFORM, RATE } from './pictures.js';
 import { pictured } from './artFiles.js';
 import { useTheme } from '../theme.js';
 import { INK, GOLD, LAND, LAND_OF, NUMBER_FONT } from './land.js';
@@ -99,27 +99,20 @@ export function EndTurnIcon() {
 
 // --- harbours
 
-// From a harbour to one of the corners it serves: a row of pebbles.
-export const Pier = ({ x1, y1, x2, y2 }) => (
-  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--g-pier)" strokeWidth={3.4} strokeLinecap="round" pointerEvents="none" />
-);
+// From a harbour to one of the corners it serves. It goes under the tiles.
+export function Pier({ from, to }) {
+  const { name, x, y } = pierTo(from, to);
+  return <Picture ground name={name} x={x} y={y} />;
+}
 
-// A harbour: what it trades as a small tile with its rate on it, like the number on a tile of the board. Any resource: a plate.
-const ANY = ['hills', 'pasture', 'fields', 'mountains', 'forest'];
-export function PortArt({ x, y, type, selected = false }) {
+// A harbour: a round plate with what it trades, or a boat for any resource, and its rate.
+export function PortArt({ x, y, scale = 1, type, selected = false }) {
   return (
-    <g transform={`translate(${x},${y})`} textAnchor="middle" fill={INK} fontFamily={NUMBER_FONT} fontWeight={700}>
-      <circle r={27} fill={selected ? GOLD : 'transparent'} />
-      {type === 'generic' ? <>
-        <Disc scale={1.2} />
-        <text y={-2} dominantBaseline="central" fontSize={16.5}>3:1</text>
-        {ANY.map((t, i) => <circle key={t} cx={(i - 2) * 5.4} cy={9.8} r={2.2} fill={LAND[t]} />)}
-      </> : <>
-        <Tile ground terrain={LAND_OF[type]} y={-6} scale={0.42} />
-        <rect x={-15.5} y={3} width={31} height={18.5} rx={9.25} fill="#5c4a30" opacity={0.2} transform="translate(0.6,1.6)" />
-        <rect x={-15.5} y={3} width={31} height={18.5} rx={9.25} fill="#fff" />
-        <text y={12.4} dominantBaseline="central" fontSize={16}>2:1</text>
-      </>}
+    <g transform={`translate(${x},${y}) scale(${scale})`}>
+      <ellipse cy={2.5} rx={PLATFORM + 7} ry={PLATFORM + 9.5} fill={selected ? GOLD : 'transparent'} />
+      {selected && <ellipse cy={2.5} rx={PLATFORM + 2.4} ry={PLATFORM + 4.9} fill="#fff" />}
+      <Picture ground name={portName(type)} />
+      <text y={RATE.y} textAnchor="middle" dominantBaseline="central" fill={INK} fontFamily={NUMBER_FONT} fontWeight={700} fontSize={16}>{type === 'generic' ? '3:1' : '2:1'}</text>
     </g>
   );
 }

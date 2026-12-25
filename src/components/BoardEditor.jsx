@@ -15,7 +15,7 @@ import BoardViewport from './BoardViewport'
 import FilePicker from './FilePicker'
 import BoardPalette from './BoardPalette'
 import { SettlementIcon } from './BoardArt'
-import { COLOURS } from '../game/gameState'
+import { COLOURS, robberStart } from '../game/gameState'
 
 const CENTER_X = BOARD_MIN_X + BOARD_WIDTH / 2
 const CENTER_Y = BOARD_MIN_Y + BOARD_HEIGHT / 2
@@ -303,7 +303,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
                 hexOpacity={trace ? 0.3 : 1}
                 marks={trace?.step === 'done' ? [...trace.check.map(number => ({ number })), ...trace.checkPorts.map(port => ({ port })), ...(pieces?.doubt ?? [])] : []}
                 {...(pieces ? drawnPieces(pieces) : {})}
-                robberHex={board.tiles.indexOf('desert')}
+                robberHex={robberStart(board.tiles)}
                 onHexClick={handleHex}
                 onPortClick={handlePort}
                 selectedPort={selectedPort}

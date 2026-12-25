@@ -35,7 +35,6 @@
   --g-on-sign:   #ffffff; /* words on those two */
   --g-bad-floor: #f9dfd4;
   --g-edge:      #ffffff; /* round a badge, so that it stands clear of what is behind */
-  --g-pier:      #d0c1a8;
   --g-shadow:    84 66 40;
   --g-faint:     0.4; /* a card you have none of */
   --g-strong:    0.1; /* how much darker a player's colour is as a large number */
@@ -81,7 +80,6 @@
   --g-on-sign:   #1c2830;
   --g-bad-floor: #5c4440;
   --g-edge:      #22303a;
-  --g-pier:      #64757f;
   --g-shadow:    8 14 19;
   --g-faint:     0.62;
   --g-strong:    0;
@@ -1135,7 +1133,7 @@ a.g-btn {
 .g-paints { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .g-paints-numbers { grid-template-columns: repeat(5, 1fr); }
 .g-paint { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; border: 2px solid var(--g-border); border-radius: 8px; background: var(--g-panel-2); color: var(--g-text-dim); font: inherit; font-size: 13px; cursor: pointer; }
-.g-paint svg { width: 100%; max-width: 46px; height: auto; }
+.g-paint svg { width: 100%; max-width: 46px; height: auto; overflow: visible; }
 .g-paint:hover { background: var(--g-hover); }
 .g-paint.g-pick-on { border-color: var(--g-gold); background: var(--g-lit); }
 .g-paint-over { color: var(--g-bad); font-weight: 700; }

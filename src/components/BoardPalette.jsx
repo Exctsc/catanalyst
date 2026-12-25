@@ -28,7 +28,7 @@ export default function BoardPalette({ board, brush, onPick }) {
         {NUMBER_TOKENS.map(n => button('number', n, `Number ${n}`, count(board.numbers, n), count(STANDARD_NUMBERS, n), <Token cx={0} cy={0} number={n} />))}
       </div>
       <div className="g-paints">
-        {PORT_TYPES.map(t => button('port', t, t === 'generic' ? 'Any 3:1 port' : `${t} 2:1 port`, count(board.ports.map(p => p.type), t), STANDARD_PORT_COUNTS[t], <PortArt x={0} y={0} type={t} />))}
+        {PORT_TYPES.map(t => button('port', t, t === 'generic' ? 'Any 3:1 port' : `${t} 2:1 port`, count(board.ports.map(p => p.type), t), STANDARD_PORT_COUNTS[t], <PortArt x={0} y={2.6} scale={0.87} type={t} />))}
       </div>
     </div>
   )

@@ -1,9 +1,10 @@
 // Pictures in place of the drawn board art: which file goes where.
 import { readFileSync, readdirSync } from 'node:fs';
-import { EDGES, VERTICES } from '../src/game/gameRules.js';
+import { EDGES, VERTICES, COASTAL_EDGES, dock } from '../src/game/gameRules.js';
+import { PORT_TYPES } from '../src/game/boardGen.js';
 import { COLOURS } from '../src/game/gameState.js';
 import { HIDDEN_TILE } from '../src/game/twist.js';
-import { CANVAS, NAMES, TILE, SHADES, NIGHT_SHADES, PIECE, RISE, TOKEN_Y, PIPS_END, shade, fileOf, shadowOf, canvasOf, roadName, chooseLook } from '../src/components/pictures.js';
+import { CANVAS, NAMES, TILE, SHADES, NIGHT_SHADES, PIECE, RISE, TOKEN_Y, PIPS_END, shade, fileOf, shadowOf, canvasOf, roadName, chooseLook, portName, portScale, pierTo, PLATFORM, RATE, SIDES } from '../src/components/pictures.js';
 
 let passed = 0, failed = 0;
 const check = (name, ok, got) => { if (ok) { passed++; console.log(`PASS ${name}`); } else { failed++; console.log(`FAIL ${name}${got === undefined ? '' : `: ${JSON.stringify(got)}`}`); } };
@@ -20,8 +21,8 @@ check('every edge of the board is one of the three, and none is left over', Obje
 check('laid from its other end a road is the same picture', ends.every(e => roadName(e) === roadName({ x1: e.x2, y1: e.y2, x2: e.x1, y2: e.y1 })));
 
 const all = NAMES.flatMap(({ name, coloured }) => (coloured ? COLOURS.map(c => fileOf(name, c)) : [fileOf(name)]));
-check('the whole set is 7 tiles, a robber, a disc, 5 pieces in 4 colours and 8 shadows, no two alike', all.length === 37 && new Set(all).size === 37, all.length);
-check('all tiles share one shadow, and so do the four colours of a piece', shadowOf('tile-wood') === 'tile-shadow' && shadowOf('tile-back') === 'tile-shadow' && shadowOf('road-left') === 'road-left-shadow' && shadowOf('robber') === 'robber-shadow');
+check('the whole set is 7 tiles, a robber, a disc, 5 pieces in 4 colours, 6 harbours, 8 jetties and 17 shadows, no two alike', all.length === 60 && new Set(all).size === 60, all.length);
+check('all tiles share one shadow, and so do all harbours, and the four colours of a piece', shadowOf('port-any') === 'port-shadow' && shadowOf('tile-wood') === 'tile-shadow' && shadowOf('tile-back') === 'tile-shadow' && shadowOf('road-left') === 'road-left-shadow' && shadowOf('robber') === 'robber-shadow');
 check('every picture has its shadow in the set', NAMES.filter(n => !n.shadow).every(({ name }) => NAMES.some(n => n.shadow && n.name === shadowOf(name))));
 check('every picture has a canvas', NAMES.every(({ name }) => canvasOf(name)?.length === 2));
 // Every look's files: the shape of their canvas, so that nothing is stretched, and sharp enough (4 px to a unit; a shadow is soft anyway).
@@ -64,6 +65,25 @@ check('those are easy to tell apart too', COLOURS.every((a, i) => COLOURS.every(
 // A building stands on the lower corner of a tile, 50 under its middle. Its roof must not reach the pips.
 check('no roof reaches the pips of the number behind it', ['settlement', 'city'].every(p => 50 - RISE[p] * PIECE >= TOKEN_Y + PIPS_END), RISE);
 check('a number stays on its tile', TOKEN_Y + 17 <= 36);
+
+// Harbours. Every place on the coast, not only the nine usual ones.
+const coast = COASTAL_EDGES.map(e => ({ at: dock(EDGES[e]), corners: EDGES[e].map(v => VERTICES[v]) }));
+const degrees = (a, b) => ((Math.atan2(a.y - b.y, b.x - a.x) * 180) / Math.PI + 360) % 180, far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const jetties = coast.flatMap(({ at, corners }) => corners.map(corner => ({ at, corner, pier: pierTo(at, corner) })));
+check('each kind of harbour has its picture', PORT_TYPES.every(t => NAMES.some(({ name }) => name === portName(t))) && portName('generic') === 'port-any' && new Set(PORT_TYPES.map(portName)).size === 6);
+check('there are 30 places for one, and two jetties to each', jetties.length === 60);
+check('every jetty is a picture of the set', jetties.every(({ pier }) => NAMES.some(({ name }) => name === pier.name)), jetties.map(j => j.pier.name));
+check('it points at its corner, to 6 degrees', jetties.every(({ at, corner, pier }) => Math.abs(degrees(at, corner) - Number(pier.name.split('-')[1])) <= 6), jetties.map(({ at, corner, pier }) => [Math.round(degrees(at, corner)), pier.name]));
+check('its middle is on the way there', jetties.every(({ at, corner, pier }) => Math.abs(far(at, pier) + far(pier, corner) - far(at, corner)) < 0.01));
+check('it starts under the platform and ends under the tile', jetties.every(({ at, corner, pier }) => far(at, pier) - pier.long / 2 <= PLATFORM * portScale(at) && far(at, pier) + pier.long / 2 >= far(at, corner) - 4), jetties.map(({ at, corner, pier }) => [far(at, pier), far(at, corner), pier.long]));
+check('and does not stick out at the other side of the platform', jetties.every(({ at, pier }) => far(at, pier) - pier.long / 2 > 0));
+check('platforms never touch: two harbours cannot share a corner', coast.every((a, i) => coast.every((b, j) => i === j || a.corners.some(c => b.corners.includes(c)) || far(a.at, b.at) > 2 * PLATFORM + 8)));
+// The rate is what a player looks for: no house or city on one of its corners may lie over it.
+const over = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+check('no building on a harbour corner hides the rate', coast.every(({ at, corners }) => corners.every(c => ['settlement', 'city'].every(p => !over(
+  [at.x - RATE.w / 2 * portScale(at), at.y + (RATE.y - RATE.h / 2) * portScale(at), at.x + RATE.w / 2 * portScale(at), at.y + (RATE.y + RATE.h / 2) * portScale(at)],
+  [c.x - SIDES[p][0] * PIECE, c.y - RISE[p] * PIECE, c.x + SIDES[p][1] * PIECE, c.y + 11 * PIECE])))));
+check('only the two harbours close to the far points are a little smaller', coast.filter(({ at }) => portScale(at) !== 1).length === 2 && coast.every(({ at }) => portScale(at) >= 0.9));
 
 // One folder a look. The address may ask for another one; what there is no folder for changes nothing.
 const looks = ['frost', 'soft-glass'];

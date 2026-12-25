@@ -10,8 +10,10 @@ and may hold only the pictures in which it differs. Its night, for the dark colo
 The renders are transparent PNGs, 6 px or more to a board unit, named as in src/components/pictures.js:
 tile-wood, tile-brick, tile-sheep, tile-wheat, tile-ore, tile-desert, tile-back, robber, settlement, city,
 road-up, road-right (rising to the right), road-left (falling to the right), and disc, the plate under a number.
+Harbours: port-any (3:1), port-wood and so on, with an empty plate for the rate, and their jetties, pier-27 and so on,
+named after the degrees they rise from pointing right.
 Each picture is split in two: the thing itself, and the shadow it casts, which is shared by the four colours
-(and by all tiles: the one of tile-back) and small, for it is soft.
+(by all tiles: the one of tile-back, and by all harbours) and small, for it is soft.
 
 Settlement, city and roads are rendered once, in neutral grey: mid grey becomes the player's colour, darker
 stays shade, white stays shine. Without a disc.png one is made here. Needs Pillow.
@@ -23,8 +25,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 # Files are named after the colour in a saved game and painted in the calmer shade shown for it (SHADES in pictures.js).
 COLOURS = {'e74c3c': 'cb4b45', '3498db': '3f82c6', '2ecc71': '37a56b', 'f39c12': 'e59a34'}
 NIGHT = {'e74c3c': 'ee6362', '3498db': '63a2e8', '2ecc71': '4fc488', 'f39c12': 'f2b24c'}  # as NIGHT_SHADES
-UNITS = {'tile': (126, 147), 'robber': (90, 90), 'settlement': (70, 70), 'city': (90, 90), 'road': (70, 70), 'disc': (48, 48)}  # as CANVAS in pictures.js
-SHARP = {'tile': 4, 'robber': 5, 'settlement': 5, 'city': 5, 'road': 5, 'disc': 6, 'shadow': 2}  # px to a unit in the app
+UNITS = {'tile': (126, 147), 'robber': (90, 90), 'settlement': (70, 70), 'city': (90, 90), 'road': (70, 70), 'disc': (48, 48), 'port': (70, 80), 'pier': (70, 70)}  # as CANVAS in pictures.js
+SHARP = {'tile': 4, 'robber': 5, 'settlement': 5, 'city': 5, 'road': 5, 'disc': 6, 'shadow': 2, 'port': 4, 'pier': 4}  # px to a unit in the app
 # A tile on its own gets no light from its neighbours, so all is lifted a little, to look as it does among them.
 LIFT = 0.86
 COLOUR = 1.12
@@ -32,7 +34,8 @@ SHADE, NIGHT_SHADE = (40, 31, 20), (8, 14, 19)  # a warm shadow for a warm table
 GREY = 148  # what a plain side of a grey piece comes out as; this much is the player's colour itself
 RISE = {'settlement': 18.8, 'city': 23.6}  # as RISE in pictures.js
 PIECES = ['settlement', 'city', 'road-up', 'road-right', 'road-left']
-PLAIN = [f'tile-{t}' for t in ('wood', 'brick', 'sheep', 'wheat', 'ore', 'desert', 'back')] + ['robber', 'disc']
+PLAIN = [f'tile-{t}' for t in ('wood', 'brick', 'sheep', 'wheat', 'ore', 'desert', 'back')] + ['robber', 'disc'] + [f'port-{t}' for t in ('any', 'wood', 'brick', 'sheep', 'wheat', 'ore')] + [f'pier-{way}' for way in (27, 33, 87, 93, 147, 153, 52, 128)]
+SHARED = {'tile': 'tile-back', 'port': 'port-brick'}  # one shadow for all of a kind: this one's
 
 
 def tint(picture, colour):
@@ -75,9 +78,17 @@ def split(picture, shade):
     return picture, Image.merge('RGBA', [Image.new('L', alpha.size, c) for c in shade] + [shadow.filter(ImageFilter.GaussianBlur(1.5))])
 
 
-def save(picture, to, units, sharp):
+def whiten(harbour, k):
+    """The plate for the rate as white as the ones under the numbers. Its edge keeps its shade. `k`: px to a unit."""
+    face = Image.new('L', harbour.size)
+    x, y = harbour.width / 2, harbour.height / 2
+    ImageDraw.Draw(face).rounded_rectangle((x - 15.8 * k, y + 5.8 * k, x + 15.8 * k, y + 20.6 * k), 7.4 * k, fill=205)
+    harbour.paste((255, 255, 255), (0, 0), ImageChops.multiply(face.filter(ImageFilter.GaussianBlur(0.7 * k)), harbour.getchannel('A')))
+
+
+def save(picture, to, units, sharp, edge=100):
     # Shrunk with its see-through part weighed in, so no dark or pale line is left round the edge.
-    picture.convert('RGBa').resize((units[0] * sharp, units[1] * sharp), Image.LANCZOS).convert('RGBA').save(to, quality=82, method=4)
+    picture.convert('RGBa').resize((units[0] * sharp, units[1] * sharp), Image.LANCZOS).convert('RGBA').save(to, quality=82, method=4, alpha_quality=edge)
 
 
 def main(source, out):
@@ -93,12 +104,14 @@ def main(source, out):
         if abs(picture.width / picture.height - w / h) > 0.01:
             sys.exit(f'{name}: {picture.width} x {picture.height} is not the shape of {w} x {h}')
         thing, shadow = split(picture, shade)
+        if kind == 'port':
+            whiten(thing, picture.width / w)
         if name in RISE and (rise := h / 2 - thing.getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()[1] * h / picture.height) > RISE[name] + 0.5:
             print(f'{name}: rises {rise:.1f} units, more than {RISE[name]}: its roof will lie over the pips of the number behind it')
         for colour in colours if name in PIECES else [None]:
-            save(tint(thing, colours[colour]) if colour else thing, out / (f'{name}-{colour}.webp' if colour else f'{name}.webp'), (w, h), SHARP[kind])
-        if kind != 'tile' or name == 'tile-back':
-            save(shadow, out / f"{'tile' if kind == 'tile' else name}-shadow.webp", (w, h), SHARP['shadow'])
+            save(tint(thing, colours[colour]) if colour else thing, out / (f'{name}-{colour}.webp' if colour else f'{name}.webp'), (w, h), SHARP[kind], 60 if kind == 'pier' else 100)  # there are many jetties: fewer steps in their edge save a quarter
+        if SHARED.get(kind, name) == name:
+            save(shadow, out / f"{kind if kind in SHARED else name}-shadow.webp", (w, h), SHARP['shadow'])
     files = sorted(out.glob('*.webp'))
     print(f'{len(files)} pictures in {out}, {sum(f.stat().st_size for f in files) // 1024} KB')
 

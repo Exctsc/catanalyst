@@ -69,11 +69,11 @@ HEX_CENTERS.forEach((_, hexIdx) => {
   }
 });
 
-// Where the ship of a port lies, from the two corners it serves: straight out to sea from its coast.
-// Off the far east and west points it moors closer in, so that the board stays as narrow as the island allows.
+// Where a port lies, from the two corners it serves: straight out to sea from its coast.
+// Off the far east and west points it lies closer in, so that the board stays as narrow as the island allows, but not so close that a city hides its rate.
 export function dock([a, b]) {
   const { mx, my, nx, ny } = outward(a, b);
-  return { x: Math.round(Math.max(-236, Math.min(236, mx + nx * SIZE))), y: Math.round(my + ny * SIZE) };
+  return { x: Math.round(Math.max(-240, Math.min(240, mx + nx * SIZE))), y: Math.round(my + ny * SIZE) };
 }
 function outward(a, b) {
   const hex = HEX_CENTERS[VERTEX_TO_HEXES[a].find(h => VERTEX_TO_HEXES[b].includes(h))];
@@ -102,12 +102,12 @@ export const PORTS = [
 // SIZE/spacing constants as the geometry above. Exported from this pure module
 // (rather than computed in HexBoard.jsx) so BoardViewport's zoom/pan limits and
 // the Node tests can use them without importing JSX.
-// Room for the ships: they need more above and below than beside.
-const PADDING_X = 44, PADDING_Y = 60;
+// Room for the harbours: they need more above and below than beside, and the mast of a boat a little more above.
+const PADDING_X = 44, PADDING_Y = 60, MAST = 5;
 export const BOARD_WIDTH = 5 * H_SPACING + 2 * PADDING_X;
-export const BOARD_HEIGHT = 4 * V_SPACING + 2 * SIZE + 2 * PADDING_Y;
+export const BOARD_HEIGHT = 4 * V_SPACING + 2 * SIZE + 2 * PADDING_Y + MAST;
 export const BOARD_MIN_X = -2.5 * H_SPACING - PADDING_X;
-export const BOARD_MIN_Y = -SIZE - PADDING_Y;
+export const BOARD_MIN_Y = -SIZE - PADDING_Y - MAST;
 
 export const TILE_TO_RESOURCE = {
   mountains: 'ore', fields: 'wheat', forest: 'wood',

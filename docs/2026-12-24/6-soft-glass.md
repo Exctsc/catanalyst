@@ -27,6 +27,20 @@ December 24, 2026, evening, and the night after. Tony picked glossy "soft glass"
 - **All words can be read in both.** A test measures every text colour on every background, and a second check measured the words on the real screens. The bar is the usual guideline: 4.5 to 1, or 3 to 1 for large words. They found six weak ones, all fixed, and most were on the day's table: the green and the red words, the big number of points at a win, the small ×2 on the replay's bar, and the name and count on a development card.
 - By day the orange player on the bare table is only 1.9 to 1. The house still has its shape and shadow, as in the picture Tony picked.
 
+## The harbours
+
+Tony liked the rest and asked for better harbours. They were a small tile on two thin sticks, and the 3:1 ones looked like number plates.
+
+- **A round glossy platform** with its resource on it, and a **sailboat with five colours** for 3:1.
+- **Wooden jetties** run to the two corners a harbour serves and end under the tiles.
+- **The rate stands on a white plate**, as white as the ones under the numbers.
+- **It works on all 30 places of the coast**, not only the nine usual ones. No house or city hides a rate, and nothing is cut off. Tests hold both.
+- The board got 5 units taller, of 520, so that the mast of a boat at the top is whole.
+
+One old fault turned up on the way: painting over the desert in the board editor made the whole page go blank. Fixed.
+
+![The new harbours](shots/glass-harbours.jpg)
+
 ## Swapping the look
 
 One folder a look, the same file names in each: `src/art/soft-glass/`. To add one:
@@ -43,13 +57,13 @@ What a first visit downloads:
 
 | | Before | Now |
 |---|---|---|
-| Pictures, day (night: 219 KB) | 0 KB | 214 KB |
-| Everything else | 303 KB | 222 KB |
-| **Total** | **303 KB** | **435 KB** |
+| Pictures, day (night: 304 KB) | 0 KB | 303 KB |
+| Everything else | 303 KB | 223 KB |
+| **Total** | **303 KB** | **526 KB** |
 
 Only the look on the screen is fetched. The other one comes when you press the moon or the sun.
 
-The loss review adds 19 KB when it is opened, as before.
+The harbours are 90 KB of the pictures. The loss review adds 19 KB when it is opened, as before.
 
 ## Speed
 
@@ -57,23 +71,25 @@ A phone-sized page with the processor slowed four times, on a slow laptop with n
 
 | | Before | Now |
 |---|---|---|
-| A roll, cards fly to the players | 45 to 52 | 59 to 60 |
-| A win is counted | 52 | 60 |
-| Everything else | 45 to 60 | 56 to 60 |
+| A roll, cards fly to the players | 45 to 52 | 57 to 59 |
+| A win is counted | 52 | 58 to 60 |
+| Everything else | 45 to 60 | 52 to 59 |
 
-Day and night are equally fast.
+Measured again with the new harbours. Day and night are about equally fast.
 
 ## Checked
 
-- 1,440 tests in 55 files, the build and the lint pass.
+- 1,452 tests in 55 files, the build and the lint pass.
 - Every screen at five window sizes from 360 to 1,920 pixels wide: no text cut off or outside its box.
 - Setup, the board, the dice, the replay and the comparison, all without a mouse.
 - Reduce Motion: things only fade or change colour.
-- Painting hexes and ports in the board editor, on 60 random boards.
+- Painting hexes and ports in the board editor, painting all 19 hexes, and picking and sliding every harbour, with a mouse and by touch.
 
 Four old checks went away with what they checked: two for the light that followed the leader, two for how the drawn landscapes were laid out. One was changed: the board may now shrink below half size to fit a small phone, but only by itself, never by hand.
 
 ## The grades
+
+**Given before the new harbours.** Nobody has graded the board with them yet.
 
 A new AI design critic, told to be harsh, saw the day and the night, the two pictures Tony picked and two rivals. It had not seen any earlier grade. Looks only. 8 means "I would show this to other designers", 5 is ordinary.
 
@@ -96,7 +112,7 @@ The evening before, another critic gave our board 6, our computer screens 5.5 an
 | Houses and roads are thin, and a city looks like two houses | Not changed: in the renders. They were made a tenth smaller the evening before, because then they hid the land |
 | By day the tiles look soft and a little washed out next to the picture | Not changed: in the renders |
 | The number plates cover much of the land | Not changed: smaller plates are harder to read on a phone |
-| The harbours look like a spider's legs | Not changed: needs a render of a pier |
+| The harbours look like a spider's legs | Tony said so too. New 3D harbours and jetties, see above |
 | Buttons on the phone's board that do nothing | Fit now shows only after you zoomed or moved the board |
 | "What cost the game?" is a stack of parts on a phone | Not changed |
 | Nothing shows where the robber may go | Not changed |
@@ -112,7 +128,7 @@ The evening before, another critic gave our board 6, our computer screens 5.5 an
 | Flat dice and hexes in the New game choices beside 3D tiles | Real tiles, number plates and dice |
 | Houses and roads too big: they hid the land and, on a phone, the dots under a number | A tenth smaller, and more on a phone. A test makes sure no roof reaches the dots |
 | Player colours too bright for calm tiles | Calmer red, blue, green and orange, everywhere. Saved games and links still work |
-| Harbours louder than the numbers, on strings of beads | A small tile with its rate on it, on two thin piers |
+| Harbours louder than the numbers, on strings of beads | First a small tile on two thin piers, now the 3D ones |
 | Too many colours in the buttons and words | White is a button, gold is what you picked, dark ink is the main button, purple is only the what-if |
 | Trade panel cut the score cards in half on a computer | It ends below them |
 | Position editor: cards cut off on a computer, menu button off the edge on a phone | Both fixed |

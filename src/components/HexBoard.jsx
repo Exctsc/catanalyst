@@ -7,7 +7,7 @@ import { HIDDEN_TILE } from '../game/twist.js';
 import { COUNT, inARow } from '../game/events.js';
 import { vertexPips } from '../game/analysis.js';
 import { nearest, closest, sayPlace } from '../game/cursor.js';
-import { PIECE, TOKEN_Y, paint } from './pictures.js';
+import { PIECE, TOKEN_Y, paint, portScale } from './pictures.js';
 import { Tile, TileShadow, Pane, Disc, ResourceTile, Settlement, City, RoadPiece, Robber, PortArt, Pier } from './BoardArt.jsx';
 import { INK, MARK, GOLD, PAPER, FACE_PATH, NUMBER_FONT } from './land.js';
 
@@ -43,14 +43,11 @@ export function Hex({ x, y, size, terrain, number = null, numberHidden = false }
 }
 
 const Port = memo(function Port({ port, selected, onClick }) {
-  const [A, B] = port.vertices.map(v => VERTICES[v]);
   const name = port.type === 'generic' ? '3:1 harbour (any resource)' : `2:1 ${port.type} harbour`;
   return (
     <g onClick={onClick} style={onClick ? { cursor: 'pointer' } : undefined} data-port={port.type}>
       <title>{name}</title>
-      <Pier x1={port.x} y1={port.y} x2={A.x} y2={A.y} />
-      <Pier x1={port.x} y1={port.y} x2={B.x} y2={B.y} />
-      <PortArt x={port.x} y={port.y} type={port.type} selected={selected} />
+      <PortArt x={port.x} y={port.y} scale={portScale(port)} type={port.type} selected={selected} />
     </g>
   );
 });
@@ -129,7 +126,8 @@ function useFresh(pieces, robber, live) {
 }
 
 // The island as it lies there: it only changes when the board itself does.
-const Tiles = memo(function Tiles({ board, dealt, opacity, selectedHex }) {
+// The jetties of its harbours end under the tiles.
+const Tiles = memo(function Tiles({ board, ports, dealt, opacity, selectedHex }) {
   const dealing = dealt === 'hexes', at = ({ cx, cy }) => `translate(${cx},${cy})`;
   const tiles = HEX_CENTERS.map((middle, i) => {
     const terrain = board.tiles[i];
@@ -141,7 +139,11 @@ const Tiles = memo(function Tiles({ board, dealt, opacity, selectedHex }) {
       </g>
     );
   });
-  return <>{opacity === 1 && !dealing && HEX_CENTERS.map((middle, i) => <g key={i} transform={at(middle)}><TileShadow /></g>)}{tiles}</>;
+  return (<>
+    {opacity === 1 && !dealing && HEX_CENTERS.map((middle, i) => <g key={i} transform={at(middle)}><TileShadow /></g>)}
+    <g className="g-ports">{ports.flatMap((port, i) => port.vertices.map(v => <Pier key={`${i} ${v}`} from={port} to={VERTICES[v]} />))}</g>
+    {tiles}
+  </>);
 });
 const deal = i => ({ className: 'g-dealt', style: { animationDelay: `${i * 45}ms` } });
 
@@ -375,7 +377,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     {underlay && (
       <image href={underlay.href} x={underlay.x} y={underlay.y} width={underlay.width} height={underlay.height} preserveAspectRatio="none" pointerEvents="none" />
     )}
-    <Tiles board={board} dealt={dealt} opacity={hexOpacity} selectedHex={selectedHex} />
+    <Tiles board={board} ports={ports} dealt={dealt} opacity={hexOpacity} selectedHex={selectedHex} />
     <g className="g-ports">
       {ports.map((port, i) => (
         <Port key={i} port={port} selected={selectedPort === i} onClick={onPortClick ? () => onPortClick(i) : undefined} />
