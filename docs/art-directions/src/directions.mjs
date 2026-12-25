@@ -66,9 +66,9 @@ export function directions(num) { // num(font, text, x, y, capHeight, fill): a n
   const mark = {
     forest: ['#35BF7C', (k, g) => poly([[0, -13], [9.4, 7], [-9.4, 7]], k) + rect(-2.2, 7, 4.4, 5, k) + line('M0,-4V7M0,3L4,-1M0,1L-4,-3', g, 1.6)],
     hills: ['#FF6B4A', k => [[-5.8, -10, 11.6], [-12.4, -2.8, 11.6], [0.8, -2.8, 11.6], [-5.8, 4.4, 11.6]].map(([x, y, w]) => rect(x, y, w, 5.8, k)).join('')],
-    pasture: ['#FFFFFF', (k, g) => path('M-6,-7H6V0C6,6 3.6,10 0,10C-3.6,10 -6,6 -6,0ZM-6.4,-6.4C-9.4,-8.6 -12.8,-7.6 -14,-4C-11.6,-1.4 -8.6,-1.2 -6.4,-2.8ZM6.4,-6.4C9.4,-8.6 12.8,-7.6 14,-4C11.6,-1.4 8.6,-1.2 6.4,-2.8Z', k) + disc(-2.6, -1.6, 1.4, g) + disc(2.6, -1.6, 1.4, g)],
+    pasture: ['#FFFFFF', k => at(1.6, 0.6, sign.pasture(k), 0.7)],
     fields: ['#FFCB2E', k => rect(-1.2, -7, 2.4, 20, k) + poly([[0, -14], [3.2, -9.6], [0, -5], [-3.2, -9.6]], k) + [1, -1].map(m => [-1.6, 4.4, 10.4].map(y => poly([[2.2 * m, y], [2.2 * m, y - 4.4], [7 * m, y - 8.6], [9.8 * m, y - 8.6], [9.8 * m, y - 5], [4.8 * m, y]], k)).join('')).join('')],
-    mountains: ['#9DB4E8', (k, g) => poly([[-6, -9], [5, -10], [12, 0], [8, 9], [-8, 9], [-12, 0]], k) + line('M-6,-9L-1,-1L-12,0M-1,-1L5,-10M-1,-1L8,9', g, 1.6)],
+    mountains: ['#9DB4E8', (k, g) => poly([[-14, 10], [-5.4, -4], [-2, 0.6], [4.6, -11], [14, 10]], k) + poly([[4.6, -11], [8.2, -3], [5.6, -4.6], [3.4, -2], [1, -4.8]], g)],
   };
   // Where one to five marks stand: clear of the corners, where the pieces go.
   const stand = { 1: [[0, -25]], 2: [[-26, 0], [26, 0]], 3: [[0, -28], [-25, 14], [25, 14]], 4: [[-22, -17], [22, -17], [-22, 17], [22, 17]], 5: [[0, -30], [-28, -8], [28, -8], [-16, 23], [16, 23]] };
@@ -84,8 +84,8 @@ export function directions(num) { // num(font, text, x, y, capHeight, fill): a n
     road(a, b, c) { const s = span(a, b, 0.62); return turned(s.x, s.y, s.deg, rect(-s.half - 2.4, -7, 2 * s.half + 4.8, 14, D2) + rect(-s.half, -4.6, 2 * s.half, 9.2, c)); },
     house: c => rect(-12.6, -12.6, 25.2, 25.2, D2) + rect(-10, -10, 20, 20, c) + disc(0, 0, 4.2, P),
     city: c => rect(-12.6, -21.6, 25.2, 43.2, D2) + rect(-10, -19, 20, 38, c) + rect(-10, -1, 20, 2, D2) + disc(0, -10, 4.2, P) + disc(0, 10, 4.2, P),
-    robber: () => rect(-11.6, -15.6, 23.2, 31.2, D2, 'rx="11.6"') + rect(-9, -13, 18, 26, P, 'rx="9"') + rect(-3.6, -7.6, 7.2, 15.2, D2, 'rx="3.6"'),
-    robberAt: [0, -31],
+    robber: () => disc(0, 0, 15, D2) + disc(0, 0, 12.6, P) + disc(0, 0, 6.4, D2),
+    robberAt: [0, -29],
     port({ type, a, b, x, y }) {
       const t = OF[type], g = t ? mark[t][0] : P;
       return line(`M${a}L${x},${y}L${b}`, '#5B636F', 3) + at(x, y, rect(-18, -21, 36, 42, g, `stroke="${D2}" stroke-width="3"`) + (t ? at(0, -7, mark[t][1](D2, g), 0.92) : line('M-9,-7H9M0,-16V2', D2, 4)) + num('bold', t ? '2:1' : '3:1', 0, 12, 10, D2));
@@ -111,7 +111,7 @@ export function directions(num) { // num(font, text, x, y, capHeight, fill): a n
     hex(t, n, robbed) {
       const [g, c] = robbed ? [P, '#8C949C'] : tone[t], body = poly(corners(48.6), g, `stroke="${B3}" stroke-width="1.5"`);
       return body + (robbed ? clipped(poly(corners(47.8), '#000'), line(Array.from({ length: 17 }, (_, i) => `M${-100 + i * 11},50L${i * 11},-50`).join(''), '#D9DDE1', 3)) : '')
-        + at(robbed ? -13 : 0, t === 'desert' ? 0 : -18, sign[t](c)) + (n ? (robbed ? rect(-14, 7, 28, 28, P) : '') + num('bold', n, 0, 17.6, size[pips(n)], c) + Array.from({ length: pips(n) }, (_, i) => disc((i - (pips(n) - 1) / 2) * 4.8, 32.4, 1.7, c)).join('') : '');
+        + at(robbed ? -13 : 0, t === 'desert' ? 0 : -20.4, sign[t](c)) + (n ? (robbed ? rect(-14, 2, 28, 30, P) : '') + num('bold', n, 0, 13.8, size[pips(n)], c) + Array.from({ length: pips(n) }, (_, i) => disc((i - (pips(n) - 1) / 2) * 4.8, 28.4, 1.7, c)).join('') : '');
     },
     // The lines run on through the stops, so all the white edges go under all the colour.
     roadUnder(a, b) { return line(`M${a}L${b}`, P, 14, 'stroke-linecap="round"'); },
@@ -159,38 +159,38 @@ export function directions(num) { // num(font, text, x, y, capHeight, fill): a n
     rules: ['A dark and a light tone of one colour, nothing between.', 'Only the land has a pattern. A settlement is a button with two holes, a city a square one with four.', 'The robber is a pair of scissors, and the cloth under it goes black.'],
   };
 
-  // ---------------------------------------------------------------- 5. SHAPES
-  const N5 = '#12141A', red5 = '#B3001B';
-  // Land, the big shape, its shaded part; then the shape itself and where the number stands in it.
-  const form = {
-    forest: ['#0E7A50', '#8EE6B4', '#0A5A3B', (c, k) => rect(-5, 24, 10, 12, k) + poly([[0, -43], [38, 25], [-38, 25]], c), 5],
-    hills: ['#FFD2C2', '#FFFFFF', '#D4371B', (c, k) => [[-60, -36, 41], [-16, -36, 32], [19, -36, 41], [-60, -14, 34], [26, -14, 34], [-60, 19, 41], [-16, 19, 32], [19, 19, 41]].map(([x, y, w]) => rect(x, y, w, y === -14 ? 30 : 19, k)).join('') + rect(-60, -58, 57, 19, k) + rect(0, -58, 57, 19, k) + rect(-60, 38, 57, 19, k) + rect(0, 38, 57, 19, k) + rect(-23, -14, 46, 30, c), -2.4],
-    pasture: ['#86C43A', '#FFFFFF', N5, (c, k) => rect(-7, 24, 6.4, 15, k) + rect(12, 24, 6.4, 15, k) + disc(5, 2, 28, c) + poly([[-36, -22], [-24, -31], [-10, -26], [-13, -8], [-23, 2], [-32, -4]], k) + poly([[-12, -28], [2, -32], [-7, -17]], k), 1, 6],
-    fields: ['#F0A500', '#FFEFA8', '#A86600', c => line('M0,-40V-58M-13,-30L-24,-58M13,-30L24,-58', c, 2.4) + rect(-2.4, 26, 4.8, 30, c) + path('M0,-46C10,-34 16,-20 16,-2C16,14 10,26 0,34C-10,26 -16,14 -16,-2C-16,-20 -10,-34 0,-46Z', c) + [1, -1].map(m => [-14, 5, 24].map(y => poly([[(y > 20 ? 11 : 18.6) * m, y + (y > 20 ? 13 : 9)], [18.6 * m, y - 5], [28 * m, y - 15], [36 * m, y - 15], [36 * m, y - 5], [23 * m, y + 9]], c)).join('')).join(''), -1],
-    mountains: ['#4D5A75', '#D3DEF3', '#8FA2C6', (c, k) => poly([[-24, -30], [6, -40], [34, -16], [37, 20], [18, 36], [-26, 33], [-38, 4]], c) + poly([[-24, -30], [6, -40], [34, -16], [2, -14]], P) + poly([[-24, -30], [2, -14], [-38, 4]], k) + poly([[34, -16], [37, 20], [29, 27], [22, -15]], k), 9],
-    desert: ['#EAD5A4', '#EAD5A4', '#EAD5A4', () => '', 0],
+  // ---------------------------------------------------------------- 5. ECHO
+  const N5 = '#111320', sea5 = '#CFC0F7';
+  // The outline of a shape again and again, each line as far from the last, from the outside in.
+  const echo = (d, ground, ink, times, step, wide, join = 'miter') => Array.from({ length: times }, (_, i) => times - i).map(i => ['ink', 'ground'].map(k => line(d, k === 'ink' ? ink : ground, 2 * i * step - (k === 'ink' ? 0 : 2 * wide), `stroke-linejoin="${join}" stroke-miterlimit="6"`)).join('')).join('');
+  const wave = {
+    forest: ['#0B6B4F', '#4DBD92', '#DDF7EA', (g, l, c) => { const d = 'M0,-27L24,15H4V22H-4V15H-24Z'; return echo(d, g, l, 6, 8, 3.4) + path(d, c); }, 3],
+    hills: ['#C42D19', '#FF8B70', '#FFE3DA', (g, l, c) => [[-73, -45], [-24.4, -45], [24.2, -45], [-49, -16], [24.6, -16], [-73, 13], [-24.4, 13], [24.2, 13], [-49, 42], [0, 42]].map(([x, y]) => [[0, l], [3.2, g], [8, l], [11.2, g]].map(([k, q]) => rect(x + k - 0.6, y + k, 45.6 - 2 * k + (y === -16 ? -1.2 : 0), 26 - 2 * k, q)).join('')).join('') + rect(-24.6, -45, 0, 0, g) + rect(-49, -16, 24.4, 26, g) + [[0, l], [3.2, g], [8, l], [11.2, g]].map(([k, q]) => rect(-70 + k, -16 + k, 45.4 - 2 * k, 26 - 2 * k, q)).join('') + rect(-22.4, -17, 44.8, 28, c), -5.6],
+    pasture: ['#FFFFFF', '#B9BDCB', '#FFFFFF', (g, l) => { const d = wool(4, 1, 21, 17, 9); return echo(d, g, l, 6, 8, 3, 'round') + path(d, '#FFFFFF', `stroke="${N5}" stroke-width="3.2"`) + poly([[-32, -18], [-21, -25], [-9, -20], [-11, -5], [-20, 4], [-29, -3]], N5, 'stroke="#FFFFFF" stroke-width="2.4" paint-order="stroke"') + poly([[-11, -22], [2, -26], [-6, -12]], N5); }, 0, 5],
+    fields: ['#FFC21A', '#D97F00', '#FFF3C4', (g, l, c) => [-52, -39, -26, -13, 0, 13, 26, 39, 52, 65, 78].map(y => line(`M-50,${y - 34}L0,${y}L50,${y - 34}`, l, 4)).join('') + [[14, g], [10, l], [5, g]].map(([w, q]) => line('M0,-44C22,-24 22,8 0,30C-22,8 -22,-24 0,-44Z', q, w)).join('') + path('M0,-42C20,-23 20,8 0,28C-20,8 -20,-23 0,-42Z', c), -5],
+    mountains: ['#27325C', '#7F92D6', '#E4EAFF', (g, l, c) => { const d = 'M-14,-25L10,-28L27,-8L20,18L-12,21L-27,0Z'; return echo(d, g, l, 5, 8, 3.2) + path(d, c) + line('M-14,-25L-6,-13L-27,0M-6,-13L27,-8', l, 2.6); }, 4.6],
+    desert: ['#F6E4C6', '#DDBB86', '#F6E4C6', (g, l) => [50, 42, 34, 26, 18, 10].map(r => disc(0, 24, r, g, `stroke="${l}" stroke-width="3.2"`)).join('') + rect(-50, 24, 100, 30, g) + line('M-50,24H50', l, 3.2), 0],
   };
-  const shapes = {
-    name: 'Shapes', idea: 'No pictures and no tokens. One plain shape for each resource, as large as the hex allows, and the number stands inside it.', sea: '#1A2F9E', plate: null, coast: 0,
+  const echoes = {
+    name: 'Echo', idea: 'One plain shape in the middle, and its outline runs on in lines until it meets the edge. The number stands in the shape.', sea: sea5, plate: null, coast: 0,
     hex(t, n, robbed) {
-      const [g, c, k, art, y, x = 0] = form[t], [land, shape, dark] = robbed ? ['#9AA1AB', '#D5D9DF', '#6A727E'] : [g, c, k], ink = hot(n) && !robbed ? red5 : N5;
-      return clipped(poly(corners(48), '#000'), rect(-50, -50, 100, 100, land) + art(shape, dark))
-        + (n ? num('sixty', n, x, y + (robbed ? 1.5 : 0), hot(n) ? 19.4 : 17.4, ink) + Array.from({ length: pips(n) }, (_, i) => disc(x + (i - (pips(n) - 1) / 2) * 5, y + 13.6, 1.8, ink)).join('') : '');
+      const [g, l, c, art, y, x0 = 0] = wave[t], x = robbed ? x0 - 8 : x0, look = robbed ? ['#8D90A0', '#A5A8B6', '#D3D5DE'] : [g, l, c];
+      return poly(corners(49), N5) + clipped(poly(corners(46.8), '#000'), rect(-50, -50, 100, 100, look[0]) + art(...look))
+        + (n ? num('sixty', n, x, y - 2, hot(n) ? 18 : 16.6, hot(n) && !robbed ? '#D1001F' : N5) + Array.from({ length: pips(n) }, (_, i) => disc(x + (i - (pips(n) - 1) / 2) * 4.5, y + 10.6, 1.6, hot(n) && !robbed ? '#D1001F' : N5)).join('') : '');
     },
-    road(a, b, c) { const s = span(a, b, 0.66); return turned(s.x, s.y, s.deg, rect(-s.half - 2.2, -6.8, 2 * s.half + 4.4, 13.6, P) + rect(-s.half, -4.6, 2 * s.half, 9.2, c)); },
-    // Half a disc brings one card, a whole disc two.
-    house: c => path('M-13,7.4A13,13 0 0 1 13,7.4Z', c, `stroke="${P}" stroke-width="5" stroke-linejoin="round" paint-order="stroke"`),
-    city: c => disc(0, 0, 17, P) + path('M-14.4,-1.6A14.4,14.4 0 0 1 14.4,-1.6ZM-14.4,1.6A14.4,14.4 0 0 0 14.4,1.6Z', c),
-    robber: () => { const bar = d => turned(0, 0, d, rect(-17, -5, 34, 10, N5)), edge = d => turned(0, 0, d, rect(-19.4, -7.4, 38.8, 14.8, P)); return at(0, 0, edge(45) + edge(-45) + bar(45) + bar(-45), 0.8); },
-    robberAt: [0, -31],
+    road(a, b, c) { const s = span(a, b, 0.62); return turned(s.x, s.y, s.deg, rect(-s.half - 2.4, -7.4, 2 * s.half + 4.8, 14.8, N5) + rect(-s.half, -5, 2 * s.half, 10, c) + rect(-s.half, -1.1, 2 * s.half, 2.2, P)); },
+    house: c => { const d = 'M-10,10V-4L0,-13L10,-4V10Z'; return line(d, N5, 5.4) + path(d, c) + line('M-5.4,10V-1.8L0,-6.6L5.4,-1.8V10', P, 2.2); },
+    city: c => { const d = 'M-15,13V-9L-5,-19L5,-9V-3H15V13Z'; return line(d, N5, 5.4) + path(d, c) + line('M-10.2,13V-6.8L-5,-12L0.2,-6.8V13M5,13V2H10.2V13', P, 2.2); },
+    robber: () => { const arch = (w, h, y) => `M${-w},${y}V${y - h}A${w},${w} 0 0 1 ${w},${y - h}V${y}Z`; return path(arch(16.4, 18, 17.4), P) + path(arch(14, 17, 15), N5) + path(arch(10, 16, 15), P) + path(arch(7.6, 15.4, 15), N5) + disc(-2.9, -1, 1.5, P) + disc(2.9, -1, 1.5, P); },
+    robberAt: [24.6, -17],
     port({ type, a, b, x, y }) {
-      const t = OF[type], [g, c, k, art] = t ? form[t] : [P, P, P, () => ''];
-      return poly([a, b, [x, y]], P) + at(x, y, disc(0, 0, 21, P) + clipped('<circle r="18.6"/>', rect(-20, -20, 40, 40, t ? g : N5) + (t ? at(0, -5, art(c, k), 0.36) : '')) + (t ? rect(-16, 5, 32, 13, P) + num('sixty', '2:1', 0, 11.6, 9.6, N5) : num('sixty', '3:1', 0, 0, 12.6, P)));
+      const t = OF[type], [g, l, c] = t ? wave[t] : [N5, P, P];
+      return line(`M${a}L${x},${y}L${b}`, N5, 7) + line(`M${a}L${x},${y}L${b}`, P, 2.6) + at(x, y, disc(0, 0, 21.4, N5) + disc(0, 0, 19, g) + (t ? clipped('<circle r="19"/>', at(0, -4, wave[t][3](g, l, c), 0.52)) : disc(0, 0, 15.4, 'none', `stroke="${P}" stroke-width="2.2"`)) + (t ? rect(-15, 4, 30, 13.4, P, `stroke="${N5}" stroke-width="2"`) + num('sixty', '2:1', 0, 10.7, 9.4, N5) : num('sixty', '3:1', 0, 0, 11, P)));
     },
-    inks: [['Wood', '#0E7A50'], ['', '#8EE6B4'], ['Brick', '#D4371B'], ['', '#FFD2C2'], ['Sheep', '#86C43A'], ['', '#FFFFFF'], ['Wheat', '#F0A500'], ['', '#FFE88F'], ['Ore', '#4D5A75'], ['', '#D3DEF3'], ['Sea', '#1A2F9E']],
-    rules: ['Strong flat colour, one pale shape for the number, and nothing else. The desert is empty.', 'Half a disc brings one card, so it is a settlement. A whole disc brings two, so it is a city.', 'The robber is a black cross, and the hex under him loses its colour.'],
+    inks: [['Wood', '#0B6B4F'], ['', '#4DBD92'], ['Brick', '#C42D19'], ['', '#FF8B70'], ['Wheat', '#FFC21A'], ['', '#D97F00'], ['Ore', '#27325C'], ['', '#7F92D6'], ['Sheep', '#FFFFFF'], ['', '#B9BDCB'], ['Sea', sea5]],
+    rules: ['Two tones to a hex, and every line as thick as the next. No shading.', 'Houses carry the same line inside. A city has two.', 'The robber is a hood inside a hood, and the hex under him goes grey.'],
   };
-  return [cut, count, metro, printed, shapes];
+  return [cut, count, metro, printed, echoes];
 }
 // The players in each direction: the same four, in the inks of that direction.
 export const PLAYERS = [
