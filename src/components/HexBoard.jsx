@@ -233,7 +233,7 @@ const Lift = memo(function Lift({ board, total, robberHex, clip, hour }) {
 // Whether a road leaves this corner upwards. If not, a tile stands right above it, with its number.
 const roadUp = vertex => VERTEX_TO_HEXES[vertex].some(h => (Math.abs(HEX_CENTERS[h].cx - VERTICES[vertex].x) < 1 ? HEX_CENTERS[h].cy > VERTICES[vertex].y : HEX_CENTERS[h].cy < VERTICES[vertex].y));
 // Where a sum hangs by a house: over that road, else beside the roof. Never over a number.
-const byRoof = vertex => (roadUp(vertex) ? [0, -31] : [28, -16]);
+const byRoof = vertex => (roadUp(vertex) ? [0, -37] : [32, -18]);
 // And the cards a roll brings: away from the tile that pays, for that one rises with its number.
 const overRoof = (vertex, hex) => { const from = HEX_CENTERS[hex].cx - VERTICES[vertex].x; return roadUp(vertex) || Math.abs(from) < 1 ? [0, -40] : [from > 0 ? -35 : 35, -14]; };
 
@@ -260,19 +260,23 @@ const Dust = ({ y = 8, late = '' }) => (
   </g>
 );
 
-// A winner's points, counted on the board: every piece lights up in its turn with what it is worth.
-function Count({ steps, colour }) {
+// A winner's points, counted on the board: every piece is lifted up in its turn with what it is worth, and the tiles round it
+// take the winner's colour along their edge.
+function Count({ steps, colour, slabAt }) {
   const middle = edges => { const [a, b] = EDGES[edges[Math.floor(edges.length / 2)]].map(v => VERTICES[v]); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   const spots = steps.flatMap((s, i) => (s.edges || s.vertex !== undefined ? [{ ...s, i, ...(s.edges ? middle(s.edges) : VERTICES[s.vertex]) }] : []));
   const late = i => ({ animationDelay: `${COUNT.start + i * COUNT.step}ms` });
+  const lands = new Map(); // tile -> the step that lights it first
+  spots.forEach(({ i, vertex }) => vertex !== undefined && VERTEX_TO_HEXES[vertex].forEach(h => lands.has(h) || lands.set(h, i)));
   return (
     <g pointerEvents="none">
+      {[['#10202b', 11], ['#fff8e0', 8.5], [colour, 5]].map(([line, width]) => [...lands].map(([h, i]) => <path key={`${line} ${h}`} className="g-count-land" d={SLAB_PATH} transform={slabAt(h)} fill="none" stroke={line} strokeWidth={width} strokeLinejoin="round" style={late(i)} />))}
       {/* The road first, then the houses over its ends, then what each is worth. */}
       {spots.toSorted((a, b) => (a.edges ? 0 : 1) - (b.edges ? 0 : 1)).map(({ i, x, y, edges, kind }) => (
         <g key={i} className="g-count" style={late(i)}>
           {edges
             ? <>{edges.map(e => <line key={e} {...edgeEndpoints(e, 0.8)} stroke="#fff8e0" strokeWidth={17} strokeLinecap="round" opacity={0.85} />)}{edges.map(e => <RoadPiece key={e} {...edgeEndpoints(e, 0.74)} colour={colour} />)}</>
-            : <><circle cx={x} cy={y} r={24} fill="#fff8e0" stroke="#1b2129" strokeOpacity={0.55} strokeWidth={2} />{kind === 'city' ? <City x={x} y={y} colour={colour} lit /> : <Settlement x={x} y={y} colour={colour} lit />}</>}
+            : <><ellipse cx={x} cy={y + 13} rx={21} ry={8} fill="#07151f" opacity={0.5} /><g transform={`translate(${x},${y - 3}) scale(1.36)`}>{kind === 'city' ? <City x={0} y={0} colour={colour} lit /> : <Settlement x={0} y={0} colour={colour} lit />}</g></>}
         </g>
       ))}
       {spots.map(({ i, x, y, edges, vertex }) => (
@@ -401,10 +405,10 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     if (spot?.edge !== undefined) onEdgeClick(spot.edge);
   }
   const art = hexOpacity === 1; // while a screenshot is traced, its own art and numbers show through
+  const slabAt = hex => `translate(${HEX_CENTERS[hex].cx},${HEX_CENTERS[hex].cy - (art ? RISE[board.tiles[hex]] : 0)})`;
   const pieces = [...placements.map(p => `s${p.intersectionIndex}`), ...cities.map(c => `c${c.intersectionIndex}`), ...roads.map(r => `r${r.edgeIndex}`)].join(' ');
   const { fresh, from } = useFresh(pieces, robberHex, live);
   const robberAt = hex => ({ x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy - (art ? RISE[board.tiles[hex]] : 0) + (board.numbers[hex] !== null || hidden?.hexes?.includes(hex) ? ROBBER_Y : 4) });
-  const slabAt = hex => `translate(${HEX_CENTERS[hex].cx},${HEX_CENTERS[hex].cy - (art ? RISE[board.tiles[hex]] : 0)})`;
   const robber = robberHex !== null ? robberAt(robberHex) : null, jump = from !== null && from !== robberHex ? robberAt(from) : null;
   // A new road grows out of what its owner already has there.
   const laidFrom = edge => {
@@ -593,7 +597,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
         const { x, y } = now.vertex !== undefined ? VERTICES[now.vertex] : now.hex !== undefined ? { x: HEX_CENTERS[now.hex].cx, y: HEX_CENTERS[now.hex].cy } : (([a, b]) => ({ x: (VERTICES[a].x + VERTICES[b].x) / 2, y: (VERTICES[a].y + VERTICES[b].y) / 2 }))(EDGES[now.edge]), r = now.hex !== undefined ? 40 : 23;
         return <g className="g-cursor" transform={`translate(${x},${y})`} pointerEvents="none"><circle r={r} fill="none" stroke="#0b1c28" strokeWidth={9} /><circle r={r} fill="none" stroke="#fff" strokeWidth={4.6} /></g>;
       })()}
-      {count && <Count {...count} />}
+      {count && <Count {...count} slabAt={slabAt} />}
       {children}
     </svg>
     {places.length > 0 && <p className="g-spoken" aria-live="polite">{now ? sayPlace(now, board) : ''}</p>}

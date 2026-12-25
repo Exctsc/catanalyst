@@ -939,7 +939,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   )
 
   return (
-    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying || sandbox ? ' g-replaying' : ''}${replaying || wonBar ? ' g-foot' : ''}${rings ? ' g-ringed' : ''}${rolling ? ' g-rolling' : ''}${tradeOpen && showActions && !preRoll && !offer ? ' g-trading' : ''}${dragging ? ' g-scrubbing' : ''}`}>
+    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying || sandbox ? ' g-replaying' : ''}${replaying || wonBar ? ' g-foot' : ''}${rings ? ' g-ringed' : ''}${tab === 'analysis' && !finished ? ' g-reading' : ''}${rolling ? ' g-rolling' : ''}${tradeOpen && showActions && !preRoll && !offer ? ' g-trading' : ''}${dragging ? ' g-scrubbing' : ''}`}>
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home" aria-label="Home"><Icon name="hex" size={28} /><span className="g-brand-text"> Catanalyst</span></button>
         <span className="g-turn" style={{ color: (winner ?? currentPlayer).colour }}>{winner ? `${winner.name} won` : `${currentPlayer.name}'s turn`}</span>
@@ -1266,6 +1266,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           <div className="g-undo-dice">
             {canUndo && <button className="g-btn g-undo" onClick={handleUndo} title="Undo" aria-label="Undo"><Icon name="undo" /> <span>Undo</span></button>}
           </div>
+          {tab === 'analysis' && !finished && !replaying && <button className="g-btn g-desk-only g-reading-back" onClick={() => setTab(null)}>Back to the turn</button>}
           {finished && !online && <button className="g-btn g-btn-primary g-after" onClick={() => setWhy(closestLoser(gameState))}>What cost the game?</button>}
 
           {stealing && (

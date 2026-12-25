@@ -1,6 +1,6 @@
 // What held a player back: facts about a game, each checked against a second way of counting.
 import { replay, newGame, applyAction, dispatch, legalSpots, BUILD_COSTS } from '../src/game/engine.js';
-import { reasons, countedFrom, setBack } from '../src/game/reasons.js';
+import { reasons, countedFrom, setBack, cardCost } from '../src/game/reasons.js';
 import { tradesFor } from '../src/game/moments.js';
 import { finish } from '../src/game/finish.js';
 import { whatIf } from '../src/game/whatif.js';
@@ -20,7 +20,7 @@ const edit = e => ({ type: 'sandbox', edit: e });
 const kindOf = (list, kind) => list.filter(r => r.kind === kind);
 
 // Whole games, every player.
-let games = 0, missing = 0, slow = 0, robbed = 0, dice = 0, true1 = true, true2 = true, true3 = true, true4 = true, free = true, corners = 0;
+let games = 0, missing = 0, slow = 0, robbed = 0, dice = 0, true1 = true, true2 = true, true3 = true, true4 = true, free = true, corners = 0, bank = true, paidFor = 0;
 for (let seed = 1; seed <= 12; seed++) {
   const g = playGame({ seed, diceMode: 'random' }), { states } = replay(g.options, g.actions);
   const start = states.findIndex(s => s.phase === 'play'), grown = p => p.settlements.length + 2 * p.cities.length;
@@ -44,6 +44,15 @@ for (let seed = 1; seed <= 12; seed++) {
         : then !== undefined && m.resources.every(r => playerPips(states.findLast(s => s.turn === m.until))[player][r] > 0 && playerPips(states.findLast(s => s.turn === m.until - 1))[player][r] === 0));
       true1 &&= g.actions[m.index].type === 'placeSettlement' && states[m.index].phase === 'setup' && states[m.index].currentPlayerIndex === player && states[m.index].players[player].settlements.length === 1;
     }
+    // What the bank was paid for the missing ones until then: hands before and after each trade.
+    for (const m of kindOf(list, 'missing')) {
+      let paid = 0, got = 0;
+      g.actions.forEach((a, i) => {
+        if (a.type !== 'bankTrade' || a.player !== player || !m.resources.includes(a.receive) || playerPips(states[i])[player][a.receive] > 0) return;
+        paid += states[i].players[player].resources[a.give] - states[i + 1].players[player].resources[a.give]; got++;
+      });
+      bank &&= m.bank.paid === paid && m.bank.got === got; if (got) paidFor++;
+    }
     // The free corners it rings: every one legal then with some of what was missing, best first.
     for (const m of kindOf(list, 'missing')) {
       const then = states[m.index], brings = v => VERTEX_TO_HEXES[v].some(h => m.resources.includes(TILE_TO_RESOURCE[then.board.tiles[h]]));
@@ -60,6 +69,7 @@ for (let seed = 1; seed <= 12; seed++) {
     for (const r of kindOf(list, 'robber')) { robbed++; true4 &&= r.stolen === stolen[player] && r.blocked === kept[player] && r.most === (stolen[player] + kept[player] === Math.max(...stolen.map((x, i) => x + kept[i]))) && r.all.every((n, i) => n === stolen[i] + kept[i]); }
   }
 }
+check(`what the bank was paid for them meanwhile, trade by trade (${paidFor})`, bank && paidFor > 5);
 check(`the corners that had them and were still free (${corners})`, free && corners > 50);
 check(`missing resources are missing, and for as long as it says (${missing} in ${games})`, true1 && missing > 0);
 check(`the first growth is on that turn, and the fastest is the fastest (${slow})`, true2 && slow > 0 && slow < games);
@@ -263,6 +273,14 @@ check(`steals and blocked cards (${robbed})`, true4 && robbed > 0 && robbed < ga
   check('more than average, or no worse than the winner: it does not', !setBack(dice([12, 14, 0, 0]), 0, 1) && !setBack(dice([-3, -8, 0, 0]), 0, 1) && !setBack(dice([-0.3, 9, 0, 0]), 0, 1));
   check('more lost to the robber than the winner: it counts', setBack(robber([24, 6, 21, 15]), 0, 1));
   check('less than the winner lost: it does not', !setBack(robber([8, 52, 2, 29]), 0, 1) && !setBack(robber([8, 8, 2, 29]), 0, 1));
+  // A resource with no settlement on it: a reason if the bank was paid for it, or if a corner as good had it.
+  const ore = (yours, best, paid, got) => ({ kind: 'missing', free: best === null ? [] : [{ pips: best }], yours, bank: { paid, got } });
+  check('as good a corner had it: it counts', setBack(ore(8, 8, 0, 0), 0, 1) && setBack(ore(8, 9, 0, 0), 0, 1));
+  check('a stronger corner, and nothing paid for it: it does not', !setBack(ore(9, 8, 0, 0), 0, 1));
+  check('a stronger corner, but the bank was paid: it counts', setBack(ore(9, 8, 8, 2), 0, 1));
+  check('no corner had it any more: it counts', setBack(ore(9, null, 0, 0), 0, 1));
+  check('what each cost in cards, against the winner', cardCost(robber([24, 6, 21, 15]), 0, 1) === 18 && cardCost(dice([-5, 2, 0, 0]), 0, 1) === 7 && cardCost(dice([5, 20, 0, 0]), 0, 1) === 0 && cardCost(ore(9, 8, 8, 2), 0, 1) === 6 && cardCost(slow([9, 4, 6, 5]), 0, 1) === 0);
+  check('nobody has won yet: no cost against them', cardCost(robber([24, 6, 21, 15]), 0, null) === 0);
   check('all else that is found counts', ['end', 'missed', 'chance', 'short', 'missing', 'finish'].every(kind => setBack({ kind }, 0, 1)));
 }
 // Where the robber stood when it kept cards back.

@@ -47,12 +47,14 @@ function lastPoint(states, actions, player, start) {
 //   missed   { line, turn, index, instead, counted, again }  a turn they could have won, however many builds it took: the
 //            moves (see bestWin) from where it was still there last, and what they did `instead` from there. The one
 //            with the fewest moves; `again`: the others, in order
-//   chance   { odds, line, gamble, was, turn, index, instead }  if there was none: their best chance to win in one turn
+//   chance   { odds, line, gamble, was, turn, index, instead, taken }  if there was none: their best chance to win in one turn;
+//            `taken`: they played it, and it did not come
 //   searched { turns, unsure }  if there was none: how many of their turns were looked through, and those with
 //            too many lines to be sure about
 //   short    { build, missing, turn, index }  the cards the tenth point still needed when their last turn ended
-//   missing  { resources, until, index, free, yours }  no pips on these at the start, until that turn (null: never).
-//            `index` is their second settlement, null if the position was set up by hand
+//   missing  { resources, until, index, free, yours, bank }  no pips on these at the start, until that turn (null: never).
+//            `index` is their second settlement, null if the position was set up by hand; `bank`: { paid, got }, the
+//            cards they traded to the bank for these until then
 //   slow     { turn, best: { player, turn }, all }  first new settlement or city (null: none), against the quickest; `all`: everyone's
 //   dice     { got, expected, winner }  cards from rolls, against what their numbers bring on average, and the
 //            same for the winner as { player, got, expected } (null if there is none, or it is them); `all`: everyone's
@@ -72,7 +74,10 @@ export function reasons(states, actions, player) {
       const calls = wins.map(w => lastCall(states, actions, player, w)), plain = calls.reduce((a, b) => (b.line.length < a.line.length ? b : a));
       out.push({ kind: 'missed', ...plain, again: calls.filter(c => c !== plain) });
     }
-    if (!sure && maybe) out.push({ kind: 'chance', ...lastCall(states, actions, player, maybe) });
+    if (!sure && maybe) {
+      const call = lastCall(states, actions, player, maybe), did = call.instead.map(a => JSON.stringify(a));
+      out.push({ kind: 'chance', ...call, taken: call.line.length > 0 && call.line.every(a => did.includes(JSON.stringify(a))) });
+    }
     if (!sure && turns) out.push({ kind: 'searched', turns, unsure });
     const { trades, missing, ...near } = lastPoint(states, actions, player, start) ?? {};
     // More than two cards away is no near miss: they were spent on something else.
@@ -86,12 +91,21 @@ export function reasons(states, actions, player) {
   }
   const second = lastSetUp(actions) >= 0 ? -1 : actions.findIndex((a, i) => a.type === 'placeSettlement' && states[i].phase === 'setup'
     && states[i].currentPlayerIndex === player && states[i].players[player].settlements.length === 1);
+  const paidFor = resources => {
+    const bank = { paid: 0, got: 0 }, gave = (i, r) => states[i].players[player].resources[r] - states[i + 1].players[player].resources[r];
+    actions.forEach((a, i) => {
+      if (i < start || !states[i + 1] || a.type !== 'bankTrade' || a.player !== player || !resources.includes(a.receive) || playerPips(states[i])[player][a.receive] > 0) return;
+      bank.paid += gave(i, a.give); bank.got++;
+    });
+    return bank;
+  };
   for (const [until, resources] of [...waits].sort((a, b) => (b[0] ?? Infinity) - (a[0] ?? Infinity))) {
     const then = second < 0 || states[second].hidden ? null : states[second];
     const has = ({ vertex }) => VERTEX_TO_HEXES[vertex].some(h => resources.includes(TILE_TO_RESOURCE[then.board.tiles[h]]));
     out.push({
       kind: 'missing', resources, until, index: second < 0 ? null : second,
       free: then && openIntersectionPips(then).filter(has).sort((a, b) => b.pips - a.pips), yours: then && vertexPips(then.board, actions[second].vertex),
+      bank: paidFor(resources),
     });
   }
 
@@ -132,11 +146,23 @@ export function reasons(states, actions, player) {
   return out;
 }
 
+// How many cards a fact cost this player, against the one who won: what the robber and the dice left them short, and what
+// the bank took for a resource they had no settlement on. 0 where it is no matter of cards, or nobody has won.
+const off = d => Math.round(d.got - d.expected);
+export function cardCost({ kind, all, bank }, player, winner) {
+  if (winner === null) return 0;
+  if (kind === 'robber') return Math.max(0, all[player] - all[winner]);
+  if (kind === 'dice') return off(all[player]) < 0 ? Math.max(0, off(all[winner]) - off(all[player])) : 0;
+  return kind === 'missing' && bank ? bank.paid - bank.got : 0;
+}
+
 // Whether a fact set this player back, against the one who won (null: nobody yet). What did not is no reason for a
-// loss: better dice than the winner's, or fewer cards lost to the robber.
-export function setBack({ kind, all }, player, winner) {
+// loss: better dice than the winner's, fewer cards lost to the robber, or a resource left for a stronger corner and never paid for.
+export function setBack(fact, player, winner) {
+  const { kind, all, free, yours } = fact;
   if (kind === 'slow') return winner === null || all[player] === null || (all[winner] !== null && all[player] > all[winner]);
-  if (kind === 'dice') { const off = i => Math.round(all[i].got - all[i].expected); return off(player) < 0 && (winner === null || off(player) < off(winner)); }
-  if (kind === 'robber') return winner === null ? all[player] === Math.max(...all) : all[player] > all[winner];
+  if (kind === 'dice') return off(all[player]) < 0 && (winner === null || cardCost(fact, player, winner) > 0);
+  if (kind === 'robber') return winner === null ? all[player] === Math.max(...all) : cardCost(fact, player, winner) > 0;
+  if (kind === 'missing' && free?.length) return free[0].pips >= yours || fact.bank.paid > fact.bank.got;
   return true;
 }

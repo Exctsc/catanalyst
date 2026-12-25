@@ -35,8 +35,8 @@ const Moments = memo(function Moments({ moments, stops, players, onHint }) {
   return together(moments.map(m => ({ ...m, stop: stops.findLastIndex(s => s <= m.index) })), near).map(pins => {
     const says = pins.map(m => why(m, players)).join('. ')
     return (
-      <button key={pins[0].index} onPointerEnter={() => onHint(why(pins[0], players))} onPointerLeave={() => onHint(null)} className="g-strip-moment" data-stops={pins.map(m => m.stop).join(' ')} style={{ left: `${(pins[0].stop / total) * 100}%`, '--back': `${Math.min(100, Math.max(0, 50 + (pins[0].stop / total > 0.88 ? (pins[0].stop / total - 0.88) * 417 : pins[0].stop / total < 0.06 ? (pins[0].stop / total - 0.06) * 833 : 0)))}%`, '--who': players[pins[0].player].colour }} title={says} aria-label={says}>
-        {[...new Set(pins.map(m => SIGN[m.kinds[0].kind] ?? 'hammer'))].slice(0, 2).map(name => <Icon key={name} name={name} size={17} />)}{pins.length > 1 && <b>{pins.length}</b>}
+      <button key={pins[0].index} onPointerEnter={() => onHint({ stop: pins[0].stop, text: why(pins[0], players) })} onPointerLeave={() => onHint(null)} className="g-strip-moment" data-stops={pins.map(m => m.stop).join(' ')} style={{ left: `${(pins[0].stop / total) * 100}%`, '--back': `${Math.min(100, Math.max(0, 50 + (pins[0].stop / total > 0.88 ? (pins[0].stop / total - 0.88) * 417 : pins[0].stop / total < 0.06 ? (pins[0].stop / total - 0.06) * 833 : 0)))}%`, '--who': players[pins[0].player].colour }} title={says} aria-label={says}>
+        {[...new Set(pins.map(m => SIGN[m.kinds[0].kind] ?? 'hammer'))].slice(0, pins.length > 1 ? 1 : 2).map(name => <Icon key={name} name={name} size={17} />)}{pins.length > 1 && <b>×{pins.length}</b>}
       </button>
     )
   })
@@ -47,7 +47,7 @@ const Moments = memo(function Moments({ moments, stops, players, onHint }) {
 export default function Timeline({ at, total, starts, states, stops, actions, moments, players, last, score, children, onSeek, onDrag, held }) {
   const [playing, setPlaying] = useState(false)
   const [mark, setMark] = useState(null) // the turn under the mouse
-  const [hint, setHint] = useState(null) // why the pin under the mouse is there
+  const [hint, setHint] = useState(null) // the pin under the mouse: { stop, text }
   const x = stop => (total ? (stop / total) * 1000 : 0)
   const colours = useMemo(() => states[0].players.map(p => p.colour), [states]), named = states[0].players
   const turns = useMemo(() => stretches(starts, total), [starts, total])
@@ -92,9 +92,11 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
     setMark(turns.findLast(t => t.from <= stop) ?? null)
   }
   const shown = held || !mark ? null : mark, here = { '--at': total ? at / total : 0 }
-  // One line says it all: the pin or the turn under the mouse, else why this moment is worth a look, else the last move.
-  const reason = moments.find(m => stops.findLastIndex(s => s <= m.index) === at), over = !hint && shown && shown !== now ? shown : now
-  const says = hint ?? (over !== now ? players[over.player]?.name ?? '' : reason ? why(reason, named) : last ?? 'The empty island')
+  // The sign on the sea is always about the board as it stands: why this moment is worth a look, else the last move.
+  // What the mouse is over on the strip says so right there.
+  const reason = moments.find(m => stops.findLastIndex(s => s <= m.index) === at), says = reason ? why(reason, named) : last ?? 'The empty island'
+  const did = stops[at] - 1, said = reason ? reason.player : now.player === null ? null : actions[did]?.player ?? states[did]?.currentPlayerIndex ?? now.player // whose doing it was
+  const over = held ? null : hint ? turns.findLast(t => t.from <= hint.stop) ?? now : shown, peek = over && { x: (hint ? hint.stop : (over.from + over.to) / 2) / total, turn: over.player === null ? 'Setup' : `Turn ${over.turn}`, text: hint?.text ?? players[over.player]?.name }
   return (
     <div className={`g-time${held ? ' g-time-held' : ''}`}>
       <div className="g-time-head">
@@ -105,7 +107,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
           <button className="g-round" onClick={() => go(at + 1)} disabled={at === total} aria-label="Step forward" title="Step forward (→)"><Icon name="on" /></button>
           <button className="g-round" onClick={forward} disabled={at === total} aria-label="Turn forward" title="Turn forward (Shift →)"><Icon name="last" /></button>
         </div>
-        <p className="g-time-says" style={{ '--who': over.player === null ? '#8ba3b0' : players[over.player].colour }}><b>{over.player === null ? 'Setup' : `Turn ${over.turn}`}</b> <span>{says}</span></p>
+        <p className="g-time-says" style={{ '--who': said === null ? '#8ba3b0' : players[said].colour }}><b>{now.player === null ? 'Setup' : `Turn ${now.turn}`}</b> <span>{says}</span></p>
         {children}
       </div>
       <div className="g-lanes" style={{ '--lanes': players.length }}>
@@ -119,6 +121,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
           {shown && <rect x={x(shown.from)} width={x(shown.to) - x(shown.from)} y={0} height={players.length * LANE} fill="#fff" opacity={0.12} />}
         </svg>
         <Signs signs={signs} colours={colours} />
+        {peek && <span className="g-strip-peek" style={{ '--x': peek.x, '--who': over.player === null ? '#8ba3b0' : players[over.player].colour }} aria-hidden="true"><b>{peek.turn}</b> {peek.text}</span>}
         <span className="g-strip-later" style={here} />
         <span className="g-strip-head" style={here} />
         <input

@@ -6,14 +6,14 @@ import { MiniCard, CardFace } from './Cards'
 import { SAYS, couldBuild } from '../game/moments'
 import Icon from './Icons'
 import HexBoard from './HexBoard'
-import { headline } from '../game/headline'
+import { headline, either } from '../game/headline'
 import { BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 import { boardPieces } from '../game/gameState'
 import { hour } from '../game/events'
 import { vpCardCount } from '../game/gameActions'
 import { RESOURCES } from '../game/analysis'
 import { piecesOnlyIn } from '../game/whatif'
-import { countedFrom, setBack } from '../game/reasons'
+import { countedFrom, setBack, cardCost } from '../game/reasons'
 import { lineSteps, lineText, lineMarks, lineSaid, playOut, gained, cardMoves, oddsText } from '../game/lineWords'
 
 const byTrading = trades => (trades ? ` by trading ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}` : '')
@@ -41,17 +41,24 @@ function Points({ of, player }) {
     </span>
   )
 }
-const either = list => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0])
 
 // What else there was to pick at the second settlement.
 function cornerWords({ free, yours, resources }) {
   if (free === null) return null
   if (free.length === 0) return `At the second settlement, no free corner had ${either(resources)} any more`
+  if (free[0].pips < yours) return `At the second settlement they took more pips: ${yours}, against ${free[0].pips} on the best free corner with ${either(resources)}`
   return `At the second settlement, ${free.length} free corner${free.length === 1 ? '' : 's'} had ${either(resources)}. ${free.length === 1 ? 'It' : 'The best'} had ${free[0].pips} pips, theirs ${yours}`
 }
+// What the bank was paid for a resource they had no settlement on.
+const bankWords = ({ bank, until, resources }) => (bank.paid ? `${until === null ? 'The' : 'Until then the'} bank took ${bank.paid} cards for ${bank.got} ${resources.length > 2 ? 'of them' : resources.join(' or ')}` : null)
 
 // The corners worth a ring on the board when it opens there: { marks, text }.
 const cornersOf = r => (r.free?.length ? { marks: r.free.slice(0, 5).map(({ vertex }) => ({ vertex })), text: `Ringed: ${r.free.length > 5 ? 'the five best free corners' : r.free.length > 1 ? 'the free corners' : 'the only free corner'} with ${either(r.resources)}` } : null)
+
+// Where he kept their cards back, for the board.
+const blockedOn = r => ({ marks: r.hexes.map(({ hex }) => ({ hex })), text: r.hexes.length ? 'Outlined: where the robber kept cards back' : null })
+const BUILT = { house: 'settlement', city: 'city', road: 'road' }
+const offBy = d => { const n = Math.round(d.got - d.expected); return n === 0 ? 'right at the average' : `${cards(Math.abs(n))} ${n < 0 ? 'under' : 'over'} average` }
 
 // Where the robber would have stopped the winner, for the board: { marks, text }.
 function hexesOf({ robber, winner }, players) {
@@ -84,15 +91,17 @@ function Step({ step, colour }) {
 }
 
 // What a chance hung on, and whether it would have come.
-function chanceWords({ gamble, was }, state) {
+function chanceWords({ gamble, was, line, taken }, state) {
   const { good, of } = gamble, card = gamble.kind === 'steal' ? 'card they would have taken' : 'next card'
   const what = gamble.kind === 'steal' ? `cards ${state.players[gamble.victim].name} held` : 'dev cards nobody had seen'
-  return `${good} of the ${of} ${what} would have won it${gamble.need > 1 ? `, and it took ${gamble.need} of them` : ''}. The ${card} was ${was ? 'one' : 'not one'} of them`
+  const drawn = gamble.kind === 'steal' ? 1 : line.filter(a => a.type === 'buyDevCard').length, need = gamble.need > 1 ? `, and it took ${gamble.need} of them` : ''
+  if (taken) return `${good} of the ${of} ${what} would have won it${need}`
+  return `${good} of the ${of} ${what} would have won it${need}. ${drawn > 1 ? `The next ${drawn} cards would ${was ? '' : 'not '}have been enough` : `The ${card} was ${was ? 'one' : 'not one'} of them`}`
 }
 
 // The same odds to look at: the cards nobody had seen, face down, with the winning ones turned to the light.
-const Odds = ({ good, of }) => (
-  <p className="g-odds" role="img" aria-label={`${good} of ${of}`}>{Array.from({ length: of }, (_, i) => <i key={i} className={i < good ? 'g-odds-good' : undefined} style={{ '--i': i }} />)}</p>
+const Odds = ({ good, of, label, bank = false }) => (
+  <p className={`g-odds${of > 18 ? ' g-odds-many' : ''}${bank ? ' g-odds-bank' : ''}`} role="img" aria-label={label ?? `${good} of ${of}`}>{Array.from({ length: of }, (_, i) => <i key={i} className={i < good ? 'g-odds-good' : undefined} style={{ '--i': i }} />)}</p>
 )
 
 // What another place for the robber would have done, on the loser's last turn.
@@ -141,11 +150,11 @@ function factOf(r, who, players, from, finish) {
     picture: <span className="g-points-both"><Points of={r.theirs} player={players[r.winner]} /><Points of={r.mine} player={players[who]} /></span>,
   }
   if (r.kind === 'short') return {
-    title: `${Object.entries(r.missing).map(([res, n]) => `${n} ${res}`).join(' and ')} short of winning`, more: `When their last turn ended, a ${r.build} was the tenth point.`,
+    title: `${Object.entries(r.missing).map(([res, n]) => `${n} ${res}`).join(' and ')} short of winning`, more: `With ${Object.entries(r.missing).map(([res, n]) => `${n} more ${res}`).join(' and ')} on turn ${r.turn}, a ${r.build} would have won.`,
     picture: <span className="g-minis">{Object.entries(r.missing).map(([res, n]) => <MiniCard key={res} card={res} count={`−${n}`} />)}</span>,
   }
   if (r.kind === 'missing') return {
-    title: `No settlement on ${either(r.resources)} ${r.until === null ? (from === null ? 'all game' : 'since then') : `until turn ${r.until}`}`, more: r.index === null ? null : cornerWords(r) && `${cornerWords(r)}.`,
+    title: `No settlement on ${either(r.resources)} ${r.until === null ? (from === null ? 'all game' : 'since then') : `until turn ${r.until}`}`, more: sentences([bankWords(r), r.index === null ? null : cornerWords(r)]),
     picture: <span className="g-minis g-minis-bare">{r.resources.map(res => <MiniCard key={res} card={res} count={null} />)}</span>,
   }
   if (r.kind === 'slow') return {
@@ -290,18 +299,24 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
 
   // What the board shows for the headline, and what is said under it.
   const spot = about?.index ?? about?.robber?.index ?? null // where in the game it happened
-  const at = states[spot ?? states.length - 1], rings = kind === 'finish' ? hexesOf(about, players) : kind === 'short' ? { marks: couldBuild(at, who, about.build), text: null } : null
+  const at = states[spot ?? states.length - 1], rings = kind === 'finish' ? hexesOf(about, players) : kind === 'missing' ? cornersOf(about) : kind === 'robber' ? blockedOn(about) : kind === 'short' ? { marks: couldBuild(at, who, about.build), text: null } : null
   const said = line && lineSaid(at, line), then = line && lineSaid(at, about.instead).then, end = line && sure ? playOut(at, line).at(-1).state : null, title = end && gained(at, end, who)
   // Behind for good: the move that did it, in gold.
-  const ahead = kind === 'end' && spot !== null ? states[spot + 1] : null, fresh = ahead ? piecesOnlyIn(ahead, at).filter(p => p.colour === players[about.winner].colour) : []
+  const ahead = kind === 'end' && spot !== null ? states[spot + 1] : null, fresh = ahead ? piecesOnlyIn(ahead, at).filter(p => p.colour === players[about.winner].colour).map(p => ({ ...p, tag: `new ${BUILT[p.piece]}` })) : []
   const main = {
     fresh, state: ahead ?? at, line, sure, odds: kind === 'chance' ? oddsText(about.odds).replace('about ', '') : null, marks: rings?.marks, turn: spot === null ? null : at.turn, text: rings?.text,
   }
+  // What it cost, against the one who won, and nothing else to blame if that is little.
+  const winnerName = last.winner === null ? null : players[last.winner].name, paid = why?.filter(r => r.kind === 'missing').reduce((n, r) => n + cardCost(r, who, last.winner), 0)
+  const against = kind === 'robber' ? `${winnerName}, who won, lost ${about.all[last.winner]}` : kind === 'dice' ? `The dice left them ${offBy(about.all[who])}, and ${winnerName}, who won, ${offBy(about.all[last.winner])}` : null
   const words = !about ? [] : line
     ? [sure ? `${said.now}. ${title ? `${title} makes it` : 'That makes'} ${pointsOf(end, who)} points.` : `${said.now}. ${chanceWords(about, at)}.`]
     : kind === 'finish' ? [sentences(finishWords(about, players, who).slice(1))]
       : kind === 'short' ? [factOf(about, who, players, from).more]
-        : [about.turn === null ? `${players[about.winner].name} was never caught.` : `${players[about.winner].name} went ahead for good there.`]
+        : kind === 'missing' ? [sentences([bankWords(about)]), about.index === null ? null : sentences([cornerWords(about)])]
+          : kind === 'robber' ? [sentences([`${about.stolen} stolen, ${about.blocked} blocked`, against])]
+            : kind === 'dice' ? [sentences([against])] : kind === 'slow' ? [sentences([about.turn === null || about.best.player !== last.winner ? `${winnerName}, who won, had one on turn ${about.all[last.winner]}` : `${winnerName}, who won, had the first on turn ${about.best.turn}`])]
+              : [sentences([about.turn === null ? `${winnerName} was never caught` : `${fresh.length ? `This ${BUILT[fresh[0].piece]} put ${winnerName} ahead for good` : `${winnerName} went ahead for good there`}`, paid < 5 && 'Nothing big stands out: the dice, the robber and the bank each cost them less than a city'])]
 
   // Everything else that was found, each with its place on the board if it has one.
   const facts = !why ? [] : why.filter(r => r !== about && !['missed', 'searched', 'chance'].includes(r.kind) && !(r.kind === 'finish' && find('end'))).map(r => {
@@ -310,7 +325,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
     return {
       key: `${r.kind} ${r.until ?? ''}`, ...factOf(r, who, players, from, finish === about ? null : finish),
       cost: setBack(r, who, last.winner),
-      ...(r.kind === 'robber' ? { scene: { state: last, turn: null, marks: r.hexes.map(({ hex }) => ({ hex })), text: r.hexes.length ? 'Outlined: where the robber kept cards back' : null } } : r.kind === 'dice' ? { scene: { state: last, turn: null, text: null } } : {}),
+      ...(r.kind === 'robber' ? { scene: { state: last, turn: null, ...blockedOn(r) } } : r.kind === 'dice' ? { scene: { state: last, turn: null, text: null } } : {}),
       ...(Number.isInteger(index) ? { scene: { state: states[index], marks: ring?.marks, turn: states[index].phase === 'setup' ? null : states[index].turn, text: ring?.text }, open: () => onOpen(index, ring, who) } : {}),
     }
   })
@@ -359,13 +374,16 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
             <>
               <div className={`g-why-words${sure ? ' g-why-sure' : ''}`}>
                 <h2>{first.big}</h2>
-                {words.filter(Boolean).map(t => <p key={t}>{t}</p>)}
+                {words.filter(Boolean).slice(0, kind === 'missing' ? 1 : 9).map(t => <p key={t}>{t}</p>)}
                 {kind === 'chance' && <Odds good={about.gamble.good} of={about.gamble.of} />}
+                {kind === 'missing' && about.bank.paid > 0 && <Odds good={about.bank.got} of={about.bank.paid} label={`${about.bank.got} of ${about.bank.paid} cards came back`} bank />}
+                {kind === 'missing' && words[1] && <p>{words[1]}</p>}
+                {(kind === 'robber' || kind === 'dice' || kind === 'slow') && factOf(about, who, players, from).chart}
                 {sure && about.counted && <p>{about.counted.cards ? `Only for someone who had counted the dev cards: the last ${about.counted.cards} were all victory points.` : `Only for someone who had counted the ${about.counted.resource}.`}</p>}
-                {line && <p className="g-win-instead"><Icon name="close" size={16} /> {then ? `They ${then[0].toLowerCase()}${then.slice(1)} instead.` : 'They ended the turn instead.'}</p>}
+                {line && <p className="g-win-instead"><Icon name="close" size={16} /> {about.taken ? 'They played it, and it did not come.' : then ? `They ${then[0].toLowerCase()}${then.slice(1)} instead.` : 'They ended the turn instead.'}</p>}
                 <div className="g-row">
                   {line && <button className="g-btn g-btn-primary" onClick={() => openWin(about)}><Icon name="on" size={15} /> {sure ? 'Play it out' : 'Open it in the replay'}</button>}
-                  {!line && main.turn !== null && <button className="g-btn g-btn-primary" onClick={() => onOpen(spot, rings, who)}><Icon name="on" size={15} /> Open it in the replay</button>}
+                  {!line && spot !== null && <button className="g-btn g-btn-primary" onClick={() => onOpen(spot, rings, who)}><Icon name="on" size={15} /> Open it in the replay</button>}
                   {missed?.again.map(w => <button key={w.index} className="g-btn" onClick={() => openWin(w)} aria-label={`Turn ${w.turn}: ${lineText(states[w.index], w.line)}`}>Turn {w.turn} too</button>)}
                 </div>
               </div>

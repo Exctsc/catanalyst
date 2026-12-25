@@ -22,6 +22,13 @@ function Total({ steps }) {
   return <b className="g-won-total" key={lit} aria-label={`${steps.reduce((sum, s) => sum + s.points, 0)} points`}>{steps.slice(0, lit).reduce((sum, s) => sum + s.points, 0)}</b>
 }
 
+// The steps of a kind together: three houses are one thing to read, and lit one after the other.
+const WORD = { house: ['settlement', 'settlements'], city: ['city', 'cities'], road: ['Longest Road'], army: ['Largest Army'], cards: ['victory card', 'victory cards'] }
+const grouped = steps => [...new Set(steps.map(s => s.kind))].map(kind => {
+  const own = steps.flatMap((s, i) => (s.kind === kind ? [{ ...s, i }] : [])), points = own.reduce((sum, s) => sum + s.points, 0), n = kind === 'cards' ? points : own.length
+  return { kind, own, points, word: WORD[kind].length > 1 ? `${n} ${WORD[kind][n === 1 ? 0 : 1]}` : WORD[kind][0] }
+})
+
 export default function Won({ state, onWhy, onBoard }) {
   const { name, colour } = state.players[state.winner], [steps] = useState(() => countPoints(state, state.winner))
   return (
@@ -30,10 +37,10 @@ export default function Won({ state, onWhy, onBoard }) {
       <div className="g-won-how">
         <h2>{name} wins</h2>
         <ol>
-          {steps.map((s, i) => (
-            <li key={i} style={{ animationDelay: `${COUNT.start + i * COUNT.step}ms` }}>
-              {PICTURE[s.kind] ? <svg viewBox="-19 -18 38 34" aria-hidden="true">{PICTURE[s.kind](colour)}</svg> : <Icon name={s.kind === 'army' ? 'army' : 'trophy'} size={34} />}
-              <b>{s.points}</b>
+          {grouped(steps).map(({ kind, own, points, word }) => (
+            <li key={kind} style={{ animationDelay: `${COUNT.start + own[0].i * COUNT.step}ms` }}>
+              <span>{own.map(({ i }) => <i key={i} style={{ animationDelay: `${COUNT.start + i * COUNT.step}ms` }}>{PICTURE[kind] ? <svg viewBox="-19 -18 38 34" aria-hidden="true">{PICTURE[kind](colour)}</svg> : <Icon name={kind === 'army' ? 'army' : 'trophy'} size={34} />}</i>)}<b>{points}</b></span>
+              <small>{word}</small>
             </li>
           ))}
         </ol>
