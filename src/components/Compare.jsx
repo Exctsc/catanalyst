@@ -99,6 +99,7 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
   const [{ at, live }, setAt] = useState({ at: -1, live: false }) // it opens as one island,
   const [who, setWho] = useState(cmp.mover)
   const [playing, setPlaying] = useState(false)
+  const [large, setLarge] = useState(null) // on a phone: the one board shown large
   const go = next => setAt({ at: next, live: Math.abs(next - at) === 1 })
   useEffect(() => { // and tears a moment later, at once with Reduce Motion
     const timer = setTimeout(() => setAt(now => (now.at === -1 ? { at: cmp.rolled, live: false } : now)), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450)
@@ -112,14 +113,20 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
   const parted = at >= 0, step = parted ? cmp.steps[at] : null, one = parted ? null : cmp.trail[at - first]
   const [realState, lineState] = parted ? [step.real, step.line] : [one, one]
   const rows = parted ? step.rows : one.players.map((p, i) => { const same = { vp: cmp.past[at - first][i] }; return { real: same, line: same, changes: [] } })
-  const halos = piecesOnlyIn(lineState, realState), ghosts = piecesOnlyIn(realState, lineState), few = halos.length + ghosts.length <= 3
+  const halos = piecesOnlyIn(lineState, realState), ghosts = piecesOnlyIn(realState, lineState)
   const thrown = parted ? step.dice : one.dice, dice = thrown?.die1 ? { ...thrown, isRobber: thrown.total === 7 } : null
   const falls = live && step?.dice?.total && step.dice.total !== 7 ? { total: step.dice.total, key: at } : null
   const light = Math.min(3, hour({ ...realState, winner: null })) // day, and the same over both: only the games differ
   const view = (state, only, missing, side) => ({
     board: state.board, hidden: state.hidden, robberHex: state.robberHex, ...boardPieces(state), hour: light,
-    halos: only, ghosts: missing, labels: few, quiet: true, live, roll: falls, pays: live && step?.pays ? { key: at, list: step.pays[side] } : null,
+    halos: only, ghosts: missing, quiet: true, live, roll: falls, pays: live && step?.pays ? { key: at, list: step.pays[side] } : null,
   })
+  const legend = (only, missing, other) => only.length + missing.length > 0 && (
+    <ul className="g-twin-legend">
+      {only.length > 0 && <li><i className="g-only" />Only here</li>}
+      {missing.length > 0 && <li><i className="g-gone" />Only in {other}</li>}
+    </ul>
+  )
   const won = state => state.winner !== null && <span className="g-twin-won" style={{ '--who': state.players[state.winner].colour }}><Icon name="trophy" /> {state.players[state.winner].name}</span>
   const onKey = useEffectEvent(e => {
     if (e.key === 'Escape') { e.stopPropagation(); onClose() }
@@ -135,14 +142,16 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
     <div className="g-both g-compare" role="dialog" aria-label="Compare both games">
       <div className="g-twin-stage">
         <Twin
+          one={parted ? large : null} onPick={side => setLarge(now => (window.innerWidth > 720 ? null : now === null ? side : side === 'real' ? 'line' : 'real'))}
           parted={parted} className={parted && rows[who].real.vp === rows[who].line.vp ? 'g-twin-level' : ''}
-          real={{ title: 'Real game', points: parted ? rows[who].real.vp : undefined, whose: cmp.lineState.players[who], text: <Said words={said(cmp.split?.realTurn)}>{won(realState)}</Said>, board: view(realState, ghosts, halos, 'real') }}
-          line={{ title: 'What if', points: parted ? rows[who].line.vp : undefined, whose: cmp.lineState.players[who], text: <Said words={said(cmp.split?.lineTurn)}>{won(lineState)}</Said>, board: view(lineState, halos, ghosts, 'line') }}
+          real={{ title: 'Real game', points: parted ? rows[who].real.vp : undefined, whose: cmp.lineState.players[who], text: <Said words={said(cmp.split?.realTurn)}>{won(realState)}</Said>, legend: legend(ghosts, halos, 'What if'), board: view(realState, ghosts, halos, 'real') }}
+          line={{ title: 'What if', points: parted ? rows[who].line.vp : undefined, whose: cmp.lineState.players[who], text: <Said words={said(cmp.split?.lineTurn)}>{won(lineState)}</Said>, legend: legend(halos, ghosts, 'the real game'), board: view(lineState, halos, ghosts, 'line') }}
         >
           {parted && <Pile gap={step.gap[who]} name={cmp.lineState.players[who].name} />}
           {dice && <Dice dice={dice} fell={live && parted ? at : null} near />}
           <span className="g-twin-count">{at > 0 ? <><span className="g-desk-only">Roll </span><b>{at}</b> of {cmp.rolled}</> : parted ? null : 'One game'}</span>
         </Twin>
+        {parted && <button className="g-btn g-twin-both" onClick={() => setLarge(now => (now ? null : 'line'))}>{large ? 'Both' : 'Large'}</button>}
         {note && <p className="g-note"><Icon name="note" /> {note}</p>}
       </div>
       <footer className="g-both-foot">

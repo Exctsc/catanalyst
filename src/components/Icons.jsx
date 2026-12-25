@@ -31,6 +31,7 @@ const SIGNS = {
   swap: <path d="M4,8.5H19M15,4.5L19,8.5L15,12.5M20,15.5H5M9,11.5L5,15.5L9,19.5" {...line} strokeWidth={2.4} />,
   undo: <path d="M4,9H14A5.5,5.5 0 0 1 14,20H8M8.4,4.4L4,9L8.4,13.6" {...line} strokeWidth={2.4} />,
   note: <path d="M3,4H21V16.5H11L6.5,21V16.5H3Z" fill="currentColor" />,
+  people: <><circle cx={8.4} cy={8} r={4} fill="currentColor" /><path d="M1.6,20.5C1.6,15.6 4.6,13.4 8.4,13.4S15.2,15.6 15.2,20.5Z" fill="currentColor" /><path d="M15.4,4.4A3.9,3.9 0 0 1 15.4,11.8M17.4,13.8C20.4,14.6 22.2,16.8 22.4,20.5" {...line} /></>,
   menu: <path d="M4,6.5H20M4,12H20M4,17.5H20" {...line} strokeWidth={2.6} />,
   close: <path d="M5.5,5.5L18.5,18.5M18.5,5.5L5.5,18.5" {...line} strokeWidth={2.8} />,
   check: <path d="M4.5,12.6L9.8,18L19.5,6.6" {...line} strokeWidth={3} />,

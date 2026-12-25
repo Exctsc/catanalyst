@@ -19,7 +19,7 @@ export function ResourceCard({ resource, count = null, picked = null, badge = nu
   const body = (
     <>
       <span className="g-rcard-art" style={{ background: CARD_BG[resource] }}><ResourceIcon resource={resource} size={34} />{picked && <b key={picked} className="g-rcard-picked">{picked}</b>}</span>
-      {count !== null && <span className="g-rcard-count">{count}</span>}
+      {count !== null && <span className="g-rcard-count" data-none={count === 0 || undefined}>{count}</span>}
       <span className="g-rcard-name">{resource}</span>
       {badge && <span className="g-rcard-badge">{badge}</span>}
       {gain > 0 && <span className="g-rcard-gain">+{gain}</span>}

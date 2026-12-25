@@ -52,6 +52,14 @@ export function playerPips(state) {
   });
 }
 
+// What settling on a corner brings a player: its tiles, its harbour, the pips it adds per resource and those they have.
+export function cornerBrings(state, player, vertex) {
+  const { tiles, numbers, ports } = state.board, gain = zero();
+  const around = VERTEX_TO_HEXES[vertex].map(hex => ({ hex, resource: TILE_TO_RESOURCE[tiles[hex]] ?? null, number: numbers[hex], pips: TILE_TO_RESOURCE[tiles[hex]] ? pips(numbers[hex]) : 0 }));
+  for (const t of around) if (t.resource) gain[t.resource] += t.pips;
+  return { tiles: around, port: ports.find(p => p.vertices.includes(vertex))?.type ?? null, gain, now: playerPips(state)[player] };
+}
+
 // Expected cards per roll right now: pips / 36, skipping the robbed hex.
 export function expectedPerRoll(state) {
   return state.players.map(p => {

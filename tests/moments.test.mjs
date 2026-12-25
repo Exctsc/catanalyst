@@ -1,7 +1,8 @@
 // Moments worth another look: facts about a finished game that help a player
 // find the turn that cost it.
 import { replay, newGame, applyAction, legalSpots, dispatch } from '../src/game/engine.js';
-import { keyMoments, worthALook, canGetUnder } from '../src/game/moments.js';
+import { keyMoments, worthALook, canGetUnder, couldBuild } from '../src/game/moments.js';
+import { VERTEX_ADJACENCY } from '../src/game/gameRules.js';
 import { playGame } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -118,6 +119,13 @@ check(`whole games: losing Longest Road (${roads}) and Largest Army (${armies})`
   const plain = run(setUp([12, 7], give(0, { sheep: 9 })), [roll, end]), named = run(plain, [edit({ op: 'setName', player: 0, name: 'Ann' }), edit({ op: 'resume' })]);
   const seven = g => { const s = run(g, [roll]); return only(momentsOf(run(s, [{ type: 'discard', player: 0, cards: hand({ sheep: 4 }) }])), 0).find(m => m.kinds.some(k => k.kind === 'discard')); };
   check('a rename does not move a loss to another turn', seven(plain).index === seven(named).index);
+}
+// Where a build that was possible could have stood.
+{
+  const { state } = run(setUp([12]), [roll]), me = state.players[0], houses = me.settlements.map(s => s.intersectionIndex).toSorted((a, b) => a - b);
+  check('a city goes on one of their own settlements', JSON.stringify(couldBuild(state, 0, 'city').map(s => s.vertex).toSorted((a, b) => a - b)) === JSON.stringify(houses));
+  check('whatever they hold, and whoever is to move', me.resources.ore < 3 && couldBuild({ ...state, currentPlayerIndex: 1 }, 0, 'city').length === houses.length);
+  check('a settlement never next to another', couldBuild(state, 0, 'settlement').every(({ vertex }) => !VERTEX_ADJACENCY[vertex].some(v => state.players.some(p => p.settlements.some(s => s.intersectionIndex === v)))));
 }
 check('a game in its setup has none', keyMoments(replay(newGame({ seed: 1 }).options, []).states, []).length === 0);
 

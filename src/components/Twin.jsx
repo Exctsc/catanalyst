@@ -4,14 +4,16 @@ import HexBoard from './HexBoard'
 import { BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 
 // `real` and `line`: { board: props for the board, title, whose, text, points }. `whose`: the player with these points.
-export default function Twin({ parted, real, line, className = '', children }) {
+// `legend` on a side: what its gold and its dashes mean. `one`: 'real' or 'line' to show that one alone, over the whole height.
+export default function Twin({ parted, real, line, one = null, onPick, className = '', children }) {
   return (
-    <div className={`g-twin${parted ? ' g-twin-parted' : ''} ${className}`} style={{ '--shape': BOARD_WIDTH / BOARD_HEIGHT }}>
+    <div className={`g-twin${parted ? ' g-twin-parted' : ''} ${one ? ` g-twin-one g-twin-only-${one}` : ''} ${className}`} style={{ '--shape': BOARD_WIDTH / BOARD_HEIGHT }}>
       {[['real', real], ['line', line]].map(([kind, side]) => (
         <section key={kind} className={`g-twin-side g-twin-${kind}`} aria-label={side.title}>
-          <div className="g-isle" aria-hidden={side.quiet}><HexBoard water other={parted && kind === 'line'} {...side.board} /></div>
+          <div className="g-isle" aria-hidden={side.quiet} onClick={onPick && (() => onPick(kind))}><HexBoard water other={parted && kind === 'line'} {...side.board} /></div>
           <header>
             <h2 className={`g-twin-name${side.points === undefined ? ' g-twin-bare' : ''}`}>{side.points !== undefined && <b key={side.points}>{side.points}<small> points</small></b>}<span>{side.title}</span>{side.whose && <i style={{ '--who': side.whose.colour }}>{side.whose.name}</i>}</h2>
+            {side.legend}
             {side.text && <p className="g-twin-text">{side.text}</p>}
           </header>
         </section>

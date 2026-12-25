@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useState } from 'react';
 import { boardTarget } from '../game/targets';
 import {
   EDGES, VERTICES, HEX_CENTERS, HEX_TO_VERTICES, VERTEX_TO_HEXES, BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, COAST_RING, dock,
@@ -271,8 +271,8 @@ function Count({ steps, colour }) {
       {spots.toSorted((a, b) => (a.edges ? 0 : 1) - (b.edges ? 0 : 1)).map(({ i, x, y, edges, kind }) => (
         <g key={i} className="g-count" style={late(i)}>
           {edges
-            ? <>{edges.map(e => <line key={e} {...edgeEndpoints(e, 0.8)} stroke="#ffcf5a" strokeWidth={17} strokeLinecap="round" opacity={0.5} />)}{edges.map(e => <RoadPiece key={e} {...edgeEndpoints(e, 0.74)} colour={colour} />)}</>
-            : <><circle cx={x} cy={y} r={30} fill="#ffb52e" opacity={0.3} /><circle cx={x} cy={y} r={21} fill="#ffd873" opacity={0.65} />{kind === 'city' ? <City x={x} y={y} colour={colour} lit /> : <Settlement x={x} y={y} colour={colour} lit />}</>}
+            ? <>{edges.map(e => <line key={e} {...edgeEndpoints(e, 0.8)} stroke="#fff8e0" strokeWidth={17} strokeLinecap="round" opacity={0.85} />)}{edges.map(e => <RoadPiece key={e} {...edgeEndpoints(e, 0.74)} colour={colour} />)}</>
+            : <><circle cx={x} cy={y} r={24} fill="#fff8e0" stroke="#1b2129" strokeOpacity={0.55} strokeWidth={2} />{kind === 'city' ? <City x={x} y={y} colour={colour} lit /> : <Settlement x={x} y={y} colour={colour} lit />}</>}
         </g>
       ))}
       {spots.map(({ i, x, y, edges, vertex }) => (
@@ -310,7 +310,7 @@ const Sea = memo(function Sea() {
   );
 });
 
-// Then every ship in harbour runs up the winner's flag, one after the other round the island, and a light goes along
+// Then the ships of the winner's own harbours run up their flag, one after the other, and a light goes along
 // the winner's roads. Each flag is a sheet of its own that only slides and leans.
 const Fleet = ({ ports, colour, after }) => ports.map(({ x, y }, i) => (
   <svg key={i} className="g-flag" viewBox="-6 -34 52 40" aria-hidden="true" style={{ left: `${((x - 4.5 - VB_MIN_X) / VB_W) * 100}%`, top: `${((y - 50 - VB_MIN_Y) / VB_H) * 100}%`, width: `${(39 / VB_W) * 100}%`, animationDelay: `${after + i * 130}ms` }}>
@@ -352,9 +352,10 @@ const Beckon = memo(function Beckon({ free }) {
 
 // What a corner is worth, said by the board itself: its tiles in gold and their pips together, while a mouse
 // or the arrow keys are on it. It holds the places to press, so that a passing mouse draws nothing else again.
-function CornerHits({ board, legal, at, slabAt }) {
+function CornerHits({ board, legal, at, slabAt, onCorner }) {
   const [over, setOver] = useState(null), vertex = legal ? over ?? at ?? null : null;
   const seen = vertex !== null && legal.includes(vertex), worth = seen ? vertexPips(board, vertex) : 0;
+  useEffect(() => { onCorner?.(seen ? vertex : null); return () => onCorner?.(null); }, [onCorner, seen, vertex]);
   return (<>
     {seen && (
       <g pointerEvents="none">
@@ -378,7 +379,7 @@ function CornerHits({ board, legal, at, slabAt }) {
   </>);
 }
 
-export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, marks = [], selectedHex = null, selectedPort = null, live = false, water = live, roll = null, hour = 1, count = null, halos = [], ghosts = [], labels = false, quiet = false, other = false, targets = [], pays = null, view = null, children = null }) {
+export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLabels = null, hidden = null, dealt = null, placements = [], roads = [], cities = [], robberHex = null, highlightVertices, highlightEdges, onIntersectionClick, onEdgeClick, onHexClick, onPortClick, marks = [], selectedHex = null, selectedPort = null, live = false, water = live, roll = null, hour = 1, count = null, halos = [], ghosts = [], labels = false, quiet = false, other = false, targets = [], pays = null, view = null, children = null, onCorner = null }) {
   const clip = useId(), glow = useId();
   const [cursor, setCursor] = useState(null); // where the arrow keys are
   const ports = useMemo(() => board.ports.map(p => ({ ...p, ...dock(p.vertices) })), [board.ports]); // a game saved before the ships moved has them elsewhere
@@ -411,8 +412,8 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     return own(a) || !own(b) ? a : b;
   };
   const dark = hour >= 4, sun = { '--right': SUN[hour][0], '--down': SUN[hour][1] };
-  // `quiet`, in a comparison: what both games have steps back.
-  const veiled = quiet && halos.length + ghosts.length > 0;
+  // `quiet`, in a comparison: only what differs is marked, so the free corners show no dots.
+  const plain = quiet && halos.length + ghosts.length > 0;
   // The same places by keyboard: arrows go to the nearest one that way, Enter presses it.
   const places = targets.length ? targets.map(t => ({ vertex: t.vertex, press: t.onPick }))
     : onHexClick ? HEX_CENTERS.map((_, hex) => ({ hex, press: () => onHexClick(hex) }))
@@ -445,7 +446,6 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     </g>
     {art && <Light d={ISLAND} light={ON_LAND[hour]} sun={LOW_SUN[hour]} glow={glow} />}
     {/* In a comparison the land steps back; the numbers and everyone's pieces do not. */}
-    {veiled && <path d={ISLAND} fill="#0a1c2c" fillOpacity={0.26} />}
     {art && <Numbers tiles={board.tiles} numbers={board.numbers} hidden={hidden} dealt={dealt} />}
   </>);
   const moving = water && art && !view; // the water lies between the sea bed and the island
@@ -456,7 +456,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       const colour = roadMap.get(edgeIndex);
       // Without a list of legal edges (the position editor) placed roads can be clicked too.
       if (colour) return <Road key={`${edgeIndex} ${colour}`} edgeIndex={edgeIndex} colour={colour} faded={stepsBack(colour)} clickable={edges && !glowEdges} fresh={fresh.has(`r${edgeIndex}`) ? laidFrom(edgeIndex) : null} />;
-      if (veiled || !edges || (glowEdges && !glowEdges.has(edgeIndex))) return null;
+      if (plain || !edges || (glowEdges && !glowEdges.has(edgeIndex))) return null;
       return <RoadSlot key={edgeIndex} edgeIndex={edgeIndex} glow={!!glowEdges} />;
     })}
     <Corners />
@@ -563,11 +563,11 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           </text>
         </g>
       ))}
-      {corners && <CornerHits board={board} legal={highlightVertices} at={now?.vertex} slabAt={slabAt} />}
+      {corners && <CornerHits board={board} legal={highlightVertices} at={now?.vertex} slabAt={slabAt} onCorner={onCorner} />}
       {/* A word beside every difference, where it covers no number: `tag`, or which game has it. */}
       {labels && [...halos.map(h => [h, true]), ...ghosts.map(g => [g, false])].map(([place, here]) => {
         const text = place.tag ?? (here ? 'only here' : 'not here'), width = wide(text);
-        const at = middleOf(place, robberAt), spot = roomFor(at, [...[...halos, ...ghosts].map(o => middleOf(o, robberAt)), ...board.numbers.flatMap((n, i) => (n === null ? [] : [tokenAt(board.tiles, i)])), ...ports], width);
+        const at = middleOf(place, robberAt), spot = roomFor(at, [...[...halos, ...ghosts].map(o => middleOf(o, robberAt)), ...board.numbers.flatMap((n, i) => (n === null ? [] : [tokenAt(board.tiles, i)])), ...[...placements, ...cities].map(p => VERTICES[p.intersectionIndex]), ...ports], width);
         return (
           <g key={`${place.vertex} ${place.edge} ${place.hex}`} className="g-tag" transform={`translate(${spot.x},${spot.y})`} pointerEvents="none">
             <path d={`M0,0L${at.x - spot.x},${at.y - spot.y}`} stroke={here ? '#ffd873' : '#dfe9ee'} strokeWidth={3} strokeDasharray={`${Math.max(0, Math.hypot(at.x - spot.x, at.y - spot.y) - 20)} 99`} />
@@ -600,6 +600,6 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     {moving && <Sea />}
     {free.length > 0 && <Beckon free={free} />}
     {count && <Trail after={COUNT.start + count.steps.length * COUNT.step} roads={inARow(roads.filter(road => road.colour === count.colour).map(road => road.edgeIndex))} />}
-    {count && <Fleet after={COUNT.start} ports={ports} colour={count.colour} />}
+    {count && <Fleet after={COUNT.start} ports={ports.filter(port => port.vertices.some(v => count.steps.some(s => s.vertex === v)))} colour={count.colour} />}
   </>);
 }

@@ -94,7 +94,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
   const shown = held || !mark ? null : mark, here = { '--at': total ? at / total : 0 }
   // One line says it all: the pin or the turn under the mouse, else why this moment is worth a look, else the last move.
   const reason = moments.find(m => stops.findLastIndex(s => s <= m.index) === at), over = !hint && shown && shown !== now ? shown : now
-  const says = hint ?? `${over.player === null ? 'Setup' : `Turn ${over.turn}`} · ${over !== now ? players[over.player]?.name ?? '' : reason ? why(reason, named) : last ?? 'the empty island'}`
+  const says = hint ?? (over !== now ? players[over.player]?.name ?? '' : reason ? why(reason, named) : last ?? 'The empty island')
   return (
     <div className={`g-time${held ? ' g-time-held' : ''}`}>
       <div className="g-time-head">
@@ -105,7 +105,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
           <button className="g-round" onClick={() => go(at + 1)} disabled={at === total} aria-label="Step forward" title="Step forward (→)"><Icon name="on" /></button>
           <button className="g-round" onClick={forward} disabled={at === total} aria-label="Turn forward" title="Turn forward (Shift →)"><Icon name="last" /></button>
         </div>
-        <p className="g-time-says" style={{ '--who': over.player === null ? '#8ba3b0' : players[over.player].colour }}>{says}</p>
+        <p className="g-time-says" style={{ '--who': over.player === null ? '#8ba3b0' : players[over.player].colour }}><b>{over.player === null ? 'Setup' : `Turn ${over.turn}`}</b> <span>{says}</span></p>
         {children}
       </div>
       <div className="g-lanes" style={{ '--lanes': players.length }}>

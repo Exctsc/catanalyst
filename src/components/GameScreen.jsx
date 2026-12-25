@@ -8,7 +8,7 @@ import { DEV_META, DEV_ORDER } from './devMeta'
 import ShowBoard from './ShowBoard'
 import { PIECE_LIMITS, vpCardCount } from '../game/gameActions'
 import { cardMoves, countPoints, hour } from '../game/events'
-import { keyMoments, worthALook } from '../game/moments'
+import { keyMoments, worthALook, couldBuild } from '../game/moments'
 import { parseDiceScript, formatDiceQueue, DICE_LABELS } from '../game/dice'
 import { openIntersectionPips } from '../game/analysis'
 import { BOARD_WIDTH, BOARD_HEIGHT, HEX_TO_VERTICES } from '../game/gameRules'
@@ -20,6 +20,8 @@ import Won from './Won'
 import GameLog from './GameLog'
 import { WhatIfButtons, WhatIfPanel, WhatIfSign, Change } from './WhatIf'
 import CompareBoards from './Compare'
+import Corner from './Corner'
+import { cornerWire } from './wire'
 import Verdict from './Verdict'
 import { closestLoser } from '../game/headline'
 import Timeline from './Timeline'
@@ -506,6 +508,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const gameState = replaying ? replayStates[replayAt] : game.state
   const [showPips, setShowPips] = useState(false)
   const [message, setMessage] = useState(null)
+  const [corner] = useState(cornerWire)
   const [tab, setTab] = useState(null) // null: the first there is
   const [why, setWhy] = useState(null) // whose page of "What cost the game?" is open
   // Every state of the game, for that page, the Analysis tab and the turns worth another look.
@@ -591,6 +594,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const sidebar = useRef(null), centre = useRef(null)
   const [ringed, setRinged] = useState(null) // spots a reason points at, while the replay stands there: { at, marks, text }
   const rings = replaying && ringed?.at === replayAt ? ringed : null
+  // Standing at a pin that says a build was possible: where.
+  const pinned = replaying && !dragging && !rings ? moments.find(m => stopOf(m.index) === stopOf(replayAt)) : null, build = pinned?.kinds.find(k => k.kind === 'city' || k.kind === 'settlement')?.kind
+  const possible = useMemo(() => (build ? couldBuild(gameState, pinned.player, build) : []), [build, pinned, gameState])
   function openReplay(index, rings = null) {
     setReplayAt(stops[stopOf(index)])
     setRinged(rings && { ...rings, at: stops[stopOf(index)] })
@@ -868,7 +874,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     setMenuOpen(false)
     setNoting(false)
     const link = await onShare(replaying ? replayAt : game.actions.length, note)
-    if (!link) { setMessage('This game is too long for a link. Use Export instead.'); return }
+    if (!link) { setMessage('This game is too long for a link. Save it as a file instead.'); return }
     try {
       await navigator.clipboard.writeText(link)
       setCopied(note ? 'Link copied, with your note' : cmp && !replaying ? 'Link copied. It opens both boards side by side' : 'Link copied. It opens the game at this exact moment')
@@ -906,6 +912,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     () => <GameLog log={game.state.log} shown={logShown} players={game.state.players} onPick={canPick ? openLogLine : null} open={menuOpen} />,
     [game.state.log, logShown, game.state.players, canPick, allStates, menuOpen], // eslint-disable-line react-hooks/exhaustive-deps -- openLogLine only reads these
   )
+  const finished = winner !== null && !sandbox && !wonBar // and looked at
   const inLine = parent && !online && !sandbox && !replaying, openTab = tab === 'analysis' ? tab : inLine && tab !== 'log' ? 'line' : 'log'
   const replayPanel = replaying && (
     <ReplayPanel
@@ -920,21 +927,19 @@ export default function GameScreen({ game, setGame, online = null, parent = null
 
   const gameButtons = !sandbox && !replaying && !guest && (
     <>
-      {!online && <button className="g-btn g-btn-primary" onClick={() => { setMenuOpen(false); onHostOnline() }}>Play online</button>}
-      <button className="g-btn" onClick={() => copyLinkWith(null)}>Share</button>
-      <button className="g-btn" onClick={onExport}>Export</button>
-      <button className="g-btn" onClick={() => openReplay(game.actions.length)}>
-        Replay
-      </button>
+      {!online && <button className="g-btn g-btn-primary" onClick={() => { setMenuOpen(false); onHostOnline() }}><Icon name="people" size={20} /> Play online</button>}
+      <button className="g-btn" onClick={() => copyLinkWith(null)}><Icon name="link" size={20} /> Share</button>
+      <button className="g-btn" onClick={onExport}><Icon name="folder" size={20} /> Save as a file</button>
+      <button className="g-btn" onClick={() => openReplay(game.actions.length)}><Icon name="undo" size={20} /> Replay</button>
       {/* Not while the board is face down: a finished edit ends the setup, which would deal it. */}
       {!gameState.hidden && <button className="g-btn" onClick={() => { sidebar.current.scrollTop = 0; setMenuOpen(false); setSandbox(editor); setTradeOpen(false); setBuildMode(null); setDevPanel(null) }}>
-        Edit position
+        <Icon name="pencil" size={20} /> Edit position
       </button>}
     </>
   )
 
   return (
-    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying || sandbox ? ' g-replaying' : ''}${replaying || wonBar ? ' g-foot' : ''}${rolling ? ' g-rolling' : ''}${tradeOpen && showActions && !preRoll && !offer ? ' g-trading' : ''}${dragging ? ' g-scrubbing' : ''}`}>
+    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying || sandbox ? ' g-replaying' : ''}${replaying || wonBar ? ' g-foot' : ''}${rings ? ' g-ringed' : ''}${rolling ? ' g-rolling' : ''}${tradeOpen && showActions && !preRoll && !offer ? ' g-trading' : ''}${dragging ? ' g-scrubbing' : ''}`}>
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home" aria-label="Home"><Icon name="hex" size={28} /><span className="g-brand-text"> Catanalyst</span></button>
         <span className="g-turn" style={{ color: (winner ?? currentPlayer).colour }}>{winner ? `${winner.name} won` : `${currentPlayer.name}'s turn`}</span>
@@ -1013,7 +1018,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               roll={news?.roll?.total === 7 ? null : news?.roll}
               hour={counting ? 5 : winner ? 1 : hour(gameState)}
               count={counting ? { steps: countPoints(gameState, gameState.winner), colour: winner.colour } : null}
-              marks={sandbox ? [...warnings.flatMap(w => w.marks), ...doubt] : rings?.marks ?? []}
+              marks={sandbox ? [...warnings.flatMap(w => w.marks), ...doubt] : rings?.marks ?? possible}
               underlay={sandbox && tracing ? picture : null}
               hexOpacity={sandbox && tracing ? 0.3 : 1}
               robberHex={gameState.robberHex}
@@ -1022,6 +1027,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               onIntersectionClick={boardInteractive ? handleIntersectionClick : undefined}
               onEdgeClick={boardInteractive ? handleEdgeClick : undefined}
               targets={victims}
+              onCorner={corner.tell}
               onHexClick={boardInteractive && (sandbox ? sandbox.tool === 'robber' : robber?.stage === 'move') ? handleHexClick : undefined}
             />
           </BoardViewport>
@@ -1097,11 +1103,12 @@ export default function GameScreen({ game, setGame, online = null, parent = null
               )}
             </div>
             {openTab === 'line' && <WhatIfPanel cmp={cmp} gone={!parentGame} onRetry={onRetry} onParent={onOpenParent} />}
+            {openTab === 'log' && isSetup && !replaying && !sandbox && <Corner state={gameState} wire={corner} />}
             {openTab === 'log' && logPane}
             {tab === 'analysis' && history && (
               <>
                 {!online && !sandbox && (
-                  <div className="g-side-section g-why-door">
+                  <div className={`g-side-section g-why-door${finished ? ' g-phone-only' : ''}`}>
                     <h2>What cost the game?</h2>
                     <div>
                       {game.state.players.map((p, i) => i !== game.state.winner && <button key={p.id} aria-label={p.name} title={p.name} style={{ '--who': p.colour }} onClick={() => setWhy(i)}><svg viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg><span>{p.name}</span></button>)}
@@ -1249,16 +1256,17 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           </div>
         )}
 
-        {!replaying && <div className={`g-hand${isSetup && Object.values(inHand ?? {}).every(n => n === 0) ? ' g-hand-none' : ''}`}>
+        {!replaying && !finished && <div className={`g-hand${isSetup && Object.values(inHand ?? {}).every(n => n === 0) ? ' g-hand-none' : ''}`}>
           {viewer && RESOURCES.map(r => <ResourceCard key={!rolling && gains[r] > 0 ? `${r} ${inHand[r]}` : r} resource={r} count={inHand[r]} gain={rolling ? 0 : gains[r]} hand={`${viewerIndex} ${r}`} />)}
         </div>}
 
-        {!isSetup && !sandbox && !replaying && viewer && <DevHand player={viewer} canPlay={canPlayDev && myTurn} onPlay={handlePlayDev} />}
+        {!isSetup && !sandbox && !replaying && !finished && viewer && <DevHand player={viewer} canPlay={canPlayDev && myTurn} onPlay={handlePlayDev} />}
 
         {!replaying && <div className="g-actions">
           <div className="g-undo-dice">
             {canUndo && <button className="g-btn g-undo" onClick={handleUndo} title="Undo" aria-label="Undo"><Icon name="undo" /> <span>Undo</span></button>}
           </div>
+          {finished && !online && <button className="g-btn g-btn-primary g-after" onClick={() => setWhy(closestLoser(gameState))}>What cost the game?</button>}
 
           {stealing && (
             <div className="g-actionbar">

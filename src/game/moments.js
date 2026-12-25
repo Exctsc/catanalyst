@@ -22,6 +22,12 @@ export function tradesFor(state, player, cost) {
   return trades;
 }
 
+// Where a player could have built a 'city' or a 'settlement' there, had they the cards for it: [{ vertex }].
+export function couldBuild(state, player, build) {
+  const able = { ...state, currentPlayerIndex: player, players: state.players.map((p, i) => (i === player ? { ...p, resources: Object.fromEntries(Object.keys(p.resources).map(r => [r, 9])) } : p)) };
+  return legalSpots(able, build).map(vertex => ({ vertex }));
+}
+
 // Whether they could have got down to seven cards that turn, by building or trading with the bank.
 export function canGetUnder(state, player) {
   const seen = new Set();

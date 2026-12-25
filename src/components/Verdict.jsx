@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { City, Settlement, RoadIcon, DevCardIcon, Robber } from './BoardArt'
 import { MiniCard, CardFace } from './Cards'
-import { SAYS } from '../game/moments'
+import { SAYS, couldBuild } from '../game/moments'
 import Icon from './Icons'
 import HexBoard from './HexBoard'
 import { headline } from '../game/headline'
@@ -12,7 +12,7 @@ import { boardPieces } from '../game/gameState'
 import { hour } from '../game/events'
 import { vpCardCount } from '../game/gameActions'
 import { RESOURCES } from '../game/analysis'
-import { legalSpots } from '../game/engine'
+import { piecesOnlyIn } from '../game/whatif'
 import { countedFrom, setBack } from '../game/reasons'
 import { lineSteps, lineText, lineMarks, lineSaid, playOut, gained, cardMoves, oddsText } from '../game/lineWords'
 
@@ -89,6 +89,11 @@ function chanceWords({ gamble, was }, state) {
   const what = gamble.kind === 'steal' ? `cards ${state.players[gamble.victim].name} held` : 'dev cards nobody had seen'
   return `${good} of the ${of} ${what} would have won it${gamble.need > 1 ? `, and it took ${gamble.need} of them` : ''}. The ${card} was ${was ? 'one' : 'not one'} of them`
 }
+
+// The same odds to look at: the cards nobody had seen, face down, with the winning ones turned to the light.
+const Odds = ({ good, of }) => (
+  <p className="g-odds" role="img" aria-label={`${good} of ${of}`}>{Array.from({ length: of }, (_, i) => <i key={i} className={i < good ? 'g-odds-good' : undefined} style={{ '--i': i }} />)}</p>
+)
 
 // What another place for the robber would have done, on the loser's last turn.
 function robberWords({ knight, hexes, draw, lucky, none }, how, me, name) {
@@ -175,12 +180,6 @@ function useVerdict(game, who) {
   return found?.game === game && found.who === who ? found : NOTHING
 }
 
-// Where a player could have built one, with the cards for it: what was in reach on that turn.
-function spotsFor(state, who, build) {
-  const able = { ...state, currentPlayerIndex: who, players: state.players.map((p, i) => (i === who ? { ...p, resources: Object.fromEntries(RESOURCES.map(r => [r, 9])) } : p)) }
-  return legalSpots(able, build).map(vertex => ({ vertex }))
-}
-
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const FIRST = 1200, EACH = 1500 // long enough to see which cards went
 
@@ -204,7 +203,7 @@ const pointsOf = (state, who) => state.players[who].victoryPoints + vpCardCount(
 
 // The island. With a line it plays its moves one after another: what is new on it stays marked, the hand under it
 // shows the cards that go and come, and if the line wins, the points climb to ten.
-function Stage({ state, line, sure, odds, marks = [], who, turn, text, back, onBack }) {
+function Stage({ state, line, sure, odds, marks = [], fresh = [], who, turn, text, back, onBack }) {
   const frames = useMemo(() => playOut(state, line ?? []), [state, line]), last = frames.length - 1, colour = state.players[who].colour
   const [run, setRun] = useState(0), [at, setAt] = useState(() => (calm() ? last : 0))
   useEffect(() => {
@@ -220,7 +219,7 @@ function Stage({ state, line, sure, odds, marks = [], who, turn, text, back, onB
         <div className="g-stage-isle" style={{ '--isle': BOARD_WIDTH / BOARD_HEIGHT }}>
           <HexBoard
             key={run} board={now.board} hidden={now.hidden} robberHex={now.robberHex} {...boardPieces(now)} live water labels
-            hour={Math.min(3, hour(state))} marks={line ? [] : marks} halos={tags.slice(0, lineMarks(line?.slice(0, at) ?? []).length)}
+            hour={Math.min(3, hour(state))} marks={line ? [] : marks} halos={line ? tags.slice(0, lineMarks(line.slice(0, at)).length) : fresh}
           />
         </div>
       </div>
@@ -291,10 +290,12 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
 
   // What the board shows for the headline, and what is said under it.
   const spot = about?.index ?? about?.robber?.index ?? null // where in the game it happened
-  const at = states[spot ?? states.length - 1], rings = kind === 'finish' ? hexesOf(about, players) : kind === 'short' ? { marks: spotsFor(at, who, about.build), text: null } : null
+  const at = states[spot ?? states.length - 1], rings = kind === 'finish' ? hexesOf(about, players) : kind === 'short' ? { marks: couldBuild(at, who, about.build), text: null } : null
   const said = line && lineSaid(at, line), then = line && lineSaid(at, about.instead).then, end = line && sure ? playOut(at, line).at(-1).state : null, title = end && gained(at, end, who)
+  // Behind for good: the move that did it, in gold.
+  const ahead = kind === 'end' && spot !== null ? states[spot + 1] : null, fresh = ahead ? piecesOnlyIn(ahead, at).filter(p => p.colour === players[about.winner].colour) : []
   const main = {
-    state: at, line, sure, odds: kind === 'chance' ? oddsText(about.odds).replace('about ', '') : null, marks: rings?.marks, turn: spot === null ? null : at.turn, text: rings?.text,
+    fresh, state: ahead ?? at, line, sure, odds: kind === 'chance' ? oddsText(about.odds).replace('about ', '') : null, marks: rings?.marks, turn: spot === null ? null : at.turn, text: rings?.text,
   }
   const words = !about ? [] : line
     ? [sure ? `${said.now}. ${title ? `${title} makes it` : 'That makes'} ${pointsOf(end, who)} points.` : `${said.now}. ${chanceWords(about, at)}.`]
@@ -304,7 +305,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
 
   // Everything else that was found, each with its place on the board if it has one.
   const facts = !why ? [] : why.filter(r => r !== about && !['missed', 'searched', 'chance'].includes(r.kind) && !(r.kind === 'finish' && find('end'))).map(r => {
-    const ring = r.kind === 'end' && finish && finish !== about ? hexesOf(finish, players) : cornersOf(r) ?? (r.kind === 'short' ? { marks: spotsFor(states[r.index], who, r.build), text: null } : null)
+    const ring = r.kind === 'end' && finish && finish !== about ? hexesOf(finish, players) : cornersOf(r) ?? (r.kind === 'short' ? { marks: couldBuild(states[r.index], who, r.build), text: null } : null)
     const index = r.kind === 'end' && ring ? finish.robber.index : r.kind === 'finish' ? r.robber?.index : r.index
     return {
       key: `${r.kind} ${r.until ?? ''}`, ...factOf(r, who, players, from, finish === about ? null : finish),
@@ -322,7 +323,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
     facts.push({
       key: `moment ${m.index}`, title: `Turn ${m.turn}: ${SAYS[kinds[0].kind]}`, more: `${words[0].toUpperCase()}${words.slice(1)}.`,
       picture: <span className="g-fact-sign">{build ? <svg viewBox="-20 -20 40 40" aria-hidden="true">{build.kind === 'city' ? <g transform="scale(1.4)"><City x={0} y={0} colour={player.colour} /></g> : <g transform="scale(1.9)"><Settlement x={0} y={0} colour={player.colour} /></g>}</svg> : <Icon name={{ discard: 'cards', road: 'road', army: 'army' }[kinds[0].kind]} />}</span>,
-      scene: { state: states[m.index], marks: build ? spotsFor(states[m.index], who, build.kind) : [], turn: m.turn, text: null }, open: () => onOpen(m.index, null, who),
+      scene: { state: states[m.index], marks: build ? couldBuild(states[m.index], who, build.kind) : [], turn: m.turn, text: null }, open: () => onOpen(m.index, null, who),
     })
   }
   if (early) {
@@ -359,6 +360,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
               <div className={`g-why-words${sure ? ' g-why-sure' : ''}`}>
                 <h2>{first.big}</h2>
                 {words.filter(Boolean).map(t => <p key={t}>{t}</p>)}
+                {kind === 'chance' && <Odds good={about.gamble.good} of={about.gamble.of} />}
                 {sure && about.counted && <p>{about.counted.cards ? `Only for someone who had counted the dev cards: the last ${about.counted.cards} were all victory points.` : `Only for someone who had counted the ${about.counted.resource}.`}</p>}
                 {line && <p className="g-win-instead"><Icon name="close" size={16} /> {then ? `They ${then[0].toLowerCase()}${then.slice(1)} instead.` : 'They ended the turn instead.'}</p>}
                 <div className="g-row">

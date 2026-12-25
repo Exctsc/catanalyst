@@ -36,7 +36,7 @@ export default function ShowBoard({ state, dealt, replay = null, onClose }) {
         </div>
         <div className="g-show-players">
           {state.players.map((p, i) => (
-            <section key={p.id} className={i === state.currentPlayerIndex ? 'g-show-now' : undefined} style={{ borderColor: p.colour }}>
+            <section key={p.id} className={i === state.currentPlayerIndex ? 'g-show-now' : undefined} style={{ borderColor: p.colour, '--who': p.colour }}>
               <h2>
                 <span className="g-pname">{p.name}</span>
                 {state.longestRoad === i && <Icon name="road" label="Longest Road" />}
