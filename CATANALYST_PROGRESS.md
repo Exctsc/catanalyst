@@ -44,8 +44,11 @@
 - **`Verdict.jsx` is the page behind "What cost the game?"**: one live island (`Stage`) that plays the line move by move (`playOut` in
   `game/lineWords.js`), marks only the new piece (`lineMarks`), shows the hand with what each move takes and gives (`cardMoves`) and counts the points,
   one sentence (`lineSaid`), one button, and the facts as one line each, which say the rest when pressed. Pressing a fact shows its
-  place on the island. A chance is drawn as cards face down, the winning ones turned up (`Odds`). `game/headline.js` picks the headline (tested). The page opens from the win and from the Analysis tab.
-  A fact that did not set the player back next to the winner (`setBack` in `game/reasons.js`, tested) goes under "Not the reason". A tile to notice
+  place on the island. A chance is drawn as cards face down, the winning ones turned up (`Odds`). `game/headline.js` picks the headline (tested): a win or a chance they had, else what
+  cost them the most cards against the winner (`cardCost` in `game/reasons.js`: robber, dice, the bank for a resource with no settlement on it) if that is a
+  city's worth, else never or late building, else since when they were behind. A chance they played and lost is `taken`, never missed. The page opens from the win and from the Analysis tab.
+  A fact that did not set the player back next to the winner (`setBack` in `game/reasons.js`, tested) goes under "Not the reason"; so does a
+  resource left for a corner with more pips and never bought from the bank. A tile to notice
   gets its edge drawn, never a ring over its number.
 - **On a what-if line the column has a third tab, "What if"**: whose cards differ from the real game, and the ways back.
 - **The online panel** is a room code, one button for the link and one card a seat; the rules of play are folded away under it.
@@ -58,14 +61,15 @@
 - Keep `:has()` off `:root` and off anything that wraps the board: it made every step of a replay restyle the whole page.
 - `Dice.jsx` CSS cubes, thrown in from the right and in sight from the first frame; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx`
   the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`). A sign on the sea says
-  the turn and what was just done, or why the pin under the mouse is there; a pin rings the places where that build was possible (`couldBuild` in `game/moments.js`); "Try another move here" stands at its end. Points read the same there and in the list.
+  the turn and what was just done, or why the pin under the mouse is there; a pin rings the places where that build was possible (`couldBuild` in `game/moments.js`). That sign is always about
+  the board as it stands: what the mouse is over on the strip gets a tag of its own right there; "Try another move here" stands at its end. Points read the same there and in the list.
   `Compare.jsx` both games, one tile a player and the road that forks (`forkSigns`). The strip's signs are drawn once: only the handle knows where the replay
   stands, and its flag says the turn and what was just done.
 - What a scrub step does not change must stay the same object: `Land`, `Port`, `Road`, the houses and the log are memoised, and
   the log and the sounds wait while the handle is held.
 - **The light follows the leader.** `hour(state)` in `game/events.js` goes from morning (0) to dusk (4, at nine points on view); 5 is the evening while
   a win is counted. `HexBoard` lays one flat colour over the sea and one over the land; pieces and numbers stay clear of it.
-- **A win keeps the board readable**: the winner's pieces light up one by one, the others step back a little, a light runs along the winner's roads and the
+- **A win keeps the board readable**: the winner's pieces are lifted one by one and the tiles round them take the winner's colour along their edge, the others step back a little, a light runs along the winner's roads and the
   ships in the winner's own harbours run up a flag. The robber's tile keeps its colour under dark stripes. Every piece has a pale rim (`Rim`, `RoadRim`).
 - **What just happened is staged.** `game/events.js` works out which cards moved, whose points to count and in what order (tested);
   `Flights.jsx` flies the cards, `Won.jsx` and `Count` in `HexBoard.jsx` count a win, `GameLog.jsx` + `game/logWords.js` show the log in pictures.

@@ -16,9 +16,11 @@ game there with those moves made.
 | It says | When |
 |---|---|
 | **Turn 21 was a win** | The win was certain, whatever card came |
-| **Turn 20: about 1 in 3 to win** | It hung on one unseen card, and it says how many of them win |
+| **Turn 20: a 1 in 3 chance missed** | It hung on one unseen card, and it says how many of them win |
+| **Turn 62: a 64% chance did not come** | They played that chance and lost it. Nothing was missed |
 | **Not sure about turn 21** | Too many ways to play it to try them all |
 | **With hindsight, turn 20** | Another move a turn earlier would have won, but only on the dice that came |
+| **No wood or ore all game** | No turn could have been won, so it names what cost the most cards against the winner: here the bank took 34 cards for 11. It can also be the robber, the dice, or never building |
 | **No sure win in any of 21 turns** | It looked at every turn and found none |
 
 **Checked against brute force.** A slow second program knows only the rules and presses every button.
@@ -66,6 +68,7 @@ Each round a new critic, told to be harsh, who had not seen the earlier rounds. 
 | 6 | 6.2 | The replay's side column was too full and its type too small; the win went dark | The strip got its own header, the column wider and larger, one log line a roll, the win flies the winner's flags |
 | 7 | 6.7 | The newest log line was hidden on a laptop, the bar charts could not be read, and the loss review listed things that did not cost the game | The log fits, bars run the full width, and the review now has a short "Not the reason" list |
 | 8 | 6.8 | The island was good but its frame was a stock dark dashboard: an empty hand after the game, a strip that squeezed the board, a dimmed comparison | Scores became sails, the replay strip became one row, nothing is dimmed, a phone can show one large board, the big board fills the screen |
+| 9 | 6.8 | Two things misled: a fact whose own numbers spoke against it, and a replay heading that ran ahead of the board | The headline is now a cause the page can prove, the heading always means the board you see, and a win lights the winner's land |
 
 ## Speed and access
 
