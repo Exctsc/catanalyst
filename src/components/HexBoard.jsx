@@ -7,7 +7,8 @@ import { HIDDEN_TILE } from '../game/twist.js';
 import { COUNT, inARow } from '../game/events.js';
 import { vertexPips } from '../game/analysis.js';
 import { nearest, closest, sayPlace } from '../game/cursor.js';
-import { scenes, beside, LAND, RISE, SUN } from './land.js';
+import { scenes, beside, LAND, SUN } from './land.js';
+import { riseOf } from './artFiles.js';
 import { Tile, TileClip, Slab, SLAB, SLAB_PATH, TerrainArt, SeaBed, Beach, Settlement, City, RoadPiece, RoadRim, Rim, Robber, PortArt, Pier } from './BoardArt.jsx';
 
 // HEX_TO_VERTICES lists each hex's corners in angle order, so they trace the outline.
@@ -125,7 +126,7 @@ const Road = memo(function Road({ edgeIndex, colour, faded, clickable, fresh }) 
   const ends = edgeEndpoints(edgeIndex, 0.74), line = fresh === EDGES[edgeIndex][1] ? { x1: ends.x2, y1: ends.y2, x2: ends.x1, y2: ends.y1 } : ends;
   return (
     <g data-edge={edgeIndex} opacity={faded ? 0.7 : undefined} style={clickable ? { cursor: 'pointer' } : undefined}>
-      <g className={fresh === null ? undefined : 'g-laid'}><RoadRim {...line} pathLength={1} /><RoadPiece {...line} colour={colour} /></g>
+      <g className={fresh === null ? undefined : 'g-laid'}><RoadRim {...line} colour={colour} pathLength={1} /><RoadPiece {...line} colour={colour} /></g>
       {clickable && <line {...line} stroke="transparent" strokeWidth={HIT_STROKE} strokeLinecap="round" />}
     </g>
   );
@@ -153,7 +154,7 @@ const Tiles = memo(function Tiles({ board, hidden, dealt, clip, opacity, hour, s
         return (
           <g key={i} transform={`translate(${cx},${cy})`}>
             <g {...(dealt === 'hexes' ? deal(i) : {})}>{flat ? <Tile {...tile} opacity={opacity} /> : <Slab {...tile} hour={hour} />}</g>
-            {!flat && terrain === HIDDEN_TILE && <Unknown y={-24 - RISE[terrain]} />}
+            {!flat && terrain === HIDDEN_TILE && <Unknown y={-24 - riseOf(terrain)} />}
             {selectedHex === i && <path d={HEX_PATH} fill="none" stroke="#fff" strokeWidth={4.5} strokeLinejoin="round" />}
           </g>
         );
@@ -164,7 +165,7 @@ const Tiles = memo(function Tiles({ board, hidden, dealt, clip, opacity, hour, s
 const deal = i => ({ className: 'g-dealt', style: { animationDelay: `${i * 45}ms` } });
 
 // Where a tile's number stands: on top of its slab.
-const tokenAt = (tiles, hex) => ({ x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy + TOKEN_Y * SLAB - RISE[tiles[hex]] });
+const tokenAt = (tiles, hex) => ({ x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy + TOKEN_Y * SLAB - riseOf(tiles[hex]) });
 
 const middleOf = ({ vertex, edge, hex }, robberAt) => {
   if (vertex !== undefined) return VERTICES[vertex];
@@ -220,8 +221,8 @@ const Lift = memo(function Lift({ board, total, robberHex, clip, hour }) {
     <g key={i} transform={`translate(${HEX_CENTERS[i].cx},${HEX_CENTERS[i].cy})`} pointerEvents="none">
       <path className="g-lift-hole" d={SLAB_PATH} fill="#1d120a" />
       <g className="g-lift">
-        <Slab terrain={board.tiles[i]} seed={i} kind={scene[i]} clip={clip} hour={hour} rise={RISE[board.tiles[i]] + 9} />
-        <g transform={`translate(0,${-RISE[board.tiles[i]] - 9})`}>
+        <Slab terrain={board.tiles[i]} seed={i} kind={scene[i]} clip={clip} hour={hour} rise={riseOf(board.tiles[i]) + 9} />
+        <g transform={`translate(0,${-riseOf(board.tiles[i]) - 9})`}>
           <path d={SLAB_PATH} fill="none" stroke="#ffe08a" strokeWidth={4} strokeLinejoin="round" />
           <Token cx={0} cy={TOKEN_Y * SLAB} number={n} />
         </g>
@@ -405,10 +406,10 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
     if (spot?.edge !== undefined) onEdgeClick(spot.edge);
   }
   const art = hexOpacity === 1; // while a screenshot is traced, its own art and numbers show through
-  const slabAt = hex => `translate(${HEX_CENTERS[hex].cx},${HEX_CENTERS[hex].cy - (art ? RISE[board.tiles[hex]] : 0)})`;
+  const slabAt = hex => `translate(${HEX_CENTERS[hex].cx},${HEX_CENTERS[hex].cy - (art ? riseOf(board.tiles[hex]) : 0)})`;
   const pieces = [...placements.map(p => `s${p.intersectionIndex}`), ...cities.map(c => `c${c.intersectionIndex}`), ...roads.map(r => `r${r.edgeIndex}`)].join(' ');
   const { fresh, from } = useFresh(pieces, robberHex, live);
-  const robberAt = hex => ({ x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy - (art ? RISE[board.tiles[hex]] : 0) + (board.numbers[hex] !== null || hidden?.hexes?.includes(hex) ? ROBBER_Y : 4) });
+  const robberAt = hex => ({ x: HEX_CENTERS[hex].cx, y: HEX_CENTERS[hex].cy - (art ? riseOf(board.tiles[hex]) : 0) + (board.numbers[hex] !== null || hidden?.hexes?.includes(hex) ? ROBBER_Y : 4) });
   const robber = robberHex !== null ? robberAt(robberHex) : null, jump = from !== null && from !== robberHex ? robberAt(from) : null;
   // A new road grows out of what its owner already has there.
   const laidFrom = edge => {
@@ -472,7 +473,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
         <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`} opacity={stepsBack(colour) ? 0.7 : undefined}>
           {set && VERTEX_TO_HEXES[i].map(h => <path key={h} className="g-bump" d={HEX_PATH} transform={`translate(${HEX_CENTERS[h].cx - x},${HEX_CENTERS[h].cy - y})`} fill="#fff" pointerEvents="none" />)}
           {set && <><ellipse className="g-set-shadow" cx={3} cy={9} rx={17} ry={6} fill="#07141d" pointerEvents="none" /><Dust /></>}
-          <g className="g-piece"><g className={set ? 'g-set' : undefined}><Rim city={Boolean(cityColour)} /><Building x={0} y={0} colour={colour} lit={dark && (!count || count.colour === colour)} /></g></g>
+          <g className="g-piece"><g className={set ? 'g-set' : undefined}><Rim city={Boolean(cityColour)} colour={colour} /><Building x={0} y={0} colour={colour} lit={dark && (!count || count.colour === colour)} /></g></g>
           {set && <text className="g-plus" y={-26} textAnchor="middle" fontFamily={NUMBER_FONT} fontSize={25} fontWeight={900} fill="#ffe08a" stroke="#1b2129" strokeWidth={5} paintOrder="stroke" strokeLinejoin="round" pointerEvents="none">+1</text>}
         </g>
       );

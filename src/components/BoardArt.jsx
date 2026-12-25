@@ -2,10 +2,18 @@
 // small icons. All shapes are drawn around (0, 0) in board units and placed with a transform,
 // so they stay sharp at every zoom. The light always comes from the top left.
 import { memo } from 'react';
-import { landscape, shadows, tone, ICON, LAND, RISE, SUN, laid, beside } from './land.js';
+import { landscape, shadows, tone, ICON, LAND, SUN, laid, beside } from './land.js';
+import { canvasOf, roadName, ROAD } from './pictures.js';
+import { pictured, riseOf } from './artFiles.js';
 
 const INK = '#1b2129';
 const HEX = '0,-50 43.3,-25 43.3,25 0,50 -43.3,25 -43.3,-25';
+
+// A picture in place of a drawing, with its middle at (x, y).
+function Picture({ name, colour, x = 0, y = 0, scale = 1 }) {
+  const [w, h] = canvasOf(name).map(n => n * scale);
+  return <image href={pictured(name, colour)} x={x - w / 2} y={y - h / 2} width={w} height={h} pointerEvents="none" />;
+}
 
 const Shapes = ({ list }) => list.map(([d, fill, more], i) => <path key={i} d={d} fill={fill} {...more} />);
 
@@ -34,7 +42,8 @@ export const TileClip = ({ id }) => <clipPath id={id}><polygon points={HEX} /></
 export const SLAB = 0.905; // its size, against the whole hex
 export const SLAB_PATH = `M0,${-50 * SLAB}L${43.3 * SLAB},${-25 * SLAB}V${25 * SLAB}L0,${50 * SLAB}L${-43.3 * SLAB},${25 * SLAB}V${-25 * SLAB}Z`;
 const CLIFF = { forest: '#5d4a34', pasture: '#7d6240', fields: '#96702f', hills: '#7c3a1e', mountains: '#565f6e', desert: '#ab8a52', hidden: '#2c4052' };
-export const Slab = memo(function Slab({ terrain, seed = 0, kind = 0, bare = false, clip, hour = 1, rise = RISE[terrain] }) {
+export const Slab = memo(function Slab({ terrain, seed = 0, kind = 0, bare = false, clip, hour = 1, rise = riseOf(terrain) }) {
+  if (pictured(`tile-${terrain}`)) return <Picture name={`tile-${terrain}`} y={-rise} />;
   const { ground, things, casts } = landscape(terrain, seed, bare, kind), w = 43.3 * SLAB, side = CLIFF[terrain];
   return (
     <g pointerEvents="none" strokeLinejoin="round">
@@ -88,6 +97,8 @@ export const Beach = memo(function Beach({ d }) {
 
 // A road: a beam lying along its edge, from (x1, y1) to (x2, y2).
 export function RoadPiece({ x1, y1, x2, y2, colour }) {
+  const name = roadName({ x1, y1, x2, y2 });
+  if (pictured(name, colour)) return <Picture name={name} colour={colour} x={(x1 + x2) / 2} y={(y1 + y2) / 2} scale={Math.hypot(x2 - x1, y2 - y1) / ROAD} />;
   const line = { x1, y1, x2, y2, strokeLinecap: 'round', pathLength: 1 }; // drawn from its first end when it is laid
   return (
     <g pointerEvents="none">
@@ -123,6 +134,7 @@ const Lamp = ({ x, y, w, h }) => (
 
 // A settlement: one little house in the owner's colour. `lit`: a lamp is on.
 export const Settlement = memo(function Settlement({ x, y, colour, lit = false }) {
+  if (pictured('settlement', colour)) return <Picture name="settlement" colour={colour} x={x} y={y} />;
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
       <path d="M-11,8V-1.4L-5.6,-10H5.6L11,-1.4V8Z" fill="#08131b" opacity={0.36} style={laid(8)} />
@@ -133,13 +145,14 @@ export const Settlement = memo(function Settlement({ x, y, colour, lit = false }
   );
 });
 
-// A pale rim round a piece on the board: a green house stays a house on a green tile.
+// A pale rim round a piece on the board: a green house stays a house on a green tile. A picture has its own edge.
 const RIM = { fill: '#fff7e2', stroke: '#fff7e2', strokeLinejoin: 'round', strokeLinecap: 'round', strokeOpacity: 0.85, pointerEvents: 'none' };
-export const Rim = ({ city }) => <path d={city ? 'M-15,10V-15.4H-3.4V-5.4L-1,-7H9L15,0.4V10Z' : 'M-10,8V-1.4L-5,-9H5L10,-1.4V8Z'} {...RIM} strokeWidth={6.6} />;
-export const RoadRim = line => <line {...line} {...RIM} strokeWidth={12.6} />;
+export const Rim = ({ city, colour }) => pictured(city ? 'city' : 'settlement', colour) ? null : <path d={city ? 'M-15,10V-15.4H-3.4V-5.4L-1,-7H9L15,0.4V10Z' : 'M-10,8V-1.4L-5,-9H5L10,-1.4V8Z'} {...RIM} strokeWidth={6.6} />;
+export const RoadRim = ({ colour, ...line }) => pictured(roadName(line), colour) ? null : <line {...line} {...RIM} strokeWidth={12.6} />;
 
 // A city: a tower with a flag over two houses, half as big again.
 export const City = memo(function City({ x, y, colour, lit = false }) {
+  if (pictured('city', colour)) return <Picture name="city" colour={colour} x={x} y={y} />;
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
       <path d="M-16,10V-17H-2.6V-6L-1,-8H9.4L16,0V10Z" fill="#08131b" opacity={0.36} style={laid(10)} />
@@ -160,6 +173,7 @@ export const City = memo(function City({ x, y, colour, lit = false }) {
 
 // The robber: a hooded figure with a sack.
 export const Robber = memo(function Robber({ x, y }) {
+  if (pictured('robber')) return <Picture name="robber" x={x} y={y} />;
   return (
     <g transform={`translate(${x},${y})`} pointerEvents="none">
       <path d="M-12.4,14C-11.8,3 -8.2,-2.4 -5.4,-6.4C-6,-13 -3,-17.6 1.4,-18.6C5,-16.6 7,-12 6.2,-6.4C9.4,-2 12,4 12.4,14Z" fill="#08131b" opacity={0.4} style={laid(14)} />

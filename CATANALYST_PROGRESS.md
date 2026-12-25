@@ -61,7 +61,8 @@
 - Keep `:has()` off `:root` and off anything that wraps the board: it made every step of a replay restyle the whole page.
 - `Dice.jsx` CSS cubes, thrown in from the right and in sight from the first frame; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx`
 - `die.js` is how a die lies: the face on top is what was rolled, as with real dice, and you look down on it from 60 degrees. The top is bright, the sides darker (tests/die.test.mjs).
-- `docs/art-directions/` holds five art directions for Tony to pick from, drawn in code (`src/`). The app's own art stays as it is until Tony has picked.
+- `docs/art-directions/` holds five flat art directions, drawn in code (`src/`). Tony turned all five down on 2026-12-24: the next look is glossy 3D renders in calm colours, made elsewhere. The drawn art stays until he has picked one.
+- **Pictures can take the place of the drawings** (`components/pictures.js` names and sizes, `artFiles.js` which files there are, `tools/pictures.py` turns renders into them): a file in `src/art` replaces its drawing everywhere, on the board, in the log, on the cards and in a saved picture; what has no file stays drawn. Numbers, harbours, sea and beach are always drawn. There are no files yet.
   the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`). A sign on the sea says
   the turn and what was just done, or why the pin under the mouse is there; a pin rings the places where that build was possible (`couldBuild` in `game/moments.js`). That sign is always about
   the board as it stands: what the mouse is over on the strip gets a tag of its own right there; "Try another move here" stands at its end. Points read the same there and in the list.
