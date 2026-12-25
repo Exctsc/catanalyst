@@ -37,6 +37,7 @@
   --g-edge:      #ffffff; /* round a badge, so that it stands clear of what is behind */
   --g-pier:      #d0c1a8;
   --g-shadow:    84 66 40;
+  --g-faint:     0.4; /* a card you have none of */
   --g-strong:    0.1; /* how much darker a player's colour is as a large number */
   --g-deep:      1; /* how much darker shadows are than by day */
   --g-raised:    0 1px 2px rgb(var(--g-shadow) / calc(0.14 * var(--g-deep))), 0 3px 10px rgb(var(--g-shadow) / calc(0.07 * var(--g-deep)));
@@ -82,6 +83,7 @@
   --g-edge:      #22303a;
   --g-pier:      #64757f;
   --g-shadow:    8 14 19;
+  --g-faint:     0.62;
   --g-strong:    0;
   --g-deep:      2.4;
   --g-raised:    0 1px 2px rgb(var(--g-shadow) / calc(0.14 * var(--g-deep))), 0 3px 10px rgb(var(--g-shadow) / calc(0.07 * var(--g-deep)));
@@ -821,7 +823,7 @@ a.g-btn {
 }
 .g-rcard-btn { cursor: pointer; transition: transform 0.1s, box-shadow 0.15s; }
 .g-rcard-btn:hover:not(:disabled) { box-shadow: var(--g-raised-2); transform: translateY(-2px); }
-.g-rcard-btn:disabled { opacity: 0.4; cursor: default; }
+.g-rcard-btn:disabled { opacity: var(--g-faint); cursor: default; }
 .g-rcard-minus {
   position: absolute;
   top: -8px;
@@ -2118,7 +2120,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-game .g-hand .g-rcard { position: relative; flex-direction: column; padding: 0; border: 0; border-radius: 11px; background: none; box-shadow: none; }
   .g-game .g-hand .g-rcard-art { flex: none; width: 100%; height: clamp(58px, 8vh, 80px); }
   .g-game .g-hand .g-rcard-count { position: absolute; left: 50%; bottom: -14px; flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; background: var(--g-card); box-shadow: var(--g-raised-2); color: var(--g-text); font-size: 23px; }
-  .g-game .g-hand .g-rcard:has(> .g-rcard-count[data-none]) .g-rcard-art { opacity: 0.38; }
+  .g-game .g-hand .g-rcard:has(> .g-rcard-count[data-none]) .g-rcard-art { opacity: var(--g-faint); }
   .g-game .g-hand .g-rcard-count[data-none] { background: var(--g-well); color: var(--g-text-dim); }
   .g-game .g-devcard { background: #7261b3; border-color: var(--g-edge); }
   .g-after { grid-column: 2; justify-self: stretch; padding: 12px 16px 14px; font-size: 20px; }
@@ -2220,7 +2222,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-hand .g-rcard { position: relative; flex-direction: column; padding: 0; border: 0; border-radius: 11px; background: none; box-shadow: none; }
   .g-hand .g-rcard-art { flex: none; width: 100%; height: 56px; }
   .g-hand .g-rcard-count { position: absolute; left: 50%; bottom: -13px; display: grid; place-items: center; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%; background: var(--g-card); box-shadow: var(--g-raised-2); color: var(--g-text); font-size: 21px; font-weight: 800; }
-  .g-hand .g-rcard:has(> .g-rcard-count[data-none]) .g-rcard-art { opacity: 0.38; }
+  .g-hand .g-rcard:has(> .g-rcard-count[data-none]) .g-rcard-art { opacity: var(--g-faint); }
   .g-hand .g-rcard-count[data-none] { background: var(--g-well); color: var(--g-text-dim); }
 }
 
@@ -2394,4 +2396,15 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 @media (max-width: 374px) {
   .g-dice-spot .g-die { --half: 9.5px; width: 19px; height: 19px; }
   .g-dice-spot .g-dice-total { font-size: 25px; }
+}
+/* A tile's shadow is wider than its picture: it is never cut. */
+.g-twists svg, .g-pills-tiles svg, .g-tile-icon, .g-home-tools svg { overflow: visible; }
+@media (max-width: 720px) {
+  .g-board-controls:not([data-moved]) .g-zoom-fit:not(:focus-visible) { display: none; } /* there is nothing to fit */
+}
+:root[data-theme='night'] .g-btn:disabled { opacity: 0.55; }
+@media (max-width: 340px) {
+  .g-header .g-turn { font-size: 15px; }
+  .g-dice-spot { left: 178px; }
+  .g-dice-spot .g-dice-total { margin-left: 1px; font-size: 21px; }
 }

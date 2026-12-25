@@ -1,6 +1,6 @@
 # The soft glass look
 
-December 24, 2026, evening. Tony picked glossy "soft glass" 3D tiles. This puts them in the app and makes everything round them match.
+December 24, 2026, evening, and the night after. Tony picked glossy "soft glass" 3D tiles for the day and a dark blue table for the night. This puts both in the app and makes everything round them match.
 
 ![Before and after on a computer](shots/glass-desk.jpg)
 
@@ -22,9 +22,9 @@ December 24, 2026, evening. Tony picked glossy "soft glass" 3D tiles. This puts 
 ![Day and night](shots/glass-night.jpg)
 
 - **The app follows the phone's own light or dark setting.** The moon or the sun on the home page, and in the game menu, changes it. Your choice is remembered.
-- **Night is a dark blue table.** The number plates and the dice stay white, and the main button turns white too.
+- **Night is a dark blue table with its own set of renders**, so the tiles sit in cold shadow. The number plates and the dice stay white, and the main button turns white too.
 - **Player colours are a little lighter at night**, so they stand out from the blue. Saved games and links are the same in both.
-- **All words can be read in both.** A test measures every text colour on every background, and a second check measured the words on the real screens. The bar is the usual guideline: 4.5 to 1, or 3 to 1 for large words. It found three weak ones, all fixed: the green and the red words on the day's table, and the name on a development card.
+- **All words can be read in both.** A test measures every text colour on every background, and a second check measured the words on the real screens. The bar is the usual guideline: 4.5 to 1, or 3 to 1 for large words. They found six weak ones, all fixed, and most were on the day's table: the green and the red words, the big number of points at a win, the small ×2 on the replay's bar, and the name and count on a development card.
 - By day the orange player on the bare table is only 1.9 to 1. The house still has its shape and shadow, as in the picture Tony picked.
 
 ## Swapping the look
@@ -43,9 +43,11 @@ What a first visit downloads:
 
 | | Before | Now |
 |---|---|---|
-| Pictures | 0 KB | 228 KB |
-| Everything else | 308 KB | 222 KB |
-| **Total** | **308 KB** | **450 KB** |
+| Pictures, day (night: 219 KB) | 0 KB | 214 KB |
+| Everything else | 303 KB | 222 KB |
+| **Total** | **303 KB** | **435 KB** |
+
+Only the look on the screen is fetched. The other one comes when you press the moon or the sun.
 
 The loss review adds 19 KB when it is opened, as before.
 
@@ -57,53 +59,63 @@ A phone-sized page with the processor slowed four times, on a slow laptop with n
 |---|---|---|
 | A roll, cards fly to the players | 45 to 52 | 59 to 60 |
 | A win is counted | 52 | 60 |
-| Everything else | 45 to 60 | 57 to 60 |
+| Everything else | 45 to 60 | 56 to 60 |
+
+Day and night are equally fast.
 
 ## Checked
 
-- 1,434 tests in 55 files, the build and the lint pass.
+- 1,440 tests in 55 files, the build and the lint pass.
 - Every screen at five window sizes from 360 to 1,920 pixels wide: no text cut off or outside its box.
 - Setup, the board, the dice, the replay and the comparison, all without a mouse.
 - Reduce Motion: things only fade or change colour.
 - Painting hexes and ports in the board editor, on 60 random boards.
 
-Four old checks went away with what they checked: two for the light that followed the leader, two for how the drawn landscapes were laid out.
+Four old checks went away with what they checked: two for the light that followed the leader, two for how the drawn landscapes were laid out. One was changed: the board may now shrink below half size to fit a small phone, but only by itself, never by hand.
 
 ## The grades
 
-Two AI design critics, both told to be harsh, one after the other. 8 means "I would show this to other designers". Neither was a real person.
+A new AI design critic, told to be harsh, saw the day and the night, the two pictures Tony picked and two rivals. It had not seen any earlier grade. Looks only. 8 means "I would show this to other designers", 5 is ordinary.
 
-**The second one** compared the app with the picture Tony fell for and with two rivals. Looks only:
+| | By day | By night |
+|---|---|---|
+| The picture Tony picked | 8.5 | 8 |
+| **Our board** | **6** | **6.5** |
+| **Our phone screens** | **5.5** | **6** |
+| **Our computer screens** | **6** | **6** |
+| Colonist, from its App Store pictures, so better than its real screens | 6.5 | |
+| TwoSheep | 4 | |
 
-| | Grade |
+The evening before, another critic gave our board 6, our computer screens 5.5 and our phone screens 5. Two critics are not one ruler, so half a point up may be luck. It is not a jump. The best grade for the old drawn look was 6.8, from other critics again, so there is still no proof that the new look is better than the old one. The best screen now is the game on a computer by night, the weakest is the comparison on a phone by day.
+
+### What it found
+
+| Fault, worst first | Now |
 |---|---|
-| The picture Tony picked | 8 |
-| Colonist, from its App Store pictures, so better than its real screens | 7 |
-| **Our board** | **6** |
-| **Our computer screens** | **5.5** |
-| **Our phone screens** | **5** |
-| TwoSheep | 4.5 |
+| The comparison is a puzzle: two full boards, two kinds of outline, a graph, chips and dice | **Not changed, for Tony to decide.** Its idea: one large board with a switch between the real game and the what-if |
+| Houses and roads are thin, and a city looks like two houses | Not changed: in the renders. They were made a tenth smaller the evening before, because then they hid the land |
+| By day the tiles look soft and a little washed out next to the picture | Not changed: in the renders |
+| The number plates cover much of the land | Not changed: smaller plates are harder to read on a phone |
+| The harbours look like a spider's legs | Not changed: needs a render of a pier |
+| Buttons on the phone's board that do nothing | Fit now shows only after you zoomed or moved the board |
+| "What cost the game?" is a stack of parts on a phone | Not changed |
+| Nothing shows where the robber may go | Not changed |
+| At night, cards you have none of nearly disappear | Fixed, and buttons you cannot use yet are clearer too |
 
-The first one, an hour earlier, had not seen the picture or the rivals and gave 6.5 overall: board 7.5, comparison 4.5. The best grade for the old drawn look was 6.8, from other critics. So there is no proof yet that the new look is better than the old one.
+### What was fixed before that
 
-**All grades are from before the fixes below. Nobody graded it again.**
-
-| What they found | Now |
+| What earlier critics found | Now |
 |---|---|
+| The shine at the foot of a tile was a flat pale patch | New renders, with a bright curved streak |
+| Comparison and replay crowded on a phone | Comparison: no harbours, boards a fifth larger, the players on one slim line. Replay: sharing moved to the top, and the board got its room |
+| Phone: the trade panel covered the lowest harbours | The board shrinks to the space that is left. Checked on five phones, from 320 x 568 to 430 x 932 |
+| Flat dice and hexes in the New game choices beside 3D tiles | Real tiles, number plates and dice |
 | Houses and roads too big: they hid the land and, on a phone, the dots under a number | A tenth smaller, and more on a phone. A test makes sure no roof reaches the dots |
 | Player colours too bright for calm tiles | Calmer red, blue, green and orange, everywhere. Saved games and links still work |
 | Harbours louder than the numbers, on strings of beads | A small tile with its rate on it, on two thin piers |
 | Too many colours in the buttons and words | White is a button, gold is what you picked, dark ink is the main button, purple is only the what-if |
-| Table too flat | A little brighter where the light falls |
-| Comparison: gold meant two things | Gold only means "only here" |
-| Position editor: cards cut off on a computer, menu button off the edge on a phone | Both fixed |
 | Trade panel cut the score cards in half on a computer | It ends below them |
-| Replay: numbers and pictures jammed together | A fixed place for each resource, zeros left out |
-| Thick rings lay over the numbers in "What cost the game?" | Small beads on the corners |
-| **The shine at the foot of a tile looks like a flat pale patch, not like gloss** | **Not changed: it is in the renders.** In the picture Tony picked it is a bright curved streak |
-| Comparison and replay are crowded on a phone | Comparison: no harbours, boards a fifth larger, the players on one slim line. Replay: sharing moved to the top, and the board got its room |
-| Phone: the trade panel covers the lowest harbours | The board shrinks to the space that is left, on any phone |
-| Flat dice and hexes in the New game choices beside 3D tiles | Real tiles, number plates and dice |
+| Position editor: cards cut off on a computer, menu button off the edge on a phone | Both fixed |
 
 ## Not checked
 
@@ -115,6 +127,7 @@ The first one, an hour earlier, had not seen the picture or the rivals and gave 
 
 ## For Tony to decide
 
-- Which variation of the look. Each new one is a folder.
+- **The comparison.** Two boards at once, as now, or one large board with a switch between the real game and the what-if.
+- Which other variations of the look he wants. Each new one is a folder.
 - The name. It is still Catanalyst, and the small icon in the browser tab is still the old purple one.
 - Merging. Three draft pull requests now sit on top of each other, and nothing is live.

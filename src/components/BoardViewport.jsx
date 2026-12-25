@@ -24,6 +24,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
   const frameRef = useRef(null);
   const [view, setView] = useState(() => ({ zoom: 1, x: 0, y: 0 }));
   const [grabbing, setGrabbing] = useState(false);
+  const [moved, setMoved] = useState(false); // zoomed or dragged: a phone offers Fit only then
 
   // Live frame/content sizes kept in refs so the pointer and wheel handlers can
   // read them without re-subscribing on every render.
@@ -84,7 +85,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
       // ctrlKey is how macOS reports a trackpad pinch as a wheel event.
       const factor = zoomFactorFromWheel(event.deltaY, event.ctrlKey);
       setView(v => zoomAt(v, v.zoom * factor, point, sizeRef.current, contentRef.current));
-      fittedRef.current = false;
+      fittedRef.current = false; setMoved(true);
       // Kept as one picture while it moves, drawn sharp again once it rests.
       frame.classList.add('g-board-moving');
       clearTimeout(rest);
@@ -177,7 +178,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
       if (previous > 0 && spread > 0) {
         pinchRef.current.distance = spread;
         const centre = midpoint(a, b);
-        fittedRef.current = false;
+        fittedRef.current = false; setMoved(true);
         setView(v => zoomAt(v, v.zoom * (spread / previous), centre, sizeRef.current, contentRef.current));
       }
       return;
@@ -192,7 +193,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
     if (!drag.moved) {
       if (!exceedsDragThreshold(dx, dy)) return;
       drag.moved = true;
-      fittedRef.current = false;
+      fittedRef.current = false; setMoved(true);
       capturePointer(event);
       setGrabbing(true);
     }
@@ -228,7 +229,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
   }
 
   const zoomByButton = useCallback(factor => {
-    fittedRef.current = false;
+    fittedRef.current = false; setMoved(true);
     setView(v => zoomAt(
       v, v.zoom * factor,
       { x: sizeRef.current.w / 2, y: sizeRef.current.h / 2 }, // anchor on centre
@@ -259,7 +260,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
       </div>
 
       {/* Zoom buttons for anyone who doesn't scroll or pinch. */}
-      <div className="g-board-controls">
+      <div className="g-board-controls" data-moved={moved || undefined}>
         <button
           className="g-zoom-btn"
           onClick={() => zoomByButton(1 / BUTTON_STEP)}
@@ -280,7 +281,7 @@ export default function BoardViewport({ contentWidth, contentHeight, children })
         </button>
         <button
           className="g-zoom-btn g-zoom-fit"
-          onClick={() => { fittedRef.current = true; setView(fitView()) }}
+          onClick={() => { fittedRef.current = true; setMoved(false); setView(fitView()) }}
           title="Fit the whole board"
           aria-label="Fit the whole board"
         >

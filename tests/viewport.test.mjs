@@ -1,6 +1,6 @@
 import {
   MIN_ZOOM, MAX_ZOOM, MIN_VISIBLE, DEFAULT_VIEW,
-  clampZoom, clampPan, clampView, zoomAt, zoomFactorFromWheel, fitZoom, distance, midpoint,
+  MIN_FIT, clampZoom, clampPan, clampView, zoomAt, zoomFactorFromWheel, fitZoom, distance, midpoint,
   DRAG_THRESHOLD, exceedsDragThreshold,
 } from '../src/game/viewport.js';
 import { BOARD_WIDTH, BOARD_HEIGHT } from '../src/game/gameRules.js';
@@ -179,7 +179,14 @@ check('fitZoom uses the tighter of the two axes', (() => {
   const z = fitZoom({ w: 5000, h: 400 }, CONTENT);
   return near(z, 400 / CONTENT.h) && z < 1;
 })());
-check('fitZoom respects MIN_ZOOM in an extremely small frame', fitZoom({ w: 10, h: 10 }, CONTENT) === MIN_ZOOM);
+check('the automatic fit goes below the smallest zoom by hand, so a small phone shows the whole board', (() => {
+  const frame = { w: CONTENT.w, h: CONTENT.h * 0.4 };
+  return near(fitZoom(frame, CONTENT), 0.4) && 0.4 < MIN_ZOOM;
+})());
+check('fitZoom respects MIN_FIT in an extremely small frame', fitZoom({ w: 10, h: 10 }, CONTENT) === MIN_FIT && MIN_FIT < MIN_ZOOM);
+check('zooming out from a fit below the smallest zoom never zooms in', zoomAt({ zoom: 0.4, x: 0, y: 0 }, 0.36, { x: 100, y: 100 }, VIEWPORT, CONTENT).zoom === 0.4);
+check('zooming in from a fit below the smallest zoom goes up smoothly', near(zoomAt({ zoom: 0.4, x: 0, y: 0 }, 0.44, { x: 100, y: 100 }, VIEWPORT, CONTENT).zoom, 0.44));
+check('a resize keeps a view that was already below the smallest zoom', clampView({ zoom: 0.4, x: 0, y: 0 }, VIEWPORT, CONTENT).zoom === 0.4);
 check('fitZoom falls back to 1 before the frame is measured', fitZoom({ w: 0, h: 0 }, CONTENT) === DEFAULT_VIEW.zoom);
 check('the real board fills a default desktop centre (bigger than 1:1)', fitZoom(VIEWPORT, CONTENT) === Math.min(VIEWPORT.w / CONTENT.w, VIEWPORT.h / CONTENT.h) && fitZoom(VIEWPORT, CONTENT) > 1);
 
