@@ -100,9 +100,9 @@ export function EndTurnIcon() {
 // --- harbours
 
 // From a harbour to one of the corners it serves. It goes under the tiles.
-export function Pier({ from, to }) {
-  const { name, x, y } = pierTo(from, to);
-  return <Picture ground name={name} x={x} y={y} />;
+export function Pier({ from, to, tiles }) {
+  const { name, x, y, way, turn, long } = pierTo(from, to, tiles);
+  return <g transform={`translate(${x} ${y}) rotate(${-way}) scale(${long} 1.1) rotate(${turn})`}><Picture ground name={name} /></g>;
 }
 
 // A harbour: a round plate with what it trades, or a boat for any resource, and its rate.

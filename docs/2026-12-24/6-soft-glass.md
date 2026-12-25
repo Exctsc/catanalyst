@@ -32,7 +32,7 @@ December 24, 2026, evening, and the night after. Tony picked glossy "soft glass"
 Tony liked the rest and asked for better harbours. They were a small tile on two thin sticks, and the 3:1 ones looked like number plates.
 
 - **A round glossy platform** with its resource on it, and a **sailboat with five colours** for 3:1.
-- **Wooden jetties** run to the two corners a harbour serves and end under the tiles.
+- **Wooden jetties** run from under the platform to the two corners a harbour serves and end under the tiles. The first version stopped short of some tiles or ran past them. Now a test holds both ends of all 60.
 - **The rate stands on a white plate**, as white as the ones under the numbers.
 - **It works on all 30 places of the coast**, not only the nine usual ones. No house or city hides a rate, and nothing is cut off. Tests hold both.
 - The board got 5 units taller, of 520, so that the mast of a boat at the top is whole.
@@ -71,15 +71,15 @@ A phone-sized page with the processor slowed four times, on a slow laptop with n
 
 | | Before | Now |
 |---|---|---|
-| A roll, cards fly to the players | 45 to 52 | 57 to 59 |
-| A win is counted | 52 | 58 to 60 |
-| Everything else | 45 to 60 | 52 to 59 |
+| A roll, cards fly to the players | 45 to 52 | 58 to 59 |
+| A win is counted | 52 | 59 to 60 |
+| Everything else | 45 to 60 | 56 to 59 |
 
 Measured again with the new harbours. Day and night are about equally fast.
 
 ## Checked
 
-- 1,452 tests in 55 files, the build and the lint pass.
+- 1,454 tests in 55 files, the build and the lint pass.
 - Every screen at five window sizes from 360 to 1,920 pixels wide: no text cut off or outside its box.
 - Setup, the board, the dice, the replay and the comparison, all without a mouse.
 - Reduce Motion: things only fade or change colour.

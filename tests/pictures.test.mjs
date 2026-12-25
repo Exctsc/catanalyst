@@ -1,6 +1,6 @@
 // Pictures in place of the drawn board art: which file goes where.
 import { readFileSync, readdirSync } from 'node:fs';
-import { EDGES, VERTICES, COASTAL_EDGES, dock } from '../src/game/gameRules.js';
+import { EDGES, VERTICES, COASTAL_EDGES, dock, HEX_CENTERS, VERTEX_TO_HEXES } from '../src/game/gameRules.js';
 import { PORT_TYPES } from '../src/game/boardGen.js';
 import { COLOURS } from '../src/game/gameState.js';
 import { HIDDEN_TILE } from '../src/game/twist.js';
@@ -68,15 +68,23 @@ check('a number stays on its tile', TOKEN_Y + 17 <= 36);
 
 // Harbours. Every place on the coast, not only the nine usual ones.
 const coast = COASTAL_EDGES.map(e => ({ at: dock(EDGES[e]), corners: EDGES[e].map(v => VERTICES[v]) }));
-const degrees = (a, b) => ((Math.atan2(a.y - b.y, b.x - a.x) * 180) / Math.PI + 360) % 180, far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const jetties = coast.flatMap(({ at, corners }) => corners.map(corner => ({ at, corner, pier: pierTo(at, corner) })));
+const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const jetties = COASTAL_EDGES.flatMap(e => EDGES[e].map(v => { const at = dock(EDGES[e]), tiles = VERTEX_TO_HEXES[v].map(h => HEX_CENTERS[h]); return { at, corner: VERTICES[v], tiles, pier: pierTo(at, VERTICES[v], tiles) }; }));
 check('each kind of harbour has its picture', PORT_TYPES.every(t => NAMES.some(({ name }) => name === portName(t))) && portName('generic') === 'port-any' && new Set(PORT_TYPES.map(portName)).size === 6);
 check('there are 30 places for one, and two jetties to each', jetties.length === 60);
 check('every jetty is a picture of the set', jetties.every(({ pier }) => NAMES.some(({ name }) => name === pier.name)), jetties.map(j => j.pier.name));
-check('it points at its corner, to 6 degrees', jetties.every(({ at, corner, pier }) => Math.abs(degrees(at, corner) - Number(pier.name.split('-')[1])) <= 6), jetties.map(({ at, corner, pier }) => [Math.round(degrees(at, corner)), pier.name]));
-check('its middle is on the way there', jetties.every(({ at, corner, pier }) => Math.abs(far(at, pier) + far(pier, corner) - far(at, corner)) < 0.01));
-check('it starts under the platform and ends under the tile', jetties.every(({ at, corner, pier }) => far(at, pier) - pier.long / 2 <= PLATFORM * portScale(at) && far(at, pier) + pier.long / 2 >= far(at, corner) - 4), jetties.map(({ at, corner, pier }) => [far(at, pier), far(at, corner), pier.long]));
-check('and does not stick out at the other side of the platform', jetties.every(({ at, pier }) => far(at, pier) - pier.long / 2 > 0));
+// The four short ones, at the far east and west points, are turned more: two pictures stand for four ways there.
+check('a picture is turned and stretched only a little, so that its light and its planks stay right', jetties.every(({ at, pier }) => { const short = portScale(at) < 1; return pier.turn === Number(pier.name.split('-')[1]) && Math.abs(pier.way - pier.turn) <= (short ? 27 : 12) && pier.long >= 1 && pier.long <= (short ? 1.55 : 1.4); }), [...new Set(jetties.map(({ pier }) => `${pier.name} to ${pier.way.toFixed(0)}, ${pier.long.toFixed(2)}`))]);
+check('it starts under the platform, and not at its other side', jetties.every(({ at, pier }) => far(at, pier.from) <= PLATFORM * portScale(at) - 0.99 && far(at, pier.from) > 10));
+check('its picture lies in the middle between its two ends', jetties.every(({ pier }) => far(pier, { x: (pier.from.x + pier.to.x) / 2, y: (pier.from.y + pier.to.y) / 2 }) < 0.01));
+// A tile as it is drawn, from the middle of its hex (measured in the renders, day and night): its corners lie inside those of the hex, and its front edge shows below.
+const OUTLINE = [[0, -45], [4, -44], [35.4, -26], [40.6, -20], [41, 28], [38, 34], [7.2, 52], [0, 55], [-7.3, 52], [-38.1, 34], [-41, 28], [-40.8, -20], [-35.5, -26], [-4, -44]];
+const under = (x, y, { cx, cy }) => OUTLINE.reduce((odd, [x1, y1], i) => { const [x2, y2] = OUTLINE.at(i - 1); return (y1 > y - cy) !== (y2 > y - cy) && x - cx < ((x2 - x1) * (y - cy - y1)) / (y2 - y1) + x1 ? !odd : odd; }, false);
+const HALF = 6.4; // the wood is this wide, from its middle line, legs and all
+const covered = ({ at, tiles, pier: { to } }) => { const k = far(at, to), ux = (to.x - at.x) / k, uy = (to.y - at.y) / k; return [-HALF, 0, HALF].map(w => tiles.some(t => under(to.x - uy * w, to.y + ux * w, t))); };
+check('at a corner with one tile the whole end of it lies under that tile, not beside it', jetties.filter(j => j.tiles.length === 1).every(j => covered(j).every(Boolean)), jetties.filter(j => j.tiles.length === 1 && !covered(j).every(Boolean)).map(j => [j.pier.name, covered(j)]));
+check('between two tiles both sides of it do', jetties.filter(j => j.tiles.length === 2).every(j => { const [a, , b] = covered(j); return a && b; }), jetties.filter(j => j.tiles.length === 2 && !(covered(j)[0] && covered(j)[2])).map(j => [j.pier.name, covered(j)]));
+check('and it ends close to the corner it serves', jetties.every(({ corner, pier }) => far(pier.to, corner) <= 14), Math.max(...jetties.map(({ corner, pier }) => far(pier.to, corner))));
 check('platforms never touch: two harbours cannot share a corner', coast.every((a, i) => coast.every((b, j) => i === j || a.corners.some(c => b.corners.includes(c)) || far(a.at, b.at) > 2 * PLATFORM + 8)));
 // The rate is what a player looks for: no house or city on one of its corners may lie over it.
 const over = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];

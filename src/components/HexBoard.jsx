@@ -141,7 +141,7 @@ const Tiles = memo(function Tiles({ board, ports, dealt, opacity, selectedHex })
   });
   return (<>
     {opacity === 1 && !dealing && HEX_CENTERS.map((middle, i) => <g key={i} transform={at(middle)}><TileShadow /></g>)}
-    <g className="g-ports">{ports.flatMap((port, i) => port.vertices.map(v => <Pier key={`${i} ${v}`} from={port} to={VERTICES[v]} />))}</g>
+    <g className="g-ports">{ports.flatMap((port, i) => port.vertices.map(v => <Pier key={`${i} ${v}`} from={port} to={VERTICES[v]} tiles={VERTEX_TO_HEXES[v].map(h => HEX_CENTERS[h])} />))}</g>
     {tiles}
   </>);
 });

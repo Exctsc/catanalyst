@@ -44,12 +44,17 @@ export function roadName({ x1, y1, x2, y2 }) {
 export const portName = type => `port-${type === 'generic' ? 'any' : type}`;
 // The two close to the far points are a little smaller, to stay whole on the board.
 export const portScale = ({ x }) => (Math.abs(x) > 230 ? 0.92 : 1);
-// The jetty from a harbour to one of the corners it serves: which picture, where its middle goes, how long it is.
-export function pierTo(from, to) {
-  const dx = to.x - from.x, dy = to.y - from.y, far = Math.hypot(dx, dy), way = ((Math.atan2(-dy, dx) * 180) / Math.PI + 360) % 180;
-  const near = far < 45, along = (near ? 26 : 37.5) / far;
-  const name = (near ? SHORT_PIERS : PIERS).reduce((best, p) => (Math.abs(p - way) < Math.abs(best - way) ? p : best));
-  return { name: `pier-${name}`, x: from.x + dx * along, y: from.y + dy * along, long: near ? 12 : 35 };
+// The jetty from a harbour to one of the corners it serves. It reaches from under the platform to under the tile (or the two) at that corner:
+// a tile is drawn a little smaller than its hex, and lower because its front edge shows, so the corner itself is bare table.
+// The picture that lies nearest is turned and stretched to fit. `wood`: how far the wood reaches from a picture's middle, in all of them.
+const LONG = { piers: PIERS, wood: 16.2 }, SHORT = { piers: SHORT_PIERS, wood: 7.6 };
+export function pierTo(harbour, corner, tiles) {
+  const mean = of => tiles.reduce((sum, t) => sum + of(t), 0) / tiles.length;
+  const to = { x: mean(({ cx }) => cx + (corner.x - cx) * 0.77), y: mean(({ cy }) => cy + 5 + (corner.y - cy) * 0.86) };
+  const dx = to.x - harbour.x, dy = to.y - harbour.y, far = Math.hypot(dx, dy), begin = (PLATFORM * portScale(harbour) - 1) / far;
+  const from = { x: harbour.x + dx * begin, y: harbour.y + dy * begin }, way = ((Math.atan2(-dy, dx) * 180) / Math.PI + 360) % 180;
+  const { piers, wood } = far < 45 ? SHORT : LONG, near = piers.reduce((best, p) => (Math.abs(p - way) < Math.abs(best - way) ? p : best));
+  return { name: `pier-${near}`, from, to, x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, way, turn: near, long: (far * (1 - begin)) / (2 * wood) };
 }
 
 // The look to show: the one the address asks for ("?look=frost"), if there is a folder for it.
