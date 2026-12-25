@@ -58,7 +58,7 @@ export const worthALook = (moments, states) => moments.flatMap(m => {
 // point where that player could still have done something else: just before their
 // turn ended, also for what happened to them after it. Kinds: 'city' or 'settlement'
 // (could have been built, after these bank trades if any), 'discard' (held so many cards at the end of the turn, had so many when the 7 came, and `times` 7s took n), 'road' or 'army' (lost
-// Longest Road or Largest Army). Edits of the position are no moments.
+// Longest Road or Largest Army on turn `on`, `to` a player or null). Edits of the position are no moments.
 export function keyMoments(states, actions) {
   const found = new Map(), lastEnd = {}; // player → where they last ended a turn
   let lastRoll = 0;
@@ -91,7 +91,7 @@ export function keyMoments(states, actions) {
       note(index, a.player, 'discard', { n: total(a.cards), times: 1, held: total(states[index].players[a.player].resources), had: total(before.players[a.player].resources) });
     }
     for (const [kind, holder] of [['road', 'longestRoad'], ['army', 'largestArmy']]) {
-      if (before[holder] !== null && after[holder] !== before[holder]) note(lastEnd[before[holder]] ?? lastRoll, before[holder], kind);
+      if (before[holder] !== null && after[holder] !== before[holder]) note(lastEnd[before[holder]] ?? lastRoll, before[holder], kind, { to: after[holder], on: before.turn });
     }
   });
   return [...found.values()].sort((x, y) => x.index - y.index);

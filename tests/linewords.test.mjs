@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 // A line of moves in words and pictures.
-import { newGame, applyAction } from '../src/game/engine.js';
+import { newGame, applyAction, replay } from '../src/game/engine.js';
 import { bestWin } from '../src/game/winline.js';
-import { lineSteps, lineText, lineMarks, oddsText, lineSaid, playOut, gained, cardMoves } from '../src/game/lineWords.js';
+import { lineSteps, lineText, lineMarks, oddsText, lineSaid, playOut, gained, cardMoves, justDrawn } from '../src/game/lineWords.js';
 import { EDGES, VERTICES, VERTEX_ADJACENCY } from '../src/game/gameRules.js';
 
 let pass = 0, fail = 0;
@@ -39,6 +39,21 @@ check('and done', lineSaid(twoCards, [{ type: 'buyDevCard', player: 0 }, { type:
 check('one after the other, the last after "then"', /^Trade 3 ore for 1 (brick|wood), .+, then (build|trade) .+$/.test(lineSaid(s, win.line).now) && /build a city on \d/.test(lineSaid(s, win.line).now));
 check('two things have no comma', lineSaid(s, [{ type: 'bankTrade', player: p, give: 'ore', receive: 'wood' }, win.line.find(a => a.type === 'upgradeToCity')]).then.replace(/ on [\d-]+$/, '') === 'Traded 3 ore for 1 wood, then built a city');
 check('nothing done says nothing', lineSaid(s, []).now === '' && lineSaid(s, []).then === '');
+
+// A victory point card that came out of the pile that same turn: before it, nobody could know.
+{
+  const game = seed => { const g = newGame({ seed }); return [edit({ op: 'setHand', player: 0, resources: hand({ ore: 3, wheat: 3, sheep: 3 }) }), edit({ op: 'setTurn', player: 0, rolled: true }), edit({ op: 'resume' }), { type: 'buyDevCard', player: 0 }, { type: 'buyDevCard', player: 0 }, { type: 'endTurn' }, { type: 'roll' }].reduce(applyAction, g); };
+  const drew = (g, n) => g.state.players[0].devCards.slice(0, n).filter(c => c.type === 'victoryPoint').length;
+  let one = 0, right = true;
+  for (let seed = 1; seed <= 60; seed++) {
+    const g = game(seed), { states } = replay(g.options, g.actions), at = g.actions.findIndex(a => a.type === 'buyDevCard');
+    if (g.actions.length !== 7) { right = false; break; }
+    right &&= justDrawn(states, g.actions, at, 0) === 0 && justDrawn(states, g.actions, at + 1, 0) === drew(g, 1) && justDrawn(states, g.actions, at + 2, 0) === drew(g, 2);
+    right &&= justDrawn(states, g.actions, at + 2, 1) === 0 && justDrawn(states, g.actions, at + 3, 0) === 0; // someone else's turn, or a later one
+    one += drew(g, 2);
+  }
+  check(`victory points drawn earlier that turn (${one})`, right && one > 5);
+}
 
 const none = { longestRoad: null, largestArmy: 1 };
 check('what the last points were for', gained(none, { ...none, longestRoad: 0 }, 0) === 'Longest Road' && gained(none, { ...none, largestArmy: 0 }, 0) === 'Largest Army' && gained(none, none, 1) === null);

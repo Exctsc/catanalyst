@@ -54,7 +54,7 @@ have had analysis boards for decades. Catan players have screenshots.
   pictures, the spot on the board, and what they did instead. It looks through every build, bank trade and card
   they held on every one of their turns, however many builds the win takes, and it is checked against a slow
   search of every possibility on thousands of positions. Where it can not be certain it says "not sure", and a chance comes with
-  the count behind it ("5 of the 14 dev cards they had not seen are victory points"). "Play it out" plays the win on the board.
+  the count behind it ("5 of the 14 dev cards they had not seen are victory points"). "Open it in the replay", then "Play it out", plays the win on the board.
   Then how the game ended, whether the robber elsewhere would have stopped it, and the turns to look at again.
   Luck and the board (dice against the average, the robber, land they never had) are kept apart from mistakes.
   It does not judge trades with other players, or when to go after the leader.

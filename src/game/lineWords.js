@@ -1,7 +1,7 @@
 // A line of moves as steps to show and to read: [{ kind, n, words, ... }]. The same move
 // several times over is one step, and so are the robber's move and its theft.
 import { dispatch } from './engine.js';
-import { portRate } from './gameActions.js';
+import { portRate, vpCardCount } from './gameActions.js';
 import { spotName } from './whatif.js';
 
 const list = cards => Object.entries(cards).filter(([, n]) => n).map(([r, n]) => `${n} ${r}`).join(' and ');
@@ -87,6 +87,16 @@ export function cardMoves(before, after, who) {
   for (const r of Object.keys(b.resources)) if (b.resources[r] !== a.resources[r]) moved[r] = b.resources[r] - a.resources[r];
   if (b.devCards.length !== a.devCards.length) moved.dev = b.devCards.length - a.devCards.length;
   return moved;
+}
+
+// How many victory points a player had drawn that same turn before this point: until then nobody could know of them.
+export function justDrawn(states, actions, index, player) {
+  let n = 0;
+  if (states[index].currentPlayerIndex !== player) return 0;
+  for (let i = index - 1; i >= 0 && actions[i].type !== 'endTurn'; i--) {
+    if (actions[i].type === 'buyDevCard' && actions[i].player === player) n += vpCardCount(states[i + 1].players[player]) - vpCardCount(states[i].players[player]);
+  }
+  return n;
 }
 
 // 0.2 → "1 in 5". A strong player reads odds, not percentages of percentages.

@@ -55,7 +55,7 @@ game = run(setUp([7], give(0, { wood: 9 })), [roll, { type: 'discard', player: 0
 check('a 7 before your first turn was over: the roll itself', momentsOf(game).length === 1 && game.actions[momentsOf(game)[0].index].type === 'roll');
 
 // Whole games: every moment is true, in order, and Longest Road is in there.
-let traded = 0, honest = true, inOrder = true, roads = 0, armies = 0, count = 0, lostTotal = 0, lostSeen = 0;
+let taken = true, later = 0, traded = 0, honest = true, inOrder = true, roads = 0, armies = 0, count = 0, lostTotal = 0, lostSeen = 0;
 for (let seed = 1; seed <= 12; seed++) {
   const g = playGame({ seed, diceMode: 'balanced' }), { states } = replay(g.options, g.actions), list = keyMoments(states, g.actions);
   inOrder &&= list.every((m, i) => i === 0 || m.index >= list[i - 1].index);
@@ -68,6 +68,12 @@ for (let seed = 1; seed <= 12; seed++) {
       honest &&= g.actions[m.index].type === 'endTurn' && s.currentPlayerIndex === m.player && legalSpots(paid, kind).length > 0;
       if (trades.length) traded++;
     }
+    // Who took it, and on which turn: often a later one than the turn they could still do something.
+    for (const k of m.kinds) if (k.kind === 'road' || k.kind === 'army') {
+      const holder = { road: 'longestRoad', army: 'largestArmy' }[k.kind], i = states.findIndex((s, n) => n > m.index && states[n - 1][holder] === m.player && s[holder] !== m.player);
+      taken &&= k.to === states[i][holder] && k.on === states[i - 1].turn && k.on >= m.turn;
+      if (k.on > m.turn) later++;
+    }
     roads += m.kinds.filter(k => k.kind === 'road').length; armies += m.kinds.filter(k => k.kind === 'army').length;
     lostSeen += m.kinds.filter(k => k.kind === 'discard').reduce((n, k) => n + k.n, 0);
   }
@@ -77,6 +83,7 @@ for (let seed = 1; seed <= 12; seed++) {
 }
 check(`whole games: each of ${count} moments is true`, honest && count > 0);
 check(`whole games: some were one or two bank trades away (${traded})`, traded > 0);
+check(`whole games: who took Longest Road or Largest Army, and when (${later} on a later turn)`, taken && later > 0);
 check('whole games: in the order they happened', inOrder);
 // A card that came in between the end of the turn and the 7 counts: 7 take three, 9 take four.
 {

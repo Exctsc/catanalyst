@@ -17,7 +17,7 @@ The testers and design critics below are AI ones playing those parts, not real p
 **Before:** it looked one build ahead, so it missed a win that takes two. A tournament tester would not trust it.
 
 **Now** it searches the whole turn, however many builds it takes: every trade with the bank, every spot, every development card, every place for the
-robber. It names the turn, plays the better move on a live island, counts the points, and says it in one sentence. "Play it out" opens the
+robber. It names the turn, plays the better move on a live island, counts the points, and says it in one sentence. "Open it in the replay", then "Play it out", opens the
 game there with those moves made.
 
 | It says | When |

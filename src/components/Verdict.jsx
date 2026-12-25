@@ -14,18 +14,19 @@ import { vpCardCount } from '../game/gameActions'
 import { RESOURCES } from '../game/analysis'
 import { piecesOnlyIn } from '../game/whatif'
 import { countedFrom, setBack, cardCost } from '../game/reasons'
-import { lineSteps, lineText, lineMarks, lineSaid, playOut, gained, cardMoves, oddsText } from '../game/lineWords'
+import { lineSteps, lineText, lineMarks, lineSaid, playOut, gained, cardMoves, oddsText, justDrawn } from '../game/lineWords'
 
+const cards = n => `${n} card${n === 1 ? '' : 's'}`
+const lostTo = (what, { to, on }, players) => (to === null ? `lost ${what} on turn ${on}, and nobody had it then` : `lost ${what} to ${players[to].name} on turn ${on}`)
 const byTrading = trades => (trades ? ` by trading ${trades.map(t => `${t.n} ${t.give} for 1 ${t.get}`).join(' and ')}` : '')
 const WORDS = {
   city: ({ trades }) => `could still build a city${byTrading(trades)}`,
   settlement: ({ trades }) => `could still build a settlement${byTrading(trades)}`,
-  discard: ({ n, held, had, times }) => `ended with ${held} card${held === 1 ? '' : 's'}, ${times > 1 ? `then ${times} sevens took ${n}` : had === held ? `then a 7 took ${n}` : `had ${had} when a 7 came, and lost ${n}`}`,
-  road: () => 'lost Longest Road after this turn',
-  army: () => 'lost Largest Army after this turn',
+  discard: ({ n, held, had, times }) => `ended the turn with ${cards(held)}${times > 1 ? `. Then ${times} sevens took ${n}` : had > held ? `. By the next 7 it was ${had}, and ${n} went` : had < held ? `. A 7 took ${n} of the ${had} they had left` : `. Then a 7 took ${n}`}`,
+  road: (k, players) => lostTo('Longest Road', k, players),
+  army: (k, players) => lostTo('Largest Army', k, players),
 }
 
-const cards = n => `${n} card${n === 1 ? '' : 's'}`
 
 // Where someone's points came from, as pictures.
 function Points({ of, player }) {
@@ -47,10 +48,10 @@ function cornerWords({ free, yours, resources }) {
   if (free === null) return null
   if (free.length === 0) return `At the second settlement, no free corner had ${either(resources)} any more`
   if (free[0].pips < yours) return `At the second settlement they took more pips: ${yours}, against ${free[0].pips} on the best free corner with ${either(resources)}`
-  return `At the second settlement, ${free.length} free corner${free.length === 1 ? '' : 's'} had ${either(resources)}. ${free.length === 1 ? 'It' : 'The best'} had ${free[0].pips} pips, theirs ${yours}`
+  return `At the second settlement, ${free.length} free corner${free.length === 1 ? '' : 's'} had ${either(resources)}. ${free.length === 1 ? 'It' : 'The best'} had ${free[0].pips} pips. The corner they took had ${yours}`
 }
 // What the bank was paid for a resource they had no settlement on.
-const bankWords = ({ bank, until, resources }) => (bank.paid ? `${until === null ? 'The' : 'Until then the'} bank took ${bank.paid} cards for ${bank.got} ${resources.length > 2 ? 'of them' : resources.join(' or ')}` : null)
+const bankWords = ({ bank, until, resources }) => (bank.paid ? `${until === null ? 'They' : 'Until then they'} paid the bank ${bank.paid} cards for ${bank.got} ${resources.length > 2 ? 'of them' : resources.join(' or ')}` : null)
 
 // The corners worth a ring on the board when it opens there: { marks, text }.
 const cornersOf = r => (r.free?.length ? { marks: r.free.slice(0, 5).map(({ vertex }) => ({ vertex })), text: `Ringed: ${r.free.length > 5 ? 'the five best free corners' : r.free.length > 1 ? 'the free corners' : 'the only free corner'} with ${either(r.resources)}` } : null)
@@ -259,6 +260,7 @@ function Checked({ searched, missed, early, cut, from }) {
     <details className={`g-checked${unsure.length ? ' g-checked-unsure' : ''}`}>
       <summary><Icon name="search" size={18} /> {unsure.length ? `Not sure about turn ${unsure.join(', ')}` : missed ? 'How this was checked' : `No sure win in any of ${searched.turns} turns`}</summary>
       <p>Every turn was played out with every build, bank trade and card they held{searched ? ` (${searched.turns} turns)` : ''}. Trades with other players are not counted: nobody can know who would have said yes.</p>
+      <p>This is about their own moves. It does not look for ways to hold the winner back earlier, such as the robber or cutting a road.</p>
       {unsure.length > 0 && <p>{unsure.length > 1 ? 'Those turns have' : 'That turn has'} too many ways to play to try them all. In the other {searched.turns - unsure.length} there was no sure win.</p>}
       {searched && early === null && <p>{cut ? 'Starting one turn earlier there were too many ways to try them all, so that is not sure either.' : 'Starting one turn earlier, on the same dice, gives no sure win either.'}</p>}
       {from !== null && <p>Counted from turn {from}, where the position was set up by hand.</p>}
@@ -301,6 +303,8 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
   const spot = about?.index ?? about?.robber?.index ?? null // where in the game it happened
   const at = states[spot ?? states.length - 1], rings = kind === 'finish' ? hexesOf(about, players) : kind === 'missing' ? cornersOf(about) : kind === 'robber' ? blockedOn(about) : kind === 'short' ? { marks: couldBuild(at, who, about.build), text: null } : null
   const said = line && lineSaid(at, line), then = line && lineSaid(at, about.instead).then, end = line && sure ? playOut(at, line).at(-1).state : null, title = end && gained(at, end, who)
+  // Points nobody at the table could see, and any that came out of the pile that same turn: without those it was no win.
+  const unseen = end ? vpCardCount(end.players[who]) : 0, drawn = end ? justDrawn(states, actions, spot, who) : 0, onlyThen = drawn > 0 && pointsOf(end, who) - drawn < 10
   // Behind for good: the move that did it, in gold.
   const ahead = kind === 'end' && spot !== null ? states[spot + 1] : null, fresh = ahead ? piecesOnlyIn(ahead, at).filter(p => p.colour === players[about.winner].colour).map(p => ({ ...p, tag: `new ${BUILT[p.piece]}` })) : []
   const main = {
@@ -310,7 +314,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
   const winnerName = last.winner === null ? null : players[last.winner].name, paid = why?.filter(r => r.kind === 'missing').reduce((n, r) => n + cardCost(r, who, last.winner), 0)
   const against = kind === 'robber' ? `${winnerName}, who won, lost ${about.all[last.winner]}` : kind === 'dice' ? `The dice left them ${offBy(about.all[who])}, and ${winnerName}, who won, ${offBy(about.all[last.winner])}` : null
   const words = !about ? [] : line
-    ? [sure ? `${said.now}. ${title ? `${title} makes it` : 'That makes'} ${pointsOf(end, who)} points.` : `${said.now}. ${chanceWords(about, at)}.`]
+    ? [sure ? `${said.now}. ${title ? `${title} makes it` : 'That makes'} ${pointsOf(end, who)} points${unseen ? `, ${unseen} of them hidden dev cards` : ''}.` : `${said.now}. ${chanceWords(about, at)}.`]
     : kind === 'finish' ? [sentences(finishWords(about, players, who).slice(1))]
       : kind === 'short' ? [factOf(about, who, players, from).more]
         : kind === 'missing' ? [sentences([bankWords(about)]), about.index === null ? null : sentences([cornerWords(about)])]
@@ -332,11 +336,11 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
   // Turns worth another look. A build that would have won is said above, not among the small things.
   const wonOn = missed ? [missed.turn, ...missed.again.map(w => w.turn)] : []
   for (const m of why ? moments.filter(m => m.player === who) : []) {
-    const kinds = wonOn.includes(m.turn) ? m.kinds.filter(k => k.kind !== 'city' && k.kind !== 'settlement') : m.kinds, words = kinds.map(k => WORDS[k.kind](k)).join(', ')
+    const kinds = wonOn.includes(m.turn) ? m.kinds.filter(k => k.kind !== 'city' && k.kind !== 'settlement') : m.kinds, words = kinds.map(k => WORDS[k.kind](k, players)).join('. ')
     if (!kinds.length || facts.length > 9) continue
     const build = kinds.find(k => k.kind === 'city' || k.kind === 'settlement')
     facts.push({
-      key: `moment ${m.index}`, title: `Turn ${m.turn}: ${SAYS[kinds[0].kind]}`, more: `${words[0].toUpperCase()}${words.slice(1)}.`,
+      key: `moment ${m.index}`, title: `Turn ${kinds[0].on ?? m.turn}: ${SAYS[kinds[0].kind]}`, more: sentences(words.split('. ')),
       picture: <span className="g-fact-sign">{build ? <svg viewBox="-20 -20 40 40" aria-hidden="true">{build.kind === 'city' ? <g transform="scale(1.4)"><City x={0} y={0} colour={player.colour} /></g> : <g transform="scale(1.9)"><Settlement x={0} y={0} colour={player.colour} /></g>}</svg> : <Icon name={{ discard: 'cards', road: 'road', army: 'army' }[kinds[0].kind]} />}</span>,
       scene: { state: states[m.index], marks: build ? couldBuild(states[m.index], who, build.kind) : [], turn: m.turn, text: null }, open: () => onOpen(m.index, null, who),
     })
@@ -379,10 +383,11 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
                 {kind === 'missing' && about.bank.paid > 0 && <Odds good={about.bank.got} of={about.bank.paid} label={`${about.bank.got} of ${about.bank.paid} cards came back`} bank />}
                 {kind === 'missing' && words[1] && <p>{words[1]}</p>}
                 {(kind === 'robber' || kind === 'dice' || kind === 'slow') && factOf(about, who, players, from).chart}
+                {onlyThen && <p>It was only a win because {drawn === 1 ? 'a dev card they bought that turn was a victory point' : `${drawn} dev cards they bought that turn were victory points`}. Before that nobody could know.</p>}
                 {sure && about.counted && <p>{about.counted.cards ? `Only for someone who had counted the dev cards: the last ${about.counted.cards} were all victory points.` : `Only for someone who had counted the ${about.counted.resource}.`}</p>}
                 {line && <p className="g-win-instead"><Icon name="close" size={16} /> {about.taken ? 'They played it, and it did not come.' : then ? `They ${then[0].toLowerCase()}${then.slice(1)} instead.` : 'They ended the turn instead.'}</p>}
                 <div className="g-row">
-                  {line && <button className="g-btn g-btn-primary" onClick={() => openWin(about)}><Icon name="on" size={15} /> {sure ? 'Play it out' : 'Open it in the replay'}</button>}
+                  {line && <button className="g-btn g-btn-primary" onClick={() => openWin(about)}><Icon name="on" size={15} /> Open it in the replay</button>}
                   {!line && spot !== null && <button className="g-btn g-btn-primary" onClick={() => onOpen(spot, rings, who)}><Icon name="on" size={15} /> Open it in the replay</button>}
                   {missed?.again.map(w => <button key={w.index} className="g-btn" onClick={() => openWin(w)} aria-label={`Turn ${w.turn}: ${lineText(states[w.index], w.line)}`}>Turn {w.turn} too</button>)}
                 </div>

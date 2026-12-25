@@ -1449,12 +1449,15 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 
 /* What the ringed spots on the board are about: a bar over it, so that nothing lies on the board. */
 .g-center { flex-direction: column; }
-.g-told { position: relative; z-index: 5; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 56px; padding: 6px 16px; box-sizing: border-box; background: var(--g-lit); color: var(--g-text); font-size: 20px; font-weight: 700; line-height: 1.2; animation: g-fade 0.25s; }
+.g-told { position: relative; z-index: 5; flex-shrink: 0; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 56px; padding: 6px 16px; box-sizing: border-box; background: var(--g-lit); color: var(--g-text); font-size: 20px; font-weight: 700; line-height: 1.2; animation: g-fade 0.25s; }
 
 .g-telling .g-board-top { top: 72px; }
 @media (max-width: 720px) {
-  .g-telling .g-board-top { top: 64px; }
-  .g-told { padding: 6px 12px; font-size: 18px; justify-content: space-between; }
+  .g-telling .g-board-top { display: none; }
+  .g-told { padding: 8px 12px; gap: 8px 12px; font-size: 18px; flex-wrap: wrap; }
+  .g-told > span { flex: 1 1 60%; }
+  .g-told .g-btn { flex-shrink: 0; white-space: nowrap; }
+  .g-told .g-btn-primary { flex: 1 1 100%; justify-content: center; }
   .g-hero { min-height: 0; }
   .g-hero-words { grid-template-columns: 1fr; gap: 8px; padding: 26px 20px 14px; }
   .g-hero-words > .g-row { grid-column: 1; grid-row: auto; margin-top: 6px; }
@@ -2004,7 +2007,8 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-stage-line, .g-stage-fact .g-stage-top { box-sizing: border-box; min-height: 48px; }
   .g-stage-fact .g-stage-top { margin: 0 0 8px; }
   .g-stage-foot { margin: 0 0 8px; border-radius: 18px; }
-  .g-stage-line { padding: 4px 6px 5px 14px; }
+  .g-stage-line { flex-wrap: wrap; row-gap: 2px; padding: 4px 6px 5px 14px; }
+  .g-stage-line .g-line-end { white-space: nowrap; }
   .g-stage-hand { gap: 11px; padding: 7px 14px 6px; }
   .g-stage-card { gap: 5px; font-size: 20px; }
   .g-stage-card .g-mini-art { width: 32px; height: 27px; }
@@ -2210,6 +2214,11 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-scores em { font-size: 14px; }
   .g-scores .g-score-now { background: #fff7e2; outline: 3px solid #ffd873; }
   .g-scores i :is(.g-icon, svg):nth-of-type(n + 2) { color: #a35a00; }
+  /* Ten hidden cards, a point nobody sees and a title still fit side by side. */
+  .g-scores > span { column-gap: 4px; }
+  .g-scores i { gap: 1px; font-size: 15px; }
+  .g-scores i svg { width: 15px; height: 15px; }
+  .g-scores small { margin-left: 1px; padding: 1px 3px 2px 1px; font-size: 13px; }
   .g-hand { padding-bottom: 13px; }
   .g-hand .g-rcard { position: relative; flex-direction: column; padding: 0; border: 0; border-radius: 11px; background: none; }
   .g-hand .g-rcard-art { flex: none; width: 100%; height: 48px; border: 3px solid #fbf0d6; border-radius: 11px; box-sizing: border-box; }
