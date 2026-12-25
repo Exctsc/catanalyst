@@ -5,20 +5,22 @@ import { replay, ACTION_TYPES } from './engine.js';
 import { validateBoard } from './boardGen.js';
 import { RULES } from './gameState.js';
 import { TWISTS } from './twist.js';
+import { isFormat } from './format.js';
 import { DICE_MODES, parseDiceScript, formatDiceQueue } from './dice.js';
 
 export const FILE_FORMAT = 'catanalyst-game';
 export const FILE_VERSION = 1;
+const DUEL_VERSION = 2; // a game with a format of its own: the version before would play it by the wrong rules
 export const STORAGE_KEY = 'catanalyst.games.v2';
 // Where the site kept games before 2026-12-24. A tab still running that version
 // rewrites this whole slot with only what it can read, so it is read, never written.
 export const OLD_KEY = 'catanalyst.games';
 
 export function exportGame(game, name = 'Catanalyst game') {
-  const { seed, board, diceMode = 'random', diceQueue = [], rules = RULES, twist } = game.options;
+  const { seed, board, diceMode = 'random', diceQueue = [], rules = RULES, twist, format } = game.options;
   return JSON.stringify({
-    format: FILE_FORMAT, version: FILE_VERSION, name,
-    options: { seed, board, diceMode, diceQueue, rules, twist }, actions: game.actions,
+    format: FILE_FORMAT, version: format ? DUEL_VERSION : FILE_VERSION, name,
+    options: { seed, board, diceMode, diceQueue, rules, twist, format }, actions: game.actions,
   }, null, 2);
 }
 
@@ -36,8 +38,10 @@ function readOptions(o) {
   const rules = o.rules ?? 1;
   if (!Number.isInteger(rules) || rules < 1 || rules > RULES) return `Unknown rules version ${o.rules}`;
   if (o.twist != null && !TWISTS.includes(o.twist)) return `Unknown twist "${o.twist}"`;
+  if (o.format != null && !isFormat(o.format)) return `Unknown format "${o.format}"`;
   return {
     ...(o.twist ? { twist: o.twist } : {}),
+    ...(o.format && o.format !== 'four' ? { format: o.format } : {}),
     rules,
     seed: o.seed,
     board: { tiles: o.board.tiles, numbers: o.board.numbers, ports: o.board.ports },
@@ -67,7 +71,7 @@ export function importGame(text) {
     return 'This file is not valid JSON.';
   }
   if (!data || typeof data !== 'object' || data.format !== FILE_FORMAT) return 'This is not a Catanalyst game file.';
-  if (data.version !== FILE_VERSION) return `Unsupported game file version ${data.version}.`;
+  if (data.version !== FILE_VERSION && data.version !== DUEL_VERSION) return `Unsupported game file version ${data.version}.`;
   const game = rebuildGame(data.options, data.actions);
   if (typeof game === 'string') return `Could not load this game. ${game}.`;
   return { name: typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0, 120) : 'Imported game', game };

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import DiceSetup from './DiceSetup'
 import TwistPicker from './TwistPicker'
+import FormatPicker from './FormatPicker'
 import FilePicker from './FilePicker'
 import HexBoard, { Hex, Token } from './HexBoard'
 import Hero from './Hero'
@@ -49,10 +50,11 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
   const [deleting, setDeleting] = useState(null) // id of the game whose Delete was pressed once
   const [naming, setNaming] = useState(null) // { id, name } while a game's name is being typed
   const finishNaming = () => { onRename(naming.id, naming.name); setNaming(null) }
+  const [format, setFormat] = useState('four')
   const [twist, setTwist] = useState(null)
   const [dice, setDice] = useState({ diceMode: 'balanced', script: '' })
   const options = diceOptions(dice)
-  const start = () => onNewGame({ balanced, twist, ...options })
+  const start = () => onNewGame({ balanced, twist, format, ...options })
   return (
     <div className="g-app">
       <div className="g-home">
@@ -97,6 +99,7 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
 
           <section className="g-home-part" id="new-game">
             <h2>New game</h2>
+            <FormatPicker value={format} onChange={setFormat} />
             <TwistPicker value={twist} onChange={setTwist} />
             <div className="g-home-set">
               <Pills label="Board" choices={BOARDS} value={balanced} onChange={setBalanced} />

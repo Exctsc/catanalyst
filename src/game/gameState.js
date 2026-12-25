@@ -1,6 +1,7 @@
 import { DEFAULT_BOARD } from './gameRules.js';
 import { createRng, shuffle } from './rng.js';
 import { hideBoard } from './twist.js';
+import { FORMATS } from './format.js';
 
 export const DEV_DECK = [
   ...Array(14).fill('knight'),
@@ -23,11 +24,12 @@ export const robberStart = tiles => (tiles.includes('desert') ? tiles.indexOf('d
 
 // A new game is a pure function of its options, so a saved game only needs
 // these options plus its action list to be rebuilt exactly.
-export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [], rules = RULES, twist = null } = {}) {
+export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [], rules = RULES, twist = null, format = 'four' } = {}) {
   const { board: shown, hidden } = hideBoard(board, twist);
   const [devCardDeck, rng] = shuffle(createRng(seed), DEV_DECK);
   return {
-    players: COLOURS.map((colour, id) => ({
+    ...(format === 'four' ? {} : { format }),
+    players: COLOURS.slice(0, FORMATS[format].players).map((colour, id) => ({
       id, name: `Player ${id + 1}`, colour,
       resources: { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 },
       settlements: [], roads: [], cities: [], devCards: [], knightsPlayed: 0, victoryPoints: 0,
@@ -35,12 +37,12 @@ export function createGame({ seed = 1, board = DEFAULT_BOARD, diceMode = 'random
     rules,
     currentPlayerIndex: 0,
     phase: 'setup',
-    // Snake-order setup: turnIndex 0–7 maps to players 1,2,3,4,4,3,2,1.
+    // Snake-order setup: turnIndex 0–7 maps to players 1,2,3,4,4,3,2,1, with two of them 1,2,2,1.
     // Each setup turn is one settlement then one connected road.
     setup: {
       turnIndex: 0,
-      settlementsPlaced: [0, 0, 0, 0],
-      roadsPlaced: [0, 0, 0, 0],
+      settlementsPlaced: Array(FORMATS[format].players).fill(0),
+      roadsPlaced: Array(FORMATS[format].players).fill(0),
       expecting: 'settlement',
       lastSettlementIndex: null,
     },

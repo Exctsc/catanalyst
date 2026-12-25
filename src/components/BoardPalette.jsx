@@ -2,8 +2,8 @@ import { TERRAINS, NUMBER_TOKENS, PORT_TYPES } from '../game/boardGen'
 import { STANDARD_TILE_COUNTS, STANDARD_NUMBERS, STANDARD_PORT_COUNTS } from '../game/gameRules'
 import { PortArt } from './BoardArt'
 import { Hex, Token } from './HexBoard'
+import { RESOURCE_OF } from './landNames'
 
-const RESOURCE_OF = { hills: 'Brick', forest: 'Wood', mountains: 'Ore', fields: 'Wheat', pasture: 'Sheep', desert: 'Desert' }
 const count = (list, value) => list.filter(x => x === value).length
 
 // The board's pieces as pictures. Pick one, then click the board to put it down.

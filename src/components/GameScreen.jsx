@@ -9,6 +9,7 @@ import ShowBoard from './ShowBoard'
 import { PIECE_LIMITS, vpCardCount } from '../game/gameActions'
 import { cardMoves, countPoints } from '../game/events'
 import { keyMoments, worthALook, couldBuild } from '../game/moments'
+import { formatOf, FRIENDLY } from '../game/format'
 import { parseDiceScript, formatDiceQueue, DICE_LABELS } from '../game/dice'
 import { openIntersectionPips } from '../game/analysis'
 import { BOARD_WIDTH, BOARD_HEIGHT, HEX_TO_VERTICES } from '../game/gameRules'
@@ -860,6 +861,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   }
   const toggleBuild = kind => { setBuildMode(m => (m === kind ? null : kind)); setTradeOpen(false); setDevPanel(null) }
 
+  const { friendly, points: goal } = formatOf(gameState)
   // One line telling the player what to do next.
   let prompt = null
   if (showActions) {
@@ -871,7 +873,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     else if (mode === 'city') prompt = 'Choose a glowing settlement to make it a city'
     else prompt = ANY_MOVE
   } else if (robber?.stage === 'move' && interactive && !sandbox && myTurn) {
-    prompt = `${currentPlayer.name}: choose a hex to move the robber there`
+    prompt = `${currentPlayer.name}: choose a hex to move the robber there${friendly ? `, not beside a player with only ${FRIENDLY} points` : ''}`
   } else if (guest && !gameState.players.some((_, i) => owns(i))) {
     prompt = 'Take a seat to play: Online panel, or the menu on a phone'
   } else if (online && !sandbox && !replaying && winner === null && !myTurn) {
@@ -953,7 +955,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home" aria-label="Home"><Icon name="hex" size={28} /><span className="g-brand-text"> Catanalyst</span></button>
         <span className="g-turn"><svg viewBox="-19 -20 38 32" width={30} height={26} aria-hidden="true"><Settlement colour={(winner ?? currentPlayer).colour} /></svg>{winner ? `${winner.name} won` : `${currentPlayer.name}'s turn`}</span>
-        <span className="g-phase">{gameState.hidden ? (gameState.hidden.kind === 'pips' ? 'Setup, numbers hidden' : 'Setup, hexes hidden') : sandbox ? `Editing turn ${gameState.turn}` : isSetup ? 'Setup' : `Turn ${gameState.turn}`} · {DICE_LABELS[gameState.diceMode].split(' (')[0]} dice</span>
+        <span className="g-phase">{gameState.hidden ? (gameState.hidden.kind === 'pips' ? 'Setup, numbers hidden' : 'Setup, hexes hidden') : sandbox ? `Editing turn ${gameState.turn}` : isSetup ? 'Setup' : `Turn ${gameState.turn}`} · {gameState.format === 'duel' ? `1v1 to ${goal}` : `${DICE_LABELS[gameState.diceMode].split(' (')[0]} dice`}</span>
         <div className="g-header-right">
           {replaying && !guest && <button className="g-btn" onClick={() => copyLinkWith(null)} title="Share this moment" aria-label="Share this moment"><Icon name="link" size={18} /><span className="g-desk-only"> Share this moment</span></button>}
           {replaying && <button className="g-btn g-btn-primary g-way-out" onClick={() => setReplayAt(null)} aria-label="Close replay"><Icon name="close" size={18} /><span className="g-desk-only"> Close replay</span></button>}

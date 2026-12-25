@@ -2,6 +2,7 @@
 // dispatched as a recorded { type: 'sandbox', edit } action, so replays include
 // it. The final { op: 'resume' } edit turns the result back into a normal
 // play-phase position.
+import { COLOURS } from './gameState.js';
 import { EDGES, VERTICES, VERTEX_ADJACENCY } from './gameRules.js';
 import { DEV_DECK } from './gameState.js';
 import { PIECE_LIMITS, recomputeAwards, withPublicVP } from './gameActions.js';
@@ -127,7 +128,7 @@ function setName(state, { player, name }) {
 // Take one of the four colours; whoever had it gets this player's.
 function setColour(state, { player, colour }) {
   if (!isIndex(player, state.players.length)) return 'Invalid player';
-  if (!state.players.some(p => p.colour === colour)) return 'Unknown colour';
+  if (!COLOURS.includes(colour)) return 'Unknown colour';
   const old = state.players[player].colour;
   return { ...state, players: state.players.map((p, i) => (i === player ? { ...p, colour } : p.colour === colour ? { ...p, colour: old } : p)) };
 }

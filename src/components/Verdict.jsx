@@ -11,6 +11,7 @@ import { headline, either } from '../game/headline'
 import { BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 import { boardPieces } from '../game/gameState'
 import { vpCardCount } from '../game/gameActions'
+import { formatOf } from '../game/format'
 import { RESOURCES } from '../game/analysis'
 import { piecesOnlyIn } from '../game/whatif'
 import { countedFrom, setBack, cardCost } from '../game/reasons'
@@ -212,7 +213,7 @@ function StageHand({ frames, at, who }) {
 const pointsOf = (state, who) => state.players[who].victoryPoints + vpCardCount(state.players[who])
 
 // The island. With a line it plays its moves one after another: what is new on it stays marked, the hand under it
-// shows the cards that go and come, and if the line wins, the points climb to ten.
+// shows the cards that go and come, and if the line wins, the points climb to what it takes.
 function Stage({ state, line, sure, odds, marks = [], fresh = [], who, turn, text, back, onBack }) {
   const frames = useMemo(() => playOut(state, line ?? []), [state, line]), last = frames.length - 1, colour = state.players[who].colour
   const [run, setRun] = useState(0), [at, setAt] = useState(() => (calm() ? last : 0))
@@ -304,7 +305,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
   const at = states[spot ?? states.length - 1], rings = kind === 'finish' ? hexesOf(about, players) : kind === 'missing' ? cornersOf(about) : kind === 'robber' ? blockedOn(about) : kind === 'short' ? { marks: couldBuild(at, who, about.build), text: null } : null
   const said = line && lineSaid(at, line), then = line && lineSaid(at, about.instead).then, end = line && sure ? playOut(at, line).at(-1).state : null, title = end && gained(at, end, who)
   // Points nobody at the table could see, and any that came out of the pile that same turn: without those it was no win.
-  const unseen = end ? vpCardCount(end.players[who]) : 0, drawn = end ? justDrawn(states, actions, spot, who) : 0, onlyThen = drawn > 0 && pointsOf(end, who) - drawn < 10
+  const unseen = end ? vpCardCount(end.players[who]) : 0, drawn = end ? justDrawn(states, actions, spot, who) : 0, onlyThen = drawn > 0 && pointsOf(end, who) - drawn < formatOf(end).points
   // Behind for good: the move that did it, in gold.
   const ahead = kind === 'end' && spot !== null ? states[spot + 1] : null, fresh = ahead ? piecesOnlyIn(ahead, at).filter(p => p.colour === players[about.winner].colour).map(p => ({ ...p, tag: `new ${BUILT[p.piece]}` })) : []
   const main = {

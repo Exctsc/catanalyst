@@ -97,6 +97,22 @@ for (const [name, style] of Object.entries(STYLES)) {
   check('a settlement with no road of its own is one to check', g.doubt.some(d => d.vertex === mid.players[0].settlements[0].intersectionIndex));
 }
 
+// A player whose colour lies between the border's and a land's: a road of theirs can look like a
+// softened border. Every one has to be read or ringed, and no bare edge ringed for it.
+for (const colour of ['#e39b3c', '#d9a441']) {
+  const style = { ...STYLES['white rims, small houses'], colours: ['#d6382c', '#2d6fc4', colour, '#2fa35a'] };
+  let missed = 0, fuss = 0, all = 0;
+  for (const seed of [1, 3]) {
+    const game = playGame({ seed }), { states } = replay(game.options, game.actions), state = states[Math.floor(states.length * (0.2 + 0.1 * seed))];
+    const p = picture(state, style, { px: 700, off: [1, 1] }), f = readPieces(p.getPixel, p.placement, p.px), real = state.players.flatMap(q => q.roads.map(r => r.edgeIndex));
+    const said = new Set(f.doubt.map(d => d.edge)), read = new Set(f.roads.map(r => r.edge));
+    all += real.length;
+    missed += real.filter(e => !read.has(e) && !said.has(e)).length;
+    fuss += f.roads.filter(r => !real.includes(r.edge) && !said.has(r.edge)).length + (f.doubt.filter(d => d.edge !== undefined && !real.includes(d.edge)).length > 1);
+  }
+  check(`no road of a ${colour} player is missed without a word (${missed} of ${all}, ${fuss} rings too many)`, missed === 0 && fuss === 0);
+}
+
 // All of one size: nothing to compare with, so big ones are for the player to look at.
 {
   const game = playGame({ seed: 4 }), mid = replay(game.options, game.actions).states[Math.floor(game.actions.length * 0.6)];

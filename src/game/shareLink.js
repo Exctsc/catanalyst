@@ -13,7 +13,7 @@ import { encodeBoard, decodeBoard } from './boardCode.js';
 import { DEFAULT_BOARD } from './gameRules.js';
 import { DICE_MODES, formatDiceQueue, parseDiceScript } from './dice.js';
 
-const VERSION = 1;
+const VERSION = 1, DUEL_VERSION = 2; // 2: with a format after the note, which the version before would leave out and play wrong
 const MAX_MOVES = 3000;
 const MAX_TEXT = 400_000; // characters after unpacking; a real game is under 5,000
 const RES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
@@ -135,14 +135,15 @@ export async function encodeShare({ name, game, at = game.actions.length, real =
   if (game.actions.length > MAX_MOVES || real?.game.actions.length > MAX_MOVES) return null;
   const start = g => JSON.stringify([g.options, g.actions.slice(0, real.at)]);
   const withReal = real && start(real.game) === start(game);
-  const { seed, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [], rules = 1, twist = null } = game.options;
+  const { seed, board = DEFAULT_BOARD, diceMode = 'random', diceQueue = [], rules = 1, twist = null, format = null } = game.options;
   const code = encodeBoard(board), words = tidyNote(note);
   return toBase64(await deflate(JSON.stringify([
-    VERSION, shortName(name), at, rules, seed, DICE_MODES.indexOf(diceMode), formatDiceQueue(diceQueue), twist,
+    format ? DUEL_VERSION : VERSION, shortName(name), at, rules, seed, DICE_MODES.indexOf(diceMode), formatDiceQueue(diceQueue), twist,
     equal(decodeBoard(code), board) ? code : board,
     packMoves(game.options, game.actions),
-    ...(withReal ? [[shortName(real.name), real.at, packMoves(game.options, real.game.actions, real.at)]] : words ? [null] : []),
-    ...(words ? [words] : []),
+    ...(withReal ? [[shortName(real.name), real.at, packMoves(game.options, real.game.actions, real.at)]] : words || format ? [null] : []),
+    ...(words || format ? [words] : []),
+    ...(format ? [format] : []),
   ])));
 }
 
@@ -152,10 +153,10 @@ export async function decodeShare(code) {
   try {
     const data = JSON.parse(await inflate(fromBase64(code)));
     if (!Array.isArray(data)) return BROKEN;
-    const [version, name, at, rules, seed, dice, queue, twist, board, moves, realPart = null, note = null] = data;
-    if (version !== VERSION) return 'This link was made by a newer version. Reload the page and try again.';
+    const [version, name, at, rules, seed, dice, queue, twist, board, moves, realPart = null, note = null, format = null] = data;
+    if (version !== VERSION && version !== DUEL_VERSION) return 'This link was made by a newer version. Reload the page and try again.';
     const raw = {
-      seed, rules, diceMode: DICE_MODES[dice], diceQueue: parseDiceScript(String(queue)), twist,
+      seed, rules, diceMode: DICE_MODES[dice], diceQueue: parseDiceScript(String(queue)), twist, format,
       board: typeof board === 'string' ? decodeBoard(board) : board,
     };
     const start = rebuildGame(raw, []); // checks the options before any move is read

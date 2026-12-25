@@ -1,5 +1,6 @@
 // Resource cards are the board's own tiles. Here they are, and the click-to-pick
 // rows built from them: the hand, trades, discards and dev card choices.
+import { formatOf } from '../game/format'
 import { useState } from 'react'
 import { ResourceIcon, Settlement } from './BoardArt.jsx'
 import { portRate } from '../game/gameActions'
@@ -122,7 +123,7 @@ export function TradePanel({ state, onBank, onOffer, onClose }) {
   const rates = Object.fromEntries(RESOURCES.map(r => [r, `${portRate(state, me, r)}:1`]))
   const picked = total(give) > 0 || total(get) > 0
   const clear = () => { setGive(EMPTY); setGet(EMPTY) }
-  const opponents = state.players.map((p, i) => ({ ...p, i })).filter(p => p.i !== me)
+  const opponents = formatOf(state).trades ? state.players.map((p, i) => ({ ...p, i })).filter(p => p.i !== me) : []
   return (
     <div className="g-float-panel">
       <div className="g-panel-head">

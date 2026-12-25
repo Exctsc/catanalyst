@@ -1,8 +1,9 @@
 // A whole board off a picture, in the light people really play in.
 import { readBoard } from '../src/game/readBoard.js';
-import { readingProblem, fillPorts } from '../src/game/boardImage.js';
+import { readingProblem, fillPorts, toImagePixel } from '../src/game/boardImage.js';
 import { validateBoard } from '../src/game/boardGen.js';
 import { generateBoard } from '../src/game/boardGen.js';
+import { HEX_CENTERS, SIZE } from '../src/game/gameRules.js';
 import { createRng } from '../src/game/rng.js';
 import { boardPicture } from './drawings.mjs';
 
@@ -26,6 +27,15 @@ if (!process.env.QUICK) for (const [name, options] of [
     const r = read(board, options), w = wrong(r, board);
     check(`${name}, board ${i + 1}: ${w.land} lands and ${w.numbers} numbers wrong`, w.land === 0 && w.numbers === 0 && readingProblem(r) === null);
   }
+}
+
+// The picture ends above the last row of tiles, and the player presses "Use it anyway".
+{
+  const p = boardPicture(boards[0]), row = toImagePixel({ x: HEX_CENTERS[16].cx, y: HEX_CENTERS[16].cy }, p.placement, p.w).y - 0.8 * SIZE * p.w / p.placement.width;
+  const r = readBoard((x, y) => (y > row ? null : p.getPixel(x, y)), p.placement, p.w, Array(19).fill('desert'));
+  const looked = new Set([...r.checkLand, ...r.check]);
+  check('tiles outside the picture are all to be checked, none is made up without a word', r.outside === 3 && [16, 17, 18].every(h => looked.has(h) && r.numbers[h] === null) && readingProblem(r) !== null);
+  check('and the rest is read all the same', r.tiles.slice(0, 16).every((t, h) => t === boards[0].tiles[h] || looked.has(h)) && r.numbers.slice(0, 16).filter((n, h) => n !== boards[0].numbers[h] && !looked.has(h)).length === 0);
 }
 
 // A crop often cuts off a harbour or two: the others are kept, and the ones made up are said to be.

@@ -7,6 +7,7 @@
 import { dispatch } from '../src/game/engine.js';
 import { EDGES, VERTICES } from '../src/game/gameRules.js';
 import { vpCardCount } from '../src/game/gameActions.js';
+import { formatOf } from '../src/game/format.js';
 
 const RES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
 const range = n => [...Array(n).keys()], sum = o => Object.values(o).reduce((a, b) => a + b, 0);
@@ -25,7 +26,7 @@ export function oracle(state, budget = 5000, luck = false) {
   const hopeless = s => {
     const p = s.players[player], can = t => !s.devCardPlayedThisTurn && p.devCards.some(c => c.type === t && !c.newlyBought);
     const cards = sum(p.resources) + (can('monopoly') ? Math.max(...RES.map(r => s.players.reduce((n, q, i) => n + (i === player ? 0 : q.resources[r]), 0))) : 0) + (can('yearOfPlenty') ? 2 : 0) + (can('knight') || s.robber ? 1 : 0);
-    return p.victoryPoints + vpCardCount(p) + (s.longestRoad === player ? 0 : 2) + (s.largestArmy === player ? 0 : 2) + Math.floor(cards / (luck || points(s) ? 3 : 4)) < 10;
+    return p.victoryPoints + vpCardCount(p) + (s.longestRoad === player ? 0 : 2) + (s.largestArmy === player ? 0 : 2) + Math.floor(cards / (luck || points(s) ? 3 : 4)) < formatOf(s).points;
   };
   const sure = s => {
     if (s.winner !== null) return s.winner === player;

@@ -642,6 +642,7 @@ span.g-log-turn { margin-left: auto; color: var(--g-text-dim); font-size: 16px; 
 .g-pills button { padding: 7px 18px 9px; border: 0; border-radius: 22px; background: none; color: var(--g-text); font: inherit; font-weight: 700; cursor: pointer; }
 .g-pills button:hover { background: var(--g-hover); }
 .g-pills button[aria-pressed='true'] { background: var(--g-ink); color: var(--g-on-ink); }
+.g-format { display: grid; gap: 10px; }
 .g-pills small { padding-left: 6px; font-size: 16px; color: var(--g-text-dim); }
 .g-saved { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .g-saved-game { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -1176,6 +1177,12 @@ a.g-btn {
 .g-side-section .g-modal-row input[type='number'] { width: 56px; min-height: 38px; font: inherit; font-size: 18px; font-weight: 800; text-align: center; }
 .g-side-section .g-modal-row .g-count-res input { width: 100%; box-sizing: border-box; }
 .g-rename { width: 100%; padding: 8px; font-size: 16px; }
+.g-check-top { display: flex; align-items: center; gap: 14px; font-size: 18px; line-height: 1.35; }
+.g-check-top .g-btn { display: block; margin-top: 10px; }
+.g-spot { flex: none; width: 100%; border-radius: 14px; background: var(--g-panel-2); }
+.g-check .g-spot { width: 132px; aspect-ratio: 1; box-shadow: 0 0 0 3px var(--g-gold); }
+.g-side-section > span.g-errors { padding-left: 0; }
+.g-check .g-btn.g-pick-on { border-color: var(--g-gold); background: var(--g-lit); }
 .g-seat { display: flex; align-items: center; padding: 6px; font-size: 18px; }
 .g-seat-picked { outline: 3px solid var(--g-accent); }
 /* Whose points came from what: the number, then the pictures. */

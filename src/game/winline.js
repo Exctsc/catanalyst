@@ -4,7 +4,8 @@
 // other players are left out: nobody can know who would have said yes.
 import { dispatch } from './engine.js';
 import { EDGES, VERTICES, VERTEX_ADJACENCY, HEX_TO_VERTICES } from './gameRules.js';
-import { longestRoadLength, roadHolder, vpCardCount, portRate, PIECE_LIMITS } from './gameActions.js';
+import { longestRoadLength, roadHolder, vpCardCount, portRate, robberHexes, PIECE_LIMITS } from './gameActions.js';
+import { formatOf } from './format.js';
 import { vertexPips } from './analysis.js';
 
 const RES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
@@ -50,7 +51,7 @@ function atLeast(need, n, good, all) {
 }
 
 function searcher(state, limit, work = null) {
-  const me = state.currentPlayerIndex, player = state.players[me], others = state.players;
+  const me = state.currentPlayerIndex, player = state.players[me], others = state.players, goal = formatOf(state).points;
   const owner = new Int8Array(VERTICES.length).fill(-1), taken = new Uint8Array(EDGES.length);
   state.players.forEach((p, i) => {
     for (const b of [...p.settlements, ...p.cities]) owner[b.intersectionIndex] = i;
@@ -145,17 +146,17 @@ function searcher(state, limit, work = null) {
     return roads;
   }
 
-  // The fewest presses that could still make ten points from here, counting generously: Infinity
+  // The fewest presses that could still make enough points from here, counting generously: Infinity
   // when there is no hope. `cards`: with dev cards that turn out to be points.
   function toGo(n, rolled, cards) {
-    const need = 10 - points(n);
+    const need = goal - points(n);
     // With a card they hold for next turn, the most it could add.
     if (n.made) { const [next, ...more] = ends(n, true); return 1 + toGo({ ...next, ...Object.assign({}, ...more) }, true, false); }
     if (need <= 0) return 0;
     const far = rolled ? roadsToSpot(n) : Infinity;
     // A new settlement can sit on a port that is still free.
     const ports = new Set([...portAt].filter(([v]) => open(n, v)).map(([, type]) => type)), cheap = n.rates.map((rate, r) => (ports.has(RES[r]) ? 2 : ports.has('generic') ? Math.min(rate, 3) : rate));
-    const goal = Math.max(5, 1 + Math.max(0, ...n.lengths.filter((_, i) => i !== me)));
+    const longer = Math.max(5, 1 + Math.max(0, ...n.lengths.filter((_, i) => i !== me)));
     let best = Infinity;
     for (const way of n.holder === me ? [0] : [0, 1]) {
       const rest = Math.max(0, need - 2 * way);
@@ -163,7 +164,7 @@ function searcher(state, limit, work = null) {
         const s = rest - c - d;
         if ((s && far === Infinity) || c > n.spots.length + s) continue;
         // A settlement can also cut the longest road of someone else.
-        const roads = Math.max(way ? (s ? roadsForLength(n, 5) : Math.max(1, roadsForLength(n, goal))) : 0, s ? far : 0);
+        const roads = Math.max(way ? (s ? roadsForLength(n, 5) : Math.max(1, roadsForLength(n, longer))) : 0, s ? far : 0);
         if (n.roads.length + roads > PIECE_LIMITS.roads || roads + s + c + d >= best) continue;
         const paid = Math.max(0, roads - n.free);
         if (paid && !rolled) continue;
@@ -248,7 +249,7 @@ function searcher(state, limit, work = null) {
     for (let d = 0; d < waiting.length; d++) for (let next; (next = waiting[d]?.pop());) {
       const n = next;
       if (n.ended && bad.has(n.ended)) continue;
-      if (points(n) >= 10 && !n.made) { if (!n.ended || check(n.ended)) return n; bad.add(n.ended); continue; }
+      if (points(n) >= goal && !n.made) { if (!n.ended || check(n.ended)) return n; bad.add(n.ended); continue; }
       const key = `${n.hand}|${n.roads}|${n.spots}|${n.cities}|${n.free}|${n.wild}|${n.holder}|${n.late}|${n.made ? 'now' : ''}|${n.army}|${n.bank.map(b => Math.min(b, 6))}${n.ended ? `|${n.ended.hand}|${n.ended.roads}|${n.ended.spots}|${n.ended.cities}` : ''}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -259,7 +260,7 @@ function searcher(state, limit, work = null) {
     return null;
   }
 
-  return { me, player, start, points, step, shortest, plenty, lineTo };
+  return { me, player, goal, start, points, step, shortest, plenty, lineTo };
 }
 
 // Ways to play this turn and win on the next, fewest presses first: `made[vertex]` is what that corner
@@ -286,9 +287,9 @@ export function twoTurns(state, made, check, work) {
 export function bestWin(state, options = {}) {
   const { limit = 6000, real = false, chances = true, work = null } = options;
   if (state.phase !== 'play' || state.winner !== null || state.hidden) return null;
-  const find = searcher(state, limit, work), { me, start, points } = find;
-  // Nothing that costs four cards or more, and no award, brings it to ten.
-  if (points(start) + 2 * (start.holder !== me) + 2 * (start.army !== me) + Math.floor((total(start.hand) + 20) / 3) < 10) return null;
+  const find = searcher(state, limit, work), { me, goal, start, points } = find;
+  // Nothing that costs four cards or more, and no award, brings it to the points it takes.
+  if (points(start) + 2 * (start.holder !== me) + 2 * (start.army !== me) + Math.floor((total(start.hand) + 20) / 3) < goal) return null;
   if (state.robber?.stage === 'discard') return state.robber.pending.join() === String(me) ? afterDiscard(state, find, options) : null;
   if (state.robber) return afterRobber(state, find, options);
 
@@ -320,7 +321,7 @@ export function bestWin(state, options = {}) {
   if ((chances || certain) && rolled && !state.roadBuilding && state.devCardDeck.length) {
     const unseen = unseenCards(state, me), good = unseen.filter(t => t === 'victoryPoint').length;
     const w = good && searcher(state, real || certain ? limit : 700, work).shortest([...starts, ...(real || certain ? monopolies : [])], true, n => {
-      const need = 10 - points(n);
+      const need = goal - points(n);
       let most = 0;
       while (most < state.devCardDeck.length && tradesNeeded(n.hand, COST.card.map(x => x * (most + 1)), n.rates, n.wild) < Infinity) most++;
       if (most < need || n.free) return;
@@ -460,8 +461,8 @@ function discards(hand, n, r = 0) {
 // One hex for each victim, or `all` of them.
 function robberSpots(state, me, all = false) {
   if (state.robber.stage === 'steal') return state.robber.candidates.map(victim => ({ victim, hex: state.robberHex }));
-  const spots = HEX_TO_VERTICES.flatMap((around, hex) => {
-    if (hex === state.robberHex) return [];
+  const spots = robberHexes(state).flatMap(hex => {
+    const around = HEX_TO_VERTICES[hex];
     const there = state.players.flatMap((p, i) => (i !== me && total(Object.values(p.resources)) && [...p.settlements, ...p.cities].some(b => around.includes(b.intersectionIndex)) ? [i] : []));
     return (there.length ? there : [null]).map(victim => ({ victim, hex }));
   });

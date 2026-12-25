@@ -133,13 +133,23 @@ function look(getPixel, placement, naturalWidth, slack) {
   return lined.bare.length > coloured.bare.length ? lined : coloured;
 }
 
-function pieces({ at, land, sea, border, roads: edges }) {
+function pieces({ at, land, sea, border, bare, roads: edges }) {
   const covered = edges.map(e => {
     const lab = middle(e.lines.filter(l => Math.abs(l.step) < 0.03).flatMap(l => l.dots));
     return { edge: e.edge, lab, lines: e.lines };
   });
   const players = groups(covered, 0.1).slice(0, 4);
   if (players.length === 0) return { colours: [], roads: [], buildings: [], doubt: [] };
+  // A colour between the border's and the land's can pass for a softened border. An edge taken for bare
+  // that is a player's all along its middle is that player's road, and one to check.
+  const taken = new Set();
+  for (const e of bare) {
+    const dots = e.lines.filter(l => Math.abs(l.step - e.off) < 0.025).flatMap(l => l.dots), lab = dots.length ? middle(dots) : null;
+    const g = lab && players.filter(p => far(p.lab, lab) < 0.05).sort((a, b) => far(a.lab, lab) - far(b.lab, lab))[0];
+    if (!g || dots.filter(d => far(d, g.lab) < far(d, border)).length < 0.8 * dots.length) continue;
+    g.items.push({ edge: e.edge, lab, lines: e.lines });
+    taken.add(e.edge);
+  }
   // How far each player's roads reach to the side, for leaving them out below.
   const wides = players.map(g => median(g.items.map(({ lab, lines }) => lines.filter(l => far(l.lab, lab) < 0.1).length * 0.01)) + 0.02);
   // A black or white player looks like the outlines of all.
@@ -206,8 +216,9 @@ function pieces({ at, land, sea, border, roads: edges }) {
   // What can't be: a building without a road of its own or with a neighbour, a road
   // that joins nothing of its own.
   const doubt = [
+    ...[...taken].map(edge => ({ edge })),
     ...buildings.filter(b => b.unsure || buildings.some(o => VERTEX_ADJACENCY[b.vertex].includes(o.vertex)) || !hasRoad(b)).map(({ vertex }) => ({ vertex })),
-    ...roads.filter(r => !EDGES[r.edge].some(v => roads.some(o => o !== r && o.colour === r.colour && touches(o, v)) || buildings.some(b => b.vertex === v && b.colour === r.colour))).map(({ edge }) => ({ edge })),
+    ...roads.filter(r => !taken.has(r.edge) && !EDGES[r.edge].some(v => roads.some(o => o !== r && o.colour === r.colour && touches(o, v)) || buildings.some(b => b.vertex === v && b.colour === r.colour))).map(({ edge }) => ({ edge })),
   ];
   return { colours: players.map(p => p.lab), roads, buildings: buildings.map(({ vertex, colour, city }) => ({ vertex, colour, city })), doubt };
 }
@@ -294,10 +305,11 @@ export const drawnPieces = ({ roads, buildings }) => ({
 // The position editor's edits that put the pieces on the board. `order`: the colours
 // (as numbers in COLOURS) in the order they play, which no picture shows for sure.
 export function pieceEdits({ roads, buildings }, order = COLOURS.map((_, c) => c)) {
-  const now = COLOURS.map((_, c) => c), seats = [];
+  const now = order.map((_, c) => c), seats = [];
   order.forEach((c, player) => {
     if (now[player] === c) return;
-    now[now.indexOf(c)] = now[player];
+    // In 1v1 only two of the colours are in the game: one that is not takes the place.
+    if (now.includes(c)) now[now.indexOf(c)] = now[player];
     now[player] = c;
     seats.push({ op: 'setColour', player, colour: COLOURS[c] });
   });

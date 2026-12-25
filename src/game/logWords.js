@@ -29,7 +29,7 @@ const ROWS = [
   [/ played Monopoly on (\w+) and collected (\d+)$/, m => ({ kind: 'monopoly', resource: m[1], n: +m[2] })],
   [new RegExp(` played Year of Plenty and took ${CARDS}$`), m => ({ kind: 'plenty', cards: cardsIn(m[1]) })],
   [/ takes (Longest Road|Largest Army) \(2 VP\)$/, m => ({ kind: 'award', award: m[1] === 'Longest Road' ? 'road' : 'army' })],
-  [/ wins with 10 victory points!$/, () => ({ kind: 'win' })],
+  [/ wins with 1[05] victory points!$/, () => ({ kind: 'win' })],
 ];
 
 export function logRow(text) {
