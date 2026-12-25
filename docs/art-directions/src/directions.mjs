@@ -42,7 +42,7 @@ export function directions(num) { // num(font, text, x, y, capHeight, fill): a n
     name: 'Cut', idea: 'One big shape in each hex, cut off by one straight line, with the number set straight on the white.', sea: '#BFD3E6', plate: P, coast: 8,
     hex(t, n, robbed) {
       const [ground, art, ink] = cutArt[t], shape = poly(corners(46.2), '#000');
-      const g = robbed ? '#C6CCD3' : ground, k = robbed ? '#9AA3AD' : ink, body = robbed ? art(k).replaceAll(K, '#7C858F') : art(k), c = robbed ? '#9AA3AD' : hot(n) ? R1 : K;
+      const g = robbed ? '#C6CCD3' : ground, k = robbed ? '#9AA3AD' : ink, body = robbed ? art(k).replaceAll(K, '#7C858F') : art(k), c = robbed ? '#59626D' : hot(n) ? R1 : K;
       // A thin white line keeps the picture apart from the number.
       return clipped(shape, `${rect(-50, -50, 100, 55, g)}${at(0, -5, body)}${rect(-50, 5, 100, 50, P)}`)
         + (n ? num('cut', n, 0, 17, 18, c) + Array.from({ length: pips(n) }, (_, i) => rect((i - (pips(n) - 1) / 2) * 6.6 - 2.5, 29, 5, 3.4, c)).join('') : '');
@@ -109,7 +109,7 @@ export function directions(num) { // num(font, text, x, y, capHeight, fill): a n
   const metro = {
     name: 'Metro', idea: 'The board as a transit map. Roads are lines, settlements are stops. The land has only a hint of colour, so the players stand out.', sea: '#FFFFFF', plate: null, coast: 0,
     hex(t, n, robbed) {
-      const [g, c] = robbed ? [P, '#8C949C'] : tone[t], body = poly(corners(48.6), g, `stroke="${B3}" stroke-width="1.5"`);
+      const [g, c] = robbed ? [P, '#5B636C'] : tone[t], body = poly(corners(48.6), g, `stroke="${B3}" stroke-width="1.5"`);
       return body + (robbed ? clipped(poly(corners(47.8), '#000'), line(Array.from({ length: 17 }, (_, i) => `M${-100 + i * 11},50L${i * 11},-50`).join(''), '#D9DDE1', 3)) : '')
         + at(robbed ? -13 : 0, t === 'desert' ? 0 : -20.4, sign[t](c)) + (n ? (robbed ? rect(-14, 2, 28, 30, P) : '') + num('bold', n, 0, 13.8, size[pips(n)], c) + Array.from({ length: pips(n) }, (_, i) => disc((i - (pips(n) - 1) / 2) * 4.8, 28.4, 1.7, c)).join('') : '');
     },
@@ -177,7 +177,7 @@ export function directions(num) { // num(font, text, x, y, capHeight, fill): a n
     hex(t, n, robbed) {
       const [sky, land, ink, draw] = sight[t], look = robbed ? [N5, '#7B8290', P] : [sky, land, ink], y = n ? 6 - 4.6 * pips(n) : 0;
       const art = draw(y, look[1], look[0]);
-      return clipped(poly(corners(48), '#000'), rect(-50, -50, 100, 100, look[0]) + (robbed ? art.replaceAll('#FFFFFF', '#A9AFBB') : art)) + (n ? num('print', n, 0, 19.4, 21, robbed && t === 'pasture' ? P : look[2]) : '');
+      return clipped(poly(corners(48), '#000'), rect(-50, -50, 100, 100, look[0]) + (robbed ? art.replaceAll('#FFFFFF', '#A9AFBB') : art)) + (n ? num('print', n, 0, 17, 20, look[2]) + Array.from({ length: pips(n) }, (_, i) => rect((i - (pips(n) - 1) / 2) * 5.6 - 2, 30.4, 4, 4, look[2])).join('') : '');
     },
     road(a, b, c) { const s = span(a, b, 0.7); return turned(s.x, s.y, s.deg, rect(-s.half - 2.2, -6.8, 2 * s.half + 4.4, 13.6, P) + rect(-s.half, -4.6, 2 * s.half, 9.2, c)); },
     // One peak brings one card, two peaks two.
@@ -187,10 +187,10 @@ export function directions(num) { // num(font, text, x, y, capHeight, fill): a n
     robberAt: [0, -33],
     port({ type, a, b, x, y }) {
       const t = OF[type], [sky, land, ink, draw] = t ? sight[t] : ['#FFFFFF', N5, P, (h, c) => below(h, c)];
-      return line(`M${a}L${x},${y}L${b}`, P, 2.6) + at(x, y, rect(-20, -20, 40, 40, P) + clipped(rect(-17.6, -17.6, 35.2, 35.2, '#000'), rect(-18, -18, 36, 36, sky) + at(0, 2, draw(0, land, sky), 0.62)) + (t ? '' : line('M0,-15V-1M-7,-9H7', N5, 3.4)) + num('print', t ? '2:1' : '3:1', 0, 11, 8.4, ink));
+      return line(`M${a}L${x},${y}L${b}`, P, 2.6) + at(x, y, rect(-20, -20, 40, 40, P) + clipped(rect(-17.6, -17.6, 35.2, 35.2, '#000'), rect(-18, -18, 36, 36, sky) + at(0, 2, draw(0, land, sky), 0.62)) + (t ? '' : line('M0,-15V-1M-7,-9H7', N5, 3.4)) + (t ? rect(-17.6, 5.4, 35.2, 12.2, land) : '') + num('print', t ? '2:1' : '3:1', 0, 11.4, 8.8, ink));
     },
     inks: ['forest', 'hills', 'pasture', 'fields', 'mountains'].flatMap(t => [[NAMES[t], sight[t][1]], ['', sight[t][0]]]).concat([['Sea', sea5]]),
-    rules: ['A light sky, a strong land, nothing between. No shading and no pips: the height of the land shows the odds.', 'One peak brings one card, so it is a settlement. Two peaks are a city.', 'The robber is a pair of eyes, and it is night where he is.'],
+    rules: ['A light sky, a strong land, nothing between. No shading. Likelier numbers have more dots and a higher land.', 'One peak brings one card, so it is a settlement. Two peaks are a city.', 'The robber is a pair of eyes, and it is night where he is.'],
   };
   return [cut, count, metro, printed, horizon];
 }
