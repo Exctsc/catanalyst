@@ -1,4 +1,4 @@
-// Resource cards drawn with the board's terrain art, and the click-to-pick
+// Resource cards are the board's own tiles. Here they are, and the click-to-pick
 // rows built from them: the hand, trades, discards and dev card choices.
 import { useState } from 'react'
 import { ResourceIcon, Settlement } from './BoardArt.jsx'
@@ -6,19 +6,16 @@ import { portRate } from '../game/gameActions'
 import { bankTradePlan } from '../game/engine'
 import { DEV_META, DEV_ORDER } from './devMeta'
 import Icon from './Icons.jsx'
-import { LAND } from './land.js'
 
 const RESOURCES = ['brick', 'wood', 'ore', 'wheat', 'sheep']
 const EMPTY = { brick: 0, wood: 0, ore: 0, wheat: 0, sheep: 0 }
-// The board's hex colours, so a card looks like the land it comes from.
-const CARD_BG = { brick: LAND.hills.base, wood: LAND.forest.base, ore: LAND.mountains.dark, wheat: LAND.fields.dark, sheep: LAND.pasture.base }
 const total = b => RESOURCES.reduce((n, r) => n + (b[r] || 0), 0)
 
 // One card. `picked`: chosen so far, as "−2" or "+1", over the picture. `gain`: how many just came in. With onAdd it is a button (click adds one); onRemove adds a − chip.
 export function ResourceCard({ resource, count = null, picked = null, badge = null, gain = 0, onAdd, onRemove, disabled = false, label, hand }) {
   const body = (
     <>
-      <span className="g-rcard-art" style={{ background: CARD_BG[resource] }}><ResourceIcon resource={resource} size={34} />{picked && <b key={picked} className="g-rcard-picked">{picked}</b>}</span>
+      <span className="g-rcard-art"><ResourceIcon resource={resource} size={64} />{picked && <b key={picked} className="g-rcard-picked">{picked}</b>}</span>
       {count !== null && <span className="g-rcard-count" data-none={count === 0 || undefined}>{count}</span>}
       <span className="g-rcard-name">{resource}</span>
       {badge && <span className="g-rcard-badge">{badge}</span>}
@@ -40,7 +37,7 @@ export function ResourceCard({ resource, count = null, picked = null, badge = nu
 // A card as nothing but its small picture.
 export function CardFace({ card }) {
   const dev = DEV_META[card]
-  return <i className="g-mini-art" style={{ background: CARD_BG[card] }} title={dev?.label ?? card}>{dev ? <Icon name={dev.icon} size={17} /> : <ResourceIcon resource={card} size={25} />}</i>
+  return <i className={dev ? 'g-mini-art g-mini-dev' : 'g-mini-art'} title={dev?.label ?? card}>{dev ? <Icon name={dev.icon} size={17} /> : <ResourceIcon resource={card} size={32} />}</i>
 }
 
 // A card as a small picture with a number under it.
@@ -93,7 +90,7 @@ export function Bundle({ cards }) {
     <span className="g-bundle">
       {kinds.map(r => (
         <span key={r} className="g-bundle-item" title={`${cards[r]} ${r}`}>
-          <span className="g-bundle-art" style={{ background: CARD_BG[r] }}><ResourceIcon resource={r} size={20} /></span>
+          <span className="g-bundle-art"><ResourceIcon resource={r} size={30} /></span>
           {cards[r] > 1 && <span className="g-bundle-n">×{cards[r]}</span>}
         </span>
       ))}
@@ -107,7 +104,7 @@ export function CostCards({ cost, hand }) {
     <span className="g-bundle g-cost">
       {RESOURCES.flatMap(r => Array.from({ length: cost[r] || 0 }, (_, i) => (
         <span key={`${r}${i}`} className={hand[r] > i ? 'g-cost-have' : 'g-cost-miss'} title={hand[r] > i ? `${r}: you have it` : `${r}: missing`}>
-          <span className="g-bundle-art" style={{ background: CARD_BG[r] }}><ResourceIcon resource={r} size={20} /></span>
+          <span className="g-bundle-art"><ResourceIcon resource={r} size={30} /></span>
         </span>
       )))}
     </span>
@@ -145,7 +142,7 @@ export function TradePanel({ state, onBank, onOffer, onClose }) {
         </button>
         {opponents.map(p => (
           <button key={p.i} className="g-btn" disabled={!total(give) || !total(get)} onClick={() => onOffer(p.i, give, get)}>
-            <svg viewBox="-15 -13 32 27" width={28} height={24} aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg> <span>{p.name}</span>
+            <svg viewBox="-19 -20 38 32" width={28} height={24} aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg> <span>{p.name}</span>
           </button>
         ))}
       </div>

@@ -10,7 +10,7 @@ export default function Twin({ parted, real, line, one = null, onPick, className
     <div className={`g-twin${parted ? ' g-twin-parted' : ''} ${one ? ` g-twin-one g-twin-only-${one}` : ''} ${className}`} style={{ '--shape': BOARD_WIDTH / BOARD_HEIGHT }}>
       {[['real', real], ['line', line]].map(([kind, side]) => (
         <section key={kind} className={`g-twin-side g-twin-${kind}`} aria-label={side.title}>
-          <div className="g-isle" aria-hidden={side.quiet} onClick={onPick && (() => onPick(kind))}><HexBoard water other={parted && kind === 'line'} {...side.board} /></div>
+          <div className="g-isle" aria-hidden={side.quiet} onClick={onPick && (() => onPick(kind))}><HexBoard apart other={parted && kind === 'line'} {...side.board} /></div>
           <header>
             <h2 className={`g-twin-name${side.points === undefined ? ' g-twin-bare' : ''}`}>{side.points !== undefined && <b key={side.points}>{side.points}<small> points</small></b>}<span>{side.title}</span>{side.whose && <i style={{ '--who': side.whose.colour }}>{side.whose.name}</i>}</h2>
             {side.legend}

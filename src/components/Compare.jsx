@@ -2,16 +2,13 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { boardPieces } from '../game/gameState'
 import { piecesOnlyIn } from '../game/whatif'
-import { hour } from '../game/events'
 import { forkSigns } from '../game/timeline'
 import Twin from './Twin'
 import Dice from './Dice'
 import { ResourceIcon, Settlement, City, RoadPiece } from './BoardArt'
-import { LAND } from './land'
 import { CardFace } from './Cards'
 import Icon from './Icons'
 
-const GROUND = { brick: LAND.hills.base, wood: LAND.forest.base, ore: LAND.mountains.base, wheat: LAND.fields.base, sheep: LAND.pasture.base }
 
 // One player, both games: the points there and here, and only the cards that differ. Press it to follow them.
 function Versus({ state, other, rows: { real, line, changes }, who, on, onPick }) {
@@ -19,7 +16,7 @@ function Versus({ state, other, rows: { real, line, changes }, who, on, onPick }
   const titles = [['road', 'longestRoad', 'Longest Road'], ['army', 'largestArmy', 'Largest Army']].filter(([, key]) => (state[key] === who) !== (other[key] === who)).map(([icon, key, label]) => ({ icon, label, d: state[key] === who ? 1 : -1 }))
   return (
     <button className="g-vs" style={{ '--who': colour }} aria-pressed={on} onClick={onPick} aria-label={`${name}: ${real.vp} points in the real game, ${line.vp} in the what if${changes.length ? `. Cards: ${changes.map(({ card, d }) => `${d > 0 ? '+' : '−'}${Math.abs(d)} ${card}`).join(', ')}` : ''}`}>
-      <span className="g-vs-name"><svg viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={colour} /></svg><i>{name}</i></span>
+      <span className="g-vs-name"><svg viewBox="-19 -20 38 32" aria-hidden="true"><Settlement x={0} y={0} colour={colour} /></svg><i>{name}</i></span>
       <span className="g-vs-points" key={`${real.vp} ${line.vp}`}><b>{real.vp}</b>{up !== 0 && <><Icon name="on" size={13} /><b className="g-vs-line">{line.vp}</b></>}</span>
       <span className="g-vs-cards">
         {titles.map(({ icon, label, d }) => <span key={icon} className={d > 0 ? 'g-vs-more' : 'g-vs-less'} title={label}><i className="g-vs-title"><Icon name={icon} size={17} /></i>{d > 0 ? '+' : '−'}2</span>)}
@@ -37,7 +34,7 @@ function Pile({ gap, name }) {
   if (gap.n === 0) return null
   return (
     <div key={gap.n} className={`g-pile ${gap.n > 0 ? 'g-pile-line' : 'g-pile-real'}`} role="img" aria-label={`The same dice brought ${name} ${Math.abs(gap.n)} more cards in the ${gap.n > 0 ? 'what if' : 'real game'}`}>
-      <span className="g-pile-cards">{more.slice(0, 7).map((r, i) => <i key={i} style={{ background: GROUND[r] }}><ResourceIcon resource={r} size={27} /></i>)}</span>
+      <span className="g-pile-cards">{more.slice(0, 7).map((r, i) => <i key={i}><ResourceIcon resource={r} size={34} /></i>)}</span>
       <b>+{Math.abs(gap.n)}</b>
     </div>
   )
@@ -61,10 +58,10 @@ function Fork({ cmp, who, at, onAt }) {
   return (
     <div className="g-fork" style={{ '--who': colour, '--cut': cut / 1000, '--at': here / 1000 }}>
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-        {[['#0a1a26', 13], [null, 7]].map(([under, width]) => (
+        {[['#fff', 13], [null, 7]].map(([under, width]) => (
           <g key={width} fill="none" strokeWidth={width} strokeLinecap="round">
-            <path d={way('real')} stroke={under ?? '#dfe9ee'} vectorEffect="non-scaling-stroke" />
-            <path d={way('line')} stroke={under ?? '#ffd873'} vectorEffect="non-scaling-stroke" />
+            <path d={way('real')} stroke={under ?? '#a9a294'} vectorEffect="non-scaling-stroke" />
+            <path d={way('line')} stroke={under ?? '#7a6fc0'} vectorEffect="non-scaling-stroke" />
           </g>
         ))}
       </svg>
@@ -72,7 +69,7 @@ function Fork({ cmp, who, at, onAt }) {
         <svg key={`${side} ${stop} ${kind} ${i}`} className={`g-fork-sign g-strip-${kind}`} viewBox="-17 -17 34 34" style={{ left: `${x / 10}%`, top: `${y}%` }} aria-hidden="true">
           {kind === 'house' ? <Settlement x={0} y={0} colour={colour} /> : kind === 'city' ? <City x={0} y={0} colour={colour} />
             : kind === 'laid' ? <RoadPiece x1={-11} y1={9} x2={11} y2={-5} colour={colour} />
-            : <><circle r={14.5} fill="#fff7e2" stroke={colour} strokeWidth={4} /><g transform="translate(-10,-10)" color="#1c1606"><Icon name={kind} size={20} /></g></>}
+            : <><circle r={14.5} fill="#fff" stroke={colour} strokeWidth={4} /><g transform="translate(-10,-10)" color="#333d52"><Icon name={kind} size={20} /></g></>}
         </svg>
       ))}
       <span className="g-fork-cut"><Icon name="fork" size={15} /> {cmp.split?.turn ? `Turn ${cmp.split.turn}` : 'Here'}</span>
@@ -116,9 +113,8 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
   const halos = piecesOnlyIn(lineState, realState), ghosts = piecesOnlyIn(realState, lineState)
   const thrown = parted ? step.dice : one.dice, dice = thrown?.die1 ? { ...thrown, isRobber: thrown.total === 7 } : null
   const falls = live && step?.dice?.total && step.dice.total !== 7 ? { total: step.dice.total, key: at } : null
-  const light = Math.min(3, hour({ ...realState, winner: null })) // day, and the same over both: only the games differ
   const view = (state, only, missing, side) => ({
-    board: state.board, hidden: state.hidden, robberHex: state.robberHex, ...boardPieces(state), hour: light,
+    board: state.board, hidden: state.hidden, robberHex: state.robberHex, ...boardPieces(state),
     halos: only, ghosts: missing, quiet: true, live, roll: falls, pays: live && step?.pays ? { key: at, list: step.pays[side] } : null,
   })
   const legend = (only, missing, other) => only.length + missing.length > 0 && (

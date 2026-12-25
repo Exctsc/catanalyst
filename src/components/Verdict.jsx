@@ -1,7 +1,7 @@
 // "What cost the game?": one page for each player who lost. The board is the page: it plays the moves that would have
 // won, and shows the place of whatever is pressed. Beside it the one thing to say, large, and the facts under it.
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
-import { City, Settlement, RoadIcon, DevCardIcon, Robber } from './BoardArt'
+import { Settlement, RoadIcon, DevCardIcon, CityIcon, RobberIcon, SettlementIcon } from './BoardArt'
 import { MiniCard, CardFace } from './Cards'
 import { SAYS, couldBuild } from '../game/moments'
 import Icon from './Icons'
@@ -9,7 +9,6 @@ import HexBoard from './HexBoard'
 import { headline, either } from '../game/headline'
 import { BOARD_WIDTH, BOARD_HEIGHT } from '../game/gameRules'
 import { boardPieces } from '../game/gameState'
-import { hour } from '../game/events'
 import { vpCardCount } from '../game/gameActions'
 import { RESOURCES } from '../game/analysis'
 import { piecesOnlyIn } from '../game/whatif'
@@ -30,12 +29,12 @@ const WORDS = {
 
 // Where someone's points came from, as pictures.
 function Points({ of, player }) {
-  const house = Shape => <svg viewBox="-20 -20 40 40" width={24} height={24} aria-hidden="true"><g transform={`scale(${Shape === City ? 1.4 : 1.9})`}><Shape x={0} y={0} colour={player.colour} /></g></svg>
+  const house = Shape => <svg viewBox="-20 -20 40 40" width={24} height={24} aria-hidden="true"><Shape colour={player.colour} /></svg>
   return (
     <span className="g-points" style={{ borderColor: player.colour }}>
       <b>{of.vp}</b>
-      {of.settlements > 0 && <span title="Settlements, 1 point each">{house(Settlement)}×{of.settlements}</span>}
-      {of.cities > 0 && <span title="Cities, 2 points each">{house(City)}×{of.cities}</span>}
+      {of.settlements > 0 && <span title="Settlements, 1 point each">{house(SettlementIcon)}×{of.settlements}</span>}
+      {of.cities > 0 && <span title="Cities, 2 points each">{house(CityIcon)}×{of.cities}</span>}
       {of.road > 0 && <span title="Longest Road, 2 points"><Icon name="road" /></span>}
       {of.army > 0 && <span title="Largest Army, 2 points"><Icon name="army" /></span>}
       {of.cards > 0 && <span title="Hidden victory point cards, 1 point each"><Icon name="trophy" />×{of.cards}</span>}
@@ -80,11 +79,11 @@ function Step({ step, colour }) {
   return (
     <span className="g-line-piece">
       <svg viewBox="-20 -20 40 40" width={34} height={34}>
-        {step.kind === 'city' && <g transform="scale(1.4)"><City x={0} y={0} colour={colour} /></g>}
-        {step.kind === 'settlement' && <g transform="scale(1.9)"><Settlement x={0} y={0} colour={colour} /></g>}
+        {step.kind === 'city' && <CityIcon colour={colour} />}
+        {step.kind === 'settlement' && <SettlementIcon colour={colour} />}
         {(step.kind === 'road' || step.kind === 'roadBuilding') && <RoadIcon colour={colour} />}
         {step.kind === 'card' && <DevCardIcon />}
-        {step.kind === 'rob' && <g transform="scale(1.4)"><Robber x={0} y={0} /></g>}
+        {step.kind === 'rob' && <RobberIcon />}
       </svg>
       {(step.n > 1 || step.kind === 'roadBuilding') && <b>×{step.n ?? 2}</b>}
     </span>
@@ -131,7 +130,7 @@ function Bars({ values, who, players, sign = false }) {
     <span className={`g-bars${below ? ' g-bars-below' : ''}`}>
       {values.map((v, i) => (
         <span key={i} className={i === who ? 'g-bar g-bar-who' : 'g-bar'} style={{ '--who': players[i].colour, '--long': Math.abs(v ?? 0) / most }} aria-label={`${players[i].name}: ${v ?? 'never'}`}>
-          <svg viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={players[i].colour} /></svg>
+          <svg viewBox="-19 -20 38 32" aria-hidden="true"><Settlement x={0} y={0} colour={players[i].colour} /></svg>
           <span aria-hidden="true"><i className={v < 0 ? 'g-bar-low' : undefined} /></span>
           <b aria-hidden="true">{v === null ? 'never' : v < 0 ? `−${-v}` : sign && v > 0 ? `+${v}` : v}</b>
         </span>
@@ -160,7 +159,7 @@ function factOf(r, who, players, from, finish) {
   }
   if (r.kind === 'slow') return {
     title: r.turn === null ? 'Never built a new settlement or city' : `First new settlement or city on turn ${r.turn}`, more: `${players[r.best.player].name} had one on turn ${r.best.turn}.`,
-    picture: <Sign><g transform="scale(1.7)"><Settlement x={0} y={0} colour={players[who].colour} /></g></Sign>, chart: <Bars values={r.all} who={who} players={players} />, what: 'First build, on turn',
+    picture: <Sign><SettlementIcon colour={players[who].colour} /></Sign>, chart: <Bars values={r.all} who={who} players={players} />, what: 'First build, on turn',
   }
   if (r.kind === 'dice') {
     const off = r.all.map(d => Math.round(d.got - d.expected)), mine = off[who]
@@ -171,7 +170,7 @@ function factOf(r, who, players, from, finish) {
   }
   return {
     title: `${cards(r.stolen + r.blocked)} lost to the robber`, more: `${r.stolen} stolen, ${r.blocked} blocked.${r.most ? ' The most at the table.' : ''}`,
-    picture: <Sign><g transform="translate(0,5) scale(1.25)"><Robber x={0} y={0} /></g></Sign>, chart: <Bars values={r.all} who={who} players={players} />, what: 'Cards lost to the robber',
+    picture: <Sign><RobberIcon /></Sign>, chart: <Bars values={r.all} who={who} players={players} />, what: 'Cards lost to the robber',
   }
 }
 
@@ -228,8 +227,8 @@ function Stage({ state, line, sure, odds, marks = [], fresh = [], who, turn, tex
       <div className="g-stage-sea" aria-hidden="true">
         <div className="g-stage-isle" style={{ '--isle': BOARD_WIDTH / BOARD_HEIGHT }}>
           <HexBoard
-            key={run} board={now.board} hidden={now.hidden} robberHex={now.robberHex} {...boardPieces(now)} live water labels
-            hour={Math.min(3, hour(state))} marks={line ? [] : marks} halos={line ? tags.slice(0, lineMarks(line.slice(0, at)).length) : fresh}
+            key={run} board={now.board} hidden={now.hidden} robberHex={now.robberHex} {...boardPieces(now)} live labels
+            marks={line ? [] : marks} halos={line ? tags.slice(0, lineMarks(line.slice(0, at)).length) : fresh}
           />
         </div>
       </div>
@@ -341,7 +340,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
     const build = kinds.find(k => k.kind === 'city' || k.kind === 'settlement')
     facts.push({
       key: `moment ${m.index}`, title: `Turn ${kinds[0].on ?? m.turn}: ${SAYS[kinds[0].kind]}`, more: sentences(words.split('. ')),
-      picture: <span className="g-fact-sign">{build ? <svg viewBox="-20 -20 40 40" aria-hidden="true">{build.kind === 'city' ? <g transform="scale(1.4)"><City x={0} y={0} colour={player.colour} /></g> : <g transform="scale(1.9)"><Settlement x={0} y={0} colour={player.colour} /></g>}</svg> : <Icon name={{ discard: 'cards', road: 'road', army: 'army' }[kinds[0].kind]} />}</span>,
+      picture: <span className="g-fact-sign">{build ? <svg viewBox="-20 -20 40 40" aria-hidden="true">{build.kind === 'city' ? <CityIcon colour={player.colour} /> : <SettlementIcon colour={player.colour} />}</svg> : <Icon name={{ discard: 'cards', road: 'road', army: 'army' }[kinds[0].kind]} />}</span>,
       scene: { state: states[m.index], marks: build ? couldBuild(states[m.index], who, build.kind) : [], turn: m.turn, text: null }, open: () => onOpen(m.index, null, who),
     })
   }
@@ -363,7 +362,7 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
         <div className="g-why-who" role="group" aria-label="Whose game">
           {players.map((p, i) => i !== last.winner && (
             <button key={p.id} style={{ '--who': p.colour }} aria-pressed={i === who} onClick={() => { setWho(i); setPicked(null) }}>
-              <svg viewBox="-15 -13 32 27" width={36} height={31} aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg>
+              <svg viewBox="-19 -20 38 32" width={36} height={31} aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg>
               <span>{p.name}</span>
             </button>
           ))}

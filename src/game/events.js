@@ -48,14 +48,6 @@ export function countPoints(state, player) {
   return steps;
 }
 
-// The light over the island goes with the points everyone can see: 0 morning, 1 noon, 2 afternoon,
-// 3 the sun is low, 4 dusk (someone needs one more), 5 night (someone has won).
-export function hour(state) {
-  if (state.winner !== null) return 5;
-  const leader = Math.max(...state.players.map(p => p.victoryPoints));
-  return leader >= 9 ? 4 : leader === 8 ? 3 : leader >= 6 ? 2 : leader >= 4 ? 1 : 0;
-}
-
 // Roads in the order a light would run along them: from an end, always on to one that touches.
 export function inARow(edges) {
   const left = new Set(edges), row = [], touching = v => [...left].find(e => EDGES[e].includes(v));

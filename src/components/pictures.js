@@ -1,17 +1,28 @@
-// Pictures in place of the drawn board art. One file for each name; what has no file stays drawn.
+// The board's pictures: one folder a look in src/art, the same file names in each (made by tools/pictures.py).
 // Every picture has its middle on its place on the board. Sizes are in board units (a hex is 100 from top to bottom).
-export const CANVAS = { tile: [120, 140], settlement: [40, 40], city: [50, 50], robber: [50, 50], road: [60, 60] };
+export const CANVAS = { tile: [126, 147], settlement: [70, 70], city: [90, 90], robber: [90, 90], road: [70, 70], disc: [48, 48] };
 export const ROAD = 37; // how long a road is on its canvas
 
+// Land by what it gives. A tile still face down shows its back.
+export const TILE = { forest: 'tile-wood', hills: 'tile-brick', pasture: 'tile-sheep', fields: 'tile-wheat', mountains: 'tile-ore', desert: 'tile-desert', hidden: 'tile-back' };
 export const NAMES = [
-  ...['forest', 'hills', 'pasture', 'fields', 'mountains', 'desert', 'hidden'].map(t => ({ name: `tile-${t}` })), { name: 'robber' },
-  ...['settlement', 'city', 'road-up', 'road-rise', 'road-fall'].map(name => ({ name, coloured: true })),
+  ...[...Object.values(TILE), 'robber', 'disc'].map(name => ({ name })),
+  ...['settlement', 'city', 'road-up', 'road-right', 'road-left'].map(name => ({ name, coloured: true })),
+  ...['tile', 'robber', 'disc', 'settlement', 'city', 'road-up', 'road-right', 'road-left'].map(name => ({ name: `${name}-shadow`, shadow: true })),
 ];
 export const canvasOf = name => CANVAS[name.split('-')[0]];
+export const shadowOf = name => `${name.startsWith('tile') ? 'tile' : name}-shadow`; // what a picture casts on the table, a picture of its own
 export const fileOf = (name, colour) => (colour ? `${name}-${colour.slice(1).toLowerCase()}` : name);
 
-// A road lies one of three ways. Each has a picture of its own, so that the light always falls from the same side.
+// A road lies one of three ways: up, rising to the right, or falling to the right (rising to the left).
+// Each has a picture of its own, so that the light always falls from the same side.
 export function roadName({ x1, y1, x2, y2 }) {
   const across = Math.abs(x2 - x1), down = (y2 - y1) * Math.sign(x2 - x1);
-  return across < Math.abs(y2 - y1) / 2 ? 'road-up' : down < 0 ? 'road-rise' : 'road-fall';
+  return across < Math.abs(y2 - y1) / 2 ? 'road-up' : down < 0 ? 'road-right' : 'road-left';
+}
+
+// The look to show: the one the address asks for ("?look=frost"), if there is a folder for it.
+export function chooseLook(search, looks, usual) {
+  const asked = new URLSearchParams(search).get('look');
+  return looks.includes(asked) ? asked : usual;
 }

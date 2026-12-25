@@ -1,7 +1,7 @@
 // Saves a board on screen as a PNG. Everything in the svg is drawn with plain
 // attributes, so a copy of it looks the same outside the page. Only the numbers need
 // their typeface sent along, and pictures on the board their files: a picture can not load anything.
-import numbers from './fonts/alegreya-sans-latin-900-normal.woff2';
+import numbers from './fonts/figtree-latin-wght-normal.woff2';
 
 async function inside(url, type) {
   const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
@@ -9,10 +9,10 @@ async function inside(url, type) {
   for (const b of bytes) text += String.fromCharCode(b);
   return `data:${type};base64,${btoa(text)}`;
 }
-const typeface = async () => `@font-face{font-family:'Alegreya Sans';font-weight:900;src:url(${await inside(numbers, 'font/woff2')}) format('woff2')}`;
+const typeface = async () => `@font-face{font-family:'Figtree Variable';font-weight:300 900;src:url(${await inside(numbers, 'font/woff2')}) format('woff2')}`;
 
 const SCALE = 2; // twice the board's own size: sharp in a video or a post
-const EDGE = 14; // some sea around the outermost ports
+const EDGE = 14; // some room around the outermost ports
 
 export async function savePicture(svg, name) {
   const { x, y } = svg.viewBox.baseVal, width = svg.viewBox.baseVal.width + 2 * EDGE, height = svg.viewBox.baseVal.height + 2 * EDGE;
@@ -37,7 +37,7 @@ export async function savePicture(svg, name) {
     canvas.width = width * SCALE;
     canvas.height = height * SCALE;
     const pen = canvas.getContext('2d');
-    pen.fillStyle = '#133d57'; // the sea, as --g-sea
+    pen.fillStyle = '#efe9e0'; // the table, as --g-floor
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.drawImage(image, 0, 0, canvas.width, canvas.height);
     const link = document.createElement('a');

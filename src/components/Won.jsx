@@ -6,8 +6,8 @@ import Icon from './Icons'
 import { countPoints, COUNT } from '../game/events'
 
 const PICTURE = {
-  house: colour => <Settlement x={0} y={0} colour={colour} lit />,
-  city: colour => <g transform="scale(0.86)"><City x={0} y={0} colour={colour} lit /></g>,
+  house: colour => <Settlement x={0} y={0} colour={colour} />,
+  city: colour => <g transform="scale(0.86)"><City x={0} y={0} colour={colour} /></g>,
   road: colour => <RoadPiece x1={-12} y1={6} x2={12} y2={-6} colour={colour} />,
 }
 

@@ -21,8 +21,8 @@ const Signs = memo(function Signs({ signs, colours }) {
       {signs.map(({ stop, player, kind, x: left, y: top }) => (
         <svg key={`${stop} ${player} ${kind}`} className={`g-strip-sign g-strip-${kind}`} viewBox="-17 -17 34 34" style={{ left: `${left}%`, top: `${top}%` }} aria-hidden="true">
           {kind === 'house' ? <Settlement x={0} y={0} colour={colours[player]} /> : kind === 'city' ? <City x={0} y={0} colour={colours[player]} />
-            : kind === 'won' ? <g transform="translate(-15,-15)" color="#ffd873"><Icon name="trophy" size={30} /></g>
-            : <><circle r={14.5} fill="#ffd873" stroke={colours[player]} strokeWidth={4} /><g transform="translate(-10,-10)" color="#1c1606"><Icon name={kind} size={20} /></g></>}
+            : kind === 'won' ? <g transform="translate(-15,-15)" color="#d99a2b"><Icon name="trophy" size={30} /></g>
+            : <><circle r={14.5} fill="#fff" stroke={colours[player]} strokeWidth={4} /><g transform="translate(-10,-10)" color="#333d52"><Icon name={kind} size={20} /></g></>}
         </svg>
       ))}
     </div>
@@ -107,12 +107,12 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
           <button className="g-round" onClick={() => go(at + 1)} disabled={at === total} aria-label="Step forward" title="Step forward (→)"><Icon name="on" /></button>
           <button className="g-round" onClick={forward} disabled={at === total} aria-label="Turn forward" title="Turn forward (Shift →)"><Icon name="last" /></button>
         </div>
-        <p className="g-time-says" style={{ '--who': said === null ? '#8ba3b0' : players[said].colour }}><b>{now.player === null ? 'Setup' : `Turn ${now.turn}`}</b> <span>{says}</span></p>
+        <p className="g-time-says" style={{ '--who': said === null ? '#b9b2a6' : players[said].colour }}><b>{now.player === null ? 'Setup' : `Turn ${now.turn}`}</b> <span>{says}</span></p>
         {children}
       </div>
       <div className="g-lanes" style={{ '--lanes': players.length }}>
         <div className="g-lane-heads">
-          {players.map((p, i) => <span key={i} title={p.name}><svg viewBox="-15 -13 32 27" aria-hidden="true"><Settlement x={0} y={0} colour={colours[i]} /></svg><b>{score(p)}</b></span>)}
+          {players.map((p, i) => <span key={i} title={p.name}><svg viewBox="-19 -20 38 32" aria-hidden="true"><Settlement x={0} y={0} colour={colours[i]} /></svg><b>{score(p)}</b></span>)}
         </div>
         <div className="g-strip g-strip-game" onPointerMove={point} onPointerLeave={() => setMark(null)}>
         <svg viewBox={`0 0 1000 ${players.length * LANE}`} preserveAspectRatio="none" aria-hidden="true">
@@ -121,7 +121,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
           {shown && <rect x={x(shown.from)} width={x(shown.to) - x(shown.from)} y={0} height={players.length * LANE} fill="#fff" opacity={0.12} />}
         </svg>
         <Signs signs={signs} colours={colours} />
-        {peek && <span className="g-strip-peek" style={{ '--x': peek.x, '--who': over.player === null ? '#8ba3b0' : players[over.player].colour }} aria-hidden="true"><b>{peek.turn}</b> {peek.text}</span>}
+        {peek && <span className="g-strip-peek" style={{ '--x': peek.x, '--who': over.player === null ? '#b9b2a6' : players[over.player].colour }} aria-hidden="true"><b>{peek.turn}</b> {peek.text}</span>}
         <span className="g-strip-later" style={here} />
         <span className="g-strip-head" style={here} />
         <input

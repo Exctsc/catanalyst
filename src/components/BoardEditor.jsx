@@ -14,7 +14,7 @@ import Icon from './Icons'
 import BoardViewport from './BoardViewport'
 import FilePicker from './FilePicker'
 import BoardPalette from './BoardPalette'
-import { Settlement } from './BoardArt'
+import { SettlementIcon } from './BoardArt'
 import { COLOURS } from '../game/gameState'
 
 const CENTER_X = BOARD_MIN_X + BOARD_WIDTH / 2
@@ -44,7 +44,7 @@ const WhichTile = ({ step }) => (
   <svg className="g-which" viewBox="-226 -48 452 412" aria-hidden="true">
     {HEX_CENTERS.map(({ cx, cy }, i) => {
       const now = i === (step === 'top' ? 0 : 18), done = step === 'bottom' && i === 0;
-      return <path key={i} className={now ? 'g-which-now' : undefined} d="M0,-46L39.8,-23V23L0,46L-39.8,23V-23Z" transform={`translate(${cx},${cy})`} fill={now ? '#ffd873' : '#29465a'} stroke={done ? '#ffd873' : 'none'} strokeWidth={6} />
+      return <path key={i} className={now ? 'g-which-now' : undefined} d="M0,-46L39.8,-23V23L0,46L-39.8,23V-23Z" transform={`translate(${cx},${cy})`} fill={now ? '#f0b649' : '#ddd4c6'} stroke={done ? '#f0b649' : 'none'} strokeWidth={6} />
     })}
   </svg>
 )
@@ -130,7 +130,7 @@ function TurnOrder({ order, onOrder }) {
       <div className="g-row">
         {order.map((colour, seat) => (
           <button key={seat} className={`g-btn g-seat${seat === picked ? ' g-seat-picked' : ''}`} aria-pressed={seat === picked} aria-label={`Seat ${seat + 1}: ${COLOUR_NAMES[colour]}`} onClick={() => press(seat)}>
-            {seat + 1}<svg viewBox="-20 -20 40 40" width={34} height={34} aria-hidden="true"><g transform="scale(1.9)"><Settlement x={0} y={0} colour={COLOURS[colour]} /></g></svg>
+            {seat + 1}<svg viewBox="-20 -20 40 40" width={34} height={34} aria-hidden="true"><SettlementIcon colour={COLOURS[colour]} /></svg>
           </button>
         ))}
       </div>
@@ -154,7 +154,7 @@ function Picture({ trace: { href, placement, q0, step, ...trace } }) {
     <svg width={BOARD_WIDTH} height={BOARD_HEIGHT} viewBox={`${BOARD_MIN_X} ${BOARD_MIN_Y} ${BOARD_WIDTH} ${BOARD_HEIGHT}`} style={{ display: 'block', overflow: 'visible' }}>
       <image href={href} x={x} y={y} width={width} height={height} />
       {step === 'bottom' && <circle cx={x + q0.x * k} cy={y + q0.y * k} r={16} fill="none" stroke="#fff" strokeWidth={5} paintOrder="stroke" />}
-      {step === 'bottom' && <circle cx={x + q0.x * k} cy={y + q0.y * k} r={16} fill="none" stroke="#17242c" strokeWidth={2} />}
+      {step === 'bottom' && <circle cx={x + q0.x * k} cy={y + q0.y * k} r={16} fill="none" stroke="#333d52" strokeWidth={2} />}
     </svg>
   )
 }
@@ -297,7 +297,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
           <BoardViewport contentWidth={BOARD_WIDTH} contentHeight={BOARD_HEIGHT}>
             <div onClick={lining ? handleTraceClick : undefined} style={lining ? { cursor: 'crosshair' } : undefined}>
               {lining ? <Picture trace={trace} /> : <HexBoard
-                water
+                apart
                 board={board}
                 underlay={trace && { href: trace.href, ...withHeight(trace.placement, trace) }}
                 hexOpacity={trace ? 0.3 : 1}

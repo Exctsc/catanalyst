@@ -1,6 +1,6 @@
 // What the board shows of a move: who gets which card from where, and how a winner's points add up.
 import { replay } from '../src/game/engine.js';
-import { cardMoves, countPoints, hour, inARow } from '../src/game/events.js';
+import { cardMoves, countPoints, inARow } from '../src/game/events.js';
 import { RESOURCES } from '../src/game/analysis.js';
 import { EDGES, HEX_TO_VERTICES, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { vpCardCount, longestRoadLength } from '../src/game/gameActions.js';
@@ -12,8 +12,7 @@ function check(name, cond) {
   console.log(`${cond ? 'PASS' : 'FAIL'}: ${name}`);
 }
 
-const leader = s => Math.max(...s.players.map(p => p.victoryPoints));
-let exact = true, sources = true, steals = 0, stealsRight = true, rolls = 0, quiet = true, points = true, where = true, hours = true, nights = true;
+let exact = true, sources = true, steals = 0, stealsRight = true, rolls = 0, quiet = true, points = true, where = true;
 for (let seed = 1; seed <= 25; seed++) {
   const g = playGame({ seed }), { states } = replay(g.options, g.actions);
   g.actions.forEach((action, i) => {
@@ -41,9 +40,6 @@ for (let seed = 1; seed <= 25; seed++) {
       where &&= steps.filter(step => step.vertex !== undefined).length === p.settlements.length + p.cities.length && steps.every(step => step.edges === undefined || (step.edges.length >= 5 && step.edges.length === longestRoadLength(s, n) && step.edges.every(e => p.roads.some(r => r.edgeIndex === e))));
     });
   }
-  const day = states.map(hour);
-  hours &&= day[0] === 0 && day.slice(0, -1).every(h => h >= 0 && h <= 4) && states.every((s, i) => i === 0 || s.winner !== null || leader(s) < leader(states[i - 1]) || day[i] >= day[i - 1]);
-  nights &&= day.at(-1) === 5 && states.every((s, i) => (day[i] === 5) === (s.winner !== null));
 }
 check(`every card a roll brings is shown, and no other (${rolls} rolls)`, exact);
 check('each from a hex that paid, over a building that stands on it', sources);
@@ -51,8 +47,6 @@ check(`a stolen card goes from one hand to the other (${steals} steals)`, steals
 check('building, buying and trading with the bank send no cards across the board', quiet);
 check('a player\'s points are counted piece by piece, to the full score', points);
 check('one step for each building, and the longest road as it lies', where);
-check('the day starts in the morning, and it only gets later while the leader gains', hours);
-check('night falls when someone has won, and only then', nights);
 
 // The light over a winner's roads runs from an end, and always on to a road that touches the last one while there is one.
 {

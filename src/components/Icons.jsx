@@ -4,14 +4,14 @@ const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLin
 
 const SIGNS = {
   cards: <><rect x={3} y={5.5} width={10.5} height={15} rx={2} transform="rotate(-9 8 13)" fill="currentColor" opacity={0.5} /><rect x={9.5} y={3.5} width={11} height={16} rx={2} transform="rotate(7 15 11)" fill="currentColor" /></>,
-  army: <><path d="M12,2.2L20,5V11.4C20,16.6 16.6,20 12,22C7.4,20 4,16.6 4,11.4V5Z" fill="currentColor" /><path d="M12,6V16.4M8.6,9.4H15.4" fill="none" stroke="var(--g-panel, #11232f)" strokeWidth={2.2} strokeLinecap="round" /></>,
-  road: <><path d="M8.6,2.5H15.4L21.5,21.5H2.5Z" fill="currentColor" /><path d="M12,4.6V7.4M12,10.4V13.6M12,16.8V20.4" stroke="var(--g-panel, #11232f)" strokeWidth={2} strokeLinecap="round" /></>,
+  army: <><path d="M12,2.2L20,5V11.4C20,16.6 16.6,20 12,22C7.4,20 4,16.6 4,11.4V5Z" fill="currentColor" /><path d="M12,6V16.4M8.6,9.4H15.4" fill="none" stroke="var(--g-panel, #fff)" strokeWidth={2.2} strokeLinecap="round" /></>,
+  road: <><path d="M8.6,2.5H15.4L21.5,21.5H2.5Z" fill="currentColor" /><path d="M12,4.6V7.4M12,10.4V13.6M12,16.8V20.4" stroke="var(--g-panel, #fff)" strokeWidth={2} strokeLinecap="round" /></>,
   trophy: <><path d="M6.5,3H17.5V9.5A5.5,5.5 0 0 1 6.5,9.5Z" fill="currentColor" /><path d="M6.5,5H3.4C3.4,9 5,11 7.6,11.2M17.5,5H20.6C20.6,9 19,11 16.4,11.2" {...line} strokeWidth={1.8} /><path d="M10.8,14H13.2V17.4H16.4V21H7.6V17.4H10.8Z" fill="currentColor" /></>,
   sword: <><path d="M20.5,3.5L19.6,8.2L10.2,17.6L6.4,13.8L15.8,4.4Z" fill="currentColor" /><path d="M4.6,12.8L11.2,19.4M6.6,17.4L3.4,20.6" {...line} strokeWidth={2.6} /></>,
   wheat: <><path d="M12,22V9" {...line} strokeWidth={1.9} /><path d="M12,2.4C14,4.6 14,6.6 12,8.6C10,6.6 10,4.6 12,2.4ZM11.2,13.4C8.2,13.2 6.6,11.8 6.2,8.8C9.2,9 10.8,10.4 11.2,13.4ZM12.8,13.4C15.8,13.2 17.4,11.8 17.8,8.8C14.8,9 13.2,10.4 12.8,13.4ZM11.2,19C8.2,18.8 6.6,17.4 6.2,14.4C9.2,14.6 10.8,16 11.2,19ZM12.8,19C15.8,18.8 17.4,17.4 17.8,14.4C14.8,14.6 13.2,16 12.8,19Z" fill="currentColor" /></>,
   hammer: <path d="M3.4,8.8L9.6,2.6L14.6,4.6L12.4,6.8L21.4,17.6L17.6,21.4L6.8,12.4L5.8,13.4L6.6,10.6Z" fill="currentColor" />,
   crown: <path d="M3,7L7.6,11L12,4L16.4,11L21,7L19.2,17H4.8ZM4.8,18.6H19.2V21H4.8Z" fill="currentColor" />,
-  dice: <><rect x={3} y={3} width={18} height={18} rx={4} fill="currentColor" /><g fill="var(--g-panel, #11232f)"><circle cx={8} cy={8} r={1.9} /><circle cx={16} cy={8} r={1.9} /><circle cx={12} cy={12} r={1.9} /><circle cx={8} cy={16} r={1.9} /><circle cx={16} cy={16} r={1.9} /></g></>,
+  dice: <><rect x={3} y={3} width={18} height={18} rx={4} fill="currentColor" /><g fill="var(--g-panel, #fff)"><circle cx={8} cy={8} r={1.9} /><circle cx={16} cy={8} r={1.9} /><circle cx={12} cy={12} r={1.9} /><circle cx={8} cy={16} r={1.9} /><circle cx={16} cy={16} r={1.9} /></g></>,
   thief: <path d="M4,22C4.4,15.8 6.4,13 8,11C7.6,6.4 9.4,3 12.6,2C15.6,3.4 17,6.6 16.2,11C18.2,13.4 19.8,16.4 20,22ZM9.4,9.8C10.8,11.4 13.8,11.4 14.8,9.8C14.8,7.4 13.8,6 12.2,6S9.6,7.4 9.4,9.8Z" fill="currentColor" fillRule="evenodd" />,
   flag: <><path d="M5,2.5V21.5" {...line} /><path d="M6.5,4H20L16.6,8.8L20,13.6H6.5Z" fill="currentColor" /></>,
   search: <><circle cx={10.4} cy={10.4} r={6.6} {...line} strokeWidth={2.6} /><path d="M15.4,15.4L21,21" {...line} strokeWidth={3} /></>,
