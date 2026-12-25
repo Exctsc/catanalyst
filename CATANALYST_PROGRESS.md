@@ -229,10 +229,9 @@ and tells a guest when the host is gone.
 - **Board editor**: click a hex for terrain + number, click a port for its type; validation against
   standard counts with a free-mode toggle; start a game from it.
 - **Board from a screenshot** (added after the run, at Tony's request): on Home or in the editor,
-  load a jpg/png; the board turns see-through with white outlines over it; click the centre of the
-  top-left hex, then the bottom-right hex (`alignFromHexes` in `boardImage.js` turns those two
-  image points into a placement); each hex is then sampled on a ring at 55% of its radius, the
-  median colour matched in OKLab to reference shades (`classifyColor`), and the terrain filled in.
+  load a jpg/png; click the centre of the top-left hex, then the bottom-right hex (`alignFromHexes`
+  in `boardImage.js` turns those two image points into a placement). `readBoard` then does the rest;
+  how it handles light is under "The light of a picture" below.
   **Numbers are read too** (`readToken`/`detectNumbers`): within each hex the token is the pale
   patch holding the most separate ink marks; small marks low in it are pips (a blurred bar is
   counted by its length), tall marks are digits. Pips pick the pair (1→2/12, 2→3/11, 3→4/10,
@@ -374,9 +373,10 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
     hover-only, so phones don't show them. The editor stacks its sidebar under the board. Landscape
     phones get the desktop layout. Below 1100px the header brand shows only the ⬡ icon.
 12. **Screenshot tracing assumes the standard orientation** (rows of 3-4-5-4-3, pointy-top hexes)
-    and Colonist-style ships for ports (white sails, orange plank docks). A themed or rotated
-    board, a robber or piece on a token, very sloppy clicks or a very small screenshot can misread
-    a hex or port; the user corrects it in the editor (ports via type + ◀ ▶ Move).
+    and Colonist-style ships for ports (white sails, orange plank docks). A rotated board can't be
+    read. A robber or piece on a token, very sloppy clicks or a very small screenshot leave spots
+    in doubt; the check card asks about each. The light, blur and crop cases were measured on
+    pictures we drew, in `docs/2026-12-24/7-screenshot-and-1v1.md`, not on real screenshots.
 13. **Port icon profiles are measured on Colonist's current art**; new artwork means re-measuring
     the six rows in `ICON_PROFILES`.
 14. **Online play needs a direct browser-to-browser connection.** The free PeerJS server only
@@ -439,6 +439,17 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   the spots that fit counted as nearer. Only edges while a road is placed, only corners while a building is.
 - **Greyed tiles** can be pressed: `aboutTile` says why, with the cost as cards and a tick on those in the hand.
 - **`useGains`**: a green +n on the cards that came in with the last move.
+- **The light of a picture** (`light.js`, `readBoard.js`): the paper of the number tokens is found first and shows the light
+  (dimmed, warm, night look); every colour is put back to daylight by it. The lands are then shared out over the hexes
+  all at once, so that the known counts (4, 4, 4, 3, 3, 1) are met with the least difference in colour. A hex that looks
+  more like another land's hexes is still given that land: a board need not be a normal one. Dark tokens with light ink
+  are read inside out.
+- **The check card** (`CheckCard.jsx`): everything in doubt (`check`, `checkLand`, `checkPorts`, `pieces.doubt`) comes up
+  spot by spot, enlarged from the picture, with our reading beside it. After reading, the board shows only what was read. The
+  picture is no longer under it, because its own numbers showed through and made a misread one look right.
+- **Ports a crop cut off** (`fillPorts`): from three ships on, those seen are kept, the others are filled in and marked as guesses.
+- **1v1 ranked** (`format.js`): `state.format` is only there for `duel`. Points to win, the safe hand, trades and the friendly
+  robber (`robberHexes`) all come from `formatOf(state)`. Files and links of a 1v1 game are version 2, others are unchanged.
 - **Pieces from a screenshot** (`readPieces`, `piecesFor`, `pieceEdits`): the bare borders show how far the two clicks were
   off, which is put right first. An edge where the border does not show has a road; the colours of those edges are the
   players; a building is a player's colour spread out from a corner, a city a bigger one. Borders come in two kinds, one
@@ -484,6 +495,17 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Comparison and Real turn are off in online games**: they show every hand.
 
 ## Assumptions
+
+**1v1 and screenshots run (2026-12-25)**
+- **1v1 ranked follows Colonist's rules**: 15 points, 9 cards are safe, friendly robber, no trades between players. Where
+  Colonist does not say: half is rounded down as always, a knight follows the friendly robber too, and the robber also stays
+  off tiles next to the mover's own settlements while they have only 2 points.
+- **Friendly robber counts points everyone can see.** Hidden victory point cards do not lift the protection.
+- **The bank stays at 19 of each** and the order of the first settlements is first, second, second, first.
+- **Our balanced dice are a 36-roll deck, reshuffled under 13 cards.** Colonist's own balanced dice are not published in
+  detail, so ours are close, not the same.
+- **A picture with pieces of exactly two colours is taken for 1v1**, and the editor says so. One press makes it 4 players.
+- **A number the board has too many of puts every hex with it in doubt**, even if each was easy to read.
 
 **Trust and look run (2026-12-24, second branch)**
 - **Tony asked for a restyle**, so "No restyling of existing screens" in `CLAUDE.md` does not hold for this branch. The file itself is

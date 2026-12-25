@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
 import { BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y, EDGES, COAST_RING, HEX_CENTERS, portSlot } from '../game/gameRules'
-import { alignFromHexes, toImagePixel, readingProblem, landOdds, fillPorts } from '../game/boardImage'
+import { alignFromHexes, toImagePixel, readingProblem, landOdds, fillPorts, overCounted } from '../game/boardImage'
 import { readBoard } from '../game/readBoard'
 import { FORMATS } from '../game/format'
-import { drawnPieces } from '../game/pieceImage'
+import { drawnPieces, shortOfHouses } from '../game/pieceImage'
 import { generateBoard, validateBoard } from '../game/boardGen'
 import { createRng, randomSeed } from '../game/rng'
 import { encodeBoard, boardLink } from '../game/boardCode'
@@ -53,7 +53,7 @@ const WhichTile = ({ step }) => (
   </svg>
 )
 
-function TracePanel({ trace, tiles, order, duel, onOrder, onLoad, onRealign, onUse, onRemove }) {
+function TracePanel({ trace, checks, tiles, order, duel, onOrder, onLoad, onRealign, onUse, onRemove }) {
   if (!trace) {
     return (
       <div className="g-side-section">
@@ -63,7 +63,7 @@ function TracePanel({ trace, tiles, order, duel, onOrder, onLoad, onRealign, onU
       </div>
     )
   }
-  const { step, problem, checks, guessed, pieces } = trace
+  const { step, problem, guessed, pieces } = trace
   if (step === 'doubt') {
     return (
       <div className="g-side-section">
@@ -78,6 +78,7 @@ function TracePanel({ trace, tiles, order, duel, onOrder, onLoad, onRealign, onU
     )
   }
   if (step === 'done') {
+    const short = pieces ? shortOfHouses(pieces) : []
     const odds = landOdds(tiles) // of the board as it is now, so it goes when put right
     return (
       <div className="g-side-section">
@@ -91,6 +92,8 @@ function TracePanel({ trace, tiles, order, duel, onOrder, onLoad, onRealign, onU
             {' '}Robber and cards are yours to add.
           </span>
         )}
+        {short.length > 0 && <span className="g-errors">We found fewer than two houses for {short.map(c => COLOUR_NAMES[c]).join(' and ')}. Everyone has two after setup, so look for one we missed.</span>}
+        {pieces && trace.found.edgesCut > 0 && <span className="g-errors">Your picture cuts off {many(trace.found.edgesCut, 'edge')} of the coast. Roads and houses there are yours to add.</span>}
         {!pieces && <span>No roads or houses were read. If your picture has some, put them in under <b>Set up a position on it</b>.</span>}
         {pieces && duel && coloursOf(pieces).length === 2 && <span><b>Two colours, so this is set to 1v1 ranked.</b> Further down you can make it 4 players.</span>}
         {pieces && <TurnOrder order={order} onOrder={onOrder} />}
@@ -227,9 +230,11 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
   // After a screenshot: the spot to look at now, the one the player pressed or else the first doubtful one.
   const reading = trace?.step === 'done'
   const [looking, setLooking] = useState(null)
-  const checks = reading ? trace.checks : [], now = looking ?? checks[0] ?? null
+  // A number put right can show another to be wrong: three elevens, and one of them is really the 12.
+  const extra = reading ? overCounted(board.numbers).filter(h => !trace.sure.includes(h) && !trace.checks.some(c => c.hex === h)).map(hex => ({ hex })) : []
+  const checks = reading ? [...trace.checks, ...extra] : [], now = looking ?? checks[0] ?? null
   const sliding = now ? now.port ?? null : selectedPort // the port the two arrows move
-  const settled = item => { setTrace(t => ({ ...t, checks: t.checks.filter(c => !same(c, item)), guessed: t.guessed.filter(i => i !== item.port) })); setLooking(null) }
+  const settled = item => { setTrace(t => ({ ...t, sure: item.hex === undefined ? t.sure : [...t.sure, item.hex], checks: t.checks.filter(c => !same(c, item)), guessed: t.guessed.filter(i => i !== item.port) })); setLooking(null) }
   const setPiece = ({ vertex, edge }, kind) => setTrace(t => {
     const { roads, buildings } = t.pieces, was = [...t.read.roads, ...t.read.buildings].find(p => (edge !== undefined ? p.edge === edge : p.vertex === vertex))
     return { ...t, pieces: edge !== undefined
@@ -277,7 +282,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
     const problem = readingProblem(found), pieces = problem ? null : found.pieces, ports = found.ports ?? fillPorts([]).ports
     const next = {
       ...trace, placement: found.placement, found: { ...found, ports }, problem, step: problem ? 'doubt' : 'done',
-      guessed: found.ports ? found.guessedPorts : ports.map((_, i) => i), pieces, read: pieces,
+      guessed: found.ports ? found.guessedPorts : ports.map((_, i) => i), pieces, read: pieces, sure: [],
       // Everything a player should look at, one after the other: a wrong one must not pass for right.
       checks: [
         ...[...new Set([...found.checkLand, ...found.check])].sort((a, b) => a - b).map(hex => ({ hex })),
@@ -289,7 +294,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
     // The colours in the picture take the first seats, and two of them are a 1v1 game.
     const seen = coloursOf(pieces)
     setOrder([...seen, ...[0, 1, 2, 3].filter(c => !seen.includes(c))])
-    setFormat(seen.length === 2 ? 'duel' : 'four')
+    if (seen.length > 0) setFormat(seen.length === 2 ? 'duel' : 'four')
     setLooking(null)
     setTrace(next)
   }
@@ -363,7 +368,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
             </div>
           )}
           <TracePanel
-            trace={trace}
+            trace={trace} checks={checks}
             tiles={board.tiles}
             onLoad={loadTrace}
             order={order.slice(0, FORMATS[format].players)} duel={format === 'duel'}

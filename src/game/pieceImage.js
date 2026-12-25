@@ -208,9 +208,11 @@ function pieces({ at, land, sea, border, bare, roads: edges }) {
   const sized = corners.map(b => ({ ...b, size: houseSize(b.ways, b.size, wides[b.colour]) - extra[b.colour] })), usual = median(sized.map(b => b.size));
   const buildings = sized.filter(b => b.size > (hasRoad(b) ? 0.6 : 0.85) * usual);
   const line = between(buildings.map(b => b.size)), plain = median(buildings.map(b => b.size));
+  // A few houses the compression ate into make the others look big. Real cities are bigger than that.
+  const tooSmall = line < Infinity && median(buildings.filter(b => b.size > line).map(b => b.size)) < SMALLEST_CITY;
   for (const b of buildings) {
-    b.city = b.size > line;
-    b.unsure = line < Infinity ? Math.abs(b.size - line) < 0.05 * line : plain > ONE_KIND || b.size > 1.12 * plain; // neither small nor big, or all big
+    b.city = b.size > line && !tooSmall;
+    b.unsure = line < Infinity ? (tooSmall && b.size > line) || Math.abs(b.size - line) < 0.05 * line : plain > ONE_KIND || b.size > 1.12 * plain; // neither small nor big, or all big
   }
 
   // What can't be: a building without a road of its own or with a neighbour, a road
@@ -236,7 +238,7 @@ function houseSize(ways, area, wide) {
 }
 
 // If all are alike there is nothing to compare: above this they may well be cities.
-const ONE_KIND = 0.23;
+const ONE_KIND = 0.23, SMALLEST_CITY = 0.21;
 
 // Where to split sizes into small and big; beyond them all if they are of one kind.
 function between(all) {
@@ -319,3 +321,6 @@ export function pieceEdits({ roads, buildings }, order = COLOURS.map((_, c) => c
     ...buildings.map(({ vertex, player, city }) => ({ op: 'setBuilding', vertex, player: order.indexOf(player), kind: city ? 'city' : 'settlement' })),
   ];
 }
+
+// The players with fewer than two buildings: everyone has two from setup on, so one was missed (or setup isn't over).
+export const shortOfHouses = ({ roads, buildings }) => [...new Set([...roads, ...buildings].map(p => p.player))].sort((a, b) => a - b).filter(p => buildings.filter(b => b.player === p).length < 2);

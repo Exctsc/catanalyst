@@ -72,6 +72,8 @@ const strange = truth.map((t, i) => (i === 4 ? { ink: 0.3, dom: 0.9, aspect: 0.4
 check('an icon unlike all of them is, and the port it changed places with', isDeepStrictEqual(unsurePorts(strange, assignPortTypes(strange)), [4, 6]));
 const foreign = truth.map((t, i) => (i < 3 ? { ink: 0.3, dom: 0.9, aspect: 0.4 } : PROFILE[t]));
 check('several strange icons are another site\'s drawings: check every port', unsurePorts(foreign, assignPortTypes(foreign)).length === 9);
+check('so is a single strange one among the few a crop left', unsurePorts(strange.slice(3, 7), assignPortTypes(strange.slice(3, 7))).length === 4);
+check('the few of a crop that are like the measured ones are not doubted', unsurePorts(truth.slice(0, 4).map(t => PROFILE[t]), truth.slice(0, 4)).length === 0);
 check('and so is a sail that could not be read', isDeepStrictEqual(unsurePorts([PROFILE.wood, null], ['wood', 'generic']), [1]));
 
 // --- where a harbour lies: near its coast, whole on the board (the mast of the boat too), clear of the others and of every number

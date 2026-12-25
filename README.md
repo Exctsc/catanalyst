@@ -67,7 +67,10 @@ try a different line. Chess players have had analysis boards for decades. This i
 - **Full base-game rules**: snake-order setup, production, robber (discard, move, steal),
   bank and port trades, player-to-player trades, all five development cards, Largest
   Army, Longest Road (with opponents' settlements breaking roads), supply limits
-  (5 settlements, 4 cities, 15 roads), and a win at 10 VP with hidden VP cards.
+  (5 settlements, 4 cities, 15 roads), and a win at 10 points (15 in 1v1) with hidden VP cards.
+- **1v1 ranked**: choose it for a new game or a board. First to 15 points, 9 cards are safe from a 7, no trades
+  between players, and the friendly robber stays away from anyone with only 2 points. The search for a missed
+  win and "What cost the game?" go by these rules too.
 - **Picture-based controls**: build and trade from a row of illustrated tiles showing pieces
   left and costs; pick Road, Settlement or City and the legal spots glow on the board. Trades,
   discards and dev card choices are made by clicking resource cards.
@@ -82,12 +85,13 @@ try a different line. Chess players have had analysis boards for decades. This i
   6/8 and no touching equal numbers.
 - **Board from a screenshot**: load a screenshot of an online game's board (tested on Colonist),
   click the top-left and bottom-right hexes to line it up, and the terrain, number tokens and all
-  9 ports fill in. Runs entirely in the browser, no OCR: terrain by colour; numbers from the
+  9 ports fill in. It reads night mode, dimmed or warm screens, phone screenshots and crops. Runs entirely in the browser, no OCR: terrain by colour; numbers from the
   token's pips, digit count and closed loops; ports by finding each ship, following its docks to
   the coastal edge, and reading the sail's icon. Roads, settlements and cities are read as well, and
   **Set up a position on it** starts with them on the board and the screenshot underneath, so you can see
-  what still needs a click. Anything doubtful is ringed. The pieces have only been measured on pictures
-  drawn for the tests, not yet on real screenshots.
+  what still needs a click. Anything doubtful is ringed and comes up spot by spot, enlarged from your
+  picture, and one press puts it right. The hard cases and the pieces have only been measured on pictures
+  drawn for the tests, not yet on real screenshots ([results](docs/2026-12-24/7-screenshot-and-1v1.md)).
 - **Board editor**: pick a picture (land, number or port) and click the board to put it down, and slide
   ports along the coast. Validates
   against standard counts, with a free mode for custom layouts.

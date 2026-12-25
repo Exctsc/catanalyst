@@ -3,7 +3,7 @@
 // its pixels are `naturalWidth` wide), each hex is sampled on a ring between
 // the number token and the corners, and the median colour is matched to the
 // nearest reference colour. Numbers and ports are left to the user.
-import { HEX_CENTERS, SIZE, VERTICES, EDGES, COASTAL_EDGES, COAST_RING, STANDARD_PORT_COUNTS, coastalNormal, portSlot } from './gameRules.js';
+import { HEX_CENTERS, SIZE, VERTICES, EDGES, COASTAL_EDGES, COAST_RING, STANDARD_PORT_COUNTS, STANDARD_NUMBERS, coastalNormal, portSlot } from './gameRules.js';
 
 // Reference colours per terrain: this app's palette plus typical online-board
 // shades. ponytail: nearest-colour matching, extend these lists if a theme misreads.
@@ -79,6 +79,12 @@ export function hexesOutside(getPixel, placement, naturalWidth) {
   const inPicture = p => { const q = toImagePixel(p, placement, naturalWidth); return getPixel(Math.round(q.x), Math.round(q.y)) !== null; };
   return HEX_CENTERS.filter(({ cx, cy }, h) => !inPicture({ x: cx, y: cy }) || samplePoints(h).filter(inPicture).length < 9).length;
 }
+
+// How many edges do: a road there can't be read.
+export const edgesOutside = (getPixel, placement, naturalWidth) => EDGES.filter(([a, b]) => {
+  const q = toImagePixel({ x: (VERTICES[a].x + VERTICES[b].x) / 2, y: (VERTICES[a].y + VERTICES[b].y) / 2 }, placement, naturalWidth);
+  return getPixel(Math.round(q.x), Math.round(q.y)) === null;
+}).length;
 
 // How often a normal board has each kind of land.
 const LAND = { forest: ['wood', 4], pasture: ['sheep', 4], fields: ['wheat', 4], hills: ['brick', 3], mountains: ['ore', 3], desert: ['desert', 1] };
@@ -510,7 +516,9 @@ export function assignPortTypes(features) {
 const DOUBTFUL_ICON = 5;
 export function unsurePorts(features, types) {
   const strange = features.flatMap((f, i) => (!f || iconDistance(f, types[i]) > DOUBTFUL_ICON ? [i] : []));
-  return strange.length > 2 ? features.map((_, i) => i) : strange; // other artwork: none can be trusted
+  // Where a crop left only a few, one strange icon is enough to doubt the drawings.
+  const other = features.length < 9 ? strange.some(i => features[i]) : strange.length > 2;
+  return other ? features.map((_, i) => i) : strange; // other artwork: none can be trusted
 }
 
 // Find up to 9 ships: strongest sail first, its docks choose the edge.
@@ -577,3 +585,6 @@ export function readPorts(getPixel, placement, naturalWidth) {
   return { ports, guessed, unsure: [...new Set([...unsurePorts(features, types), ...cut, ...guessed])].sort((a, b) => a - b) };
 }
 export const detectPorts = (...args) => readPorts(...args)?.ports ?? null;
+
+// The hexes with a number the board has too many of: at least one of them was read wrong.
+export const overCounted = numbers => numbers.flatMap((n, h) => (n !== null && numbers.filter(x => x === n).length > STANDARD_NUMBERS.filter(x => x === n).length ? [h] : []));
