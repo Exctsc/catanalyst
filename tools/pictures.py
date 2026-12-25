@@ -19,7 +19,8 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
-COLOURS = ['e74c3c', '3498db', '2ecc71', 'f39c12']  # as COLOURS in src/game/gameState.js
+# Files are named after the colour in a saved game and painted in the calmer shade shown for it (SHADES in pictures.js).
+COLOURS = {'e74c3c': 'cb4b45', '3498db': '3f82c6', '2ecc71': '37a56b', 'f39c12': 'e59a34'}
 UNITS = {'tile': (126, 147), 'robber': (90, 90), 'settlement': (70, 70), 'city': (90, 90), 'road': (70, 70), 'disc': (48, 48)}  # as CANVAS in pictures.js
 SHARP = {'tile': 4, 'robber': 5, 'settlement': 5, 'city': 5, 'road': 5, 'disc': 6, 'shadow': 2}  # px to a unit in the app
 # A tile on its own gets no light from its neighbours, so all is lifted a little, to look as it does among them.
@@ -27,6 +28,7 @@ LIFT = 0.86
 COLOUR = 1.12
 SHADE = (40, 31, 20)  # a warm shadow, for a warm table
 GREY = 148  # what a plain side of a grey piece comes out as; this much is the player's colour itself
+RISE = {'settlement': 18.8, 'city': 23.6}  # as RISE in pictures.js
 PIECES = ['settlement', 'city', 'road-up', 'road-right', 'road-left']
 PLAIN = [f'tile-{t}' for t in ('wood', 'brick', 'sheep', 'wheat', 'ore', 'desert', 'back')] + ['robber', 'disc']
 
@@ -88,8 +90,10 @@ def main(source, out):
         if abs(picture.width / picture.height - w / h) > 0.01:
             sys.exit(f'{name}: {picture.width} x {picture.height} is not the shape of {w} x {h}')
         thing, shadow = split(picture)
+        if name in RISE and (rise := h / 2 - thing.getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()[1] * h / picture.height) > RISE[name] + 0.5:
+            print(f'{name}: rises {rise:.1f} units, more than {RISE[name]}: its roof will lie over the pips of the number behind it')
         for colour in COLOURS if name in PIECES else [None]:
-            save(tint(thing, colour) if colour else thing, out / (f'{name}-{colour}.webp' if colour else f'{name}.webp'), (w, h), SHARP[kind])
+            save(tint(thing, COLOURS[colour]) if colour else thing, out / (f'{name}-{colour}.webp' if colour else f'{name}.webp'), (w, h), SHARP[kind])
         if kind != 'tile' or name == 'tile-back':
             save(shadow, out / f"{'tile' if kind == 'tile' else name}-shadow.webp", (w, h), SHARP['shadow'])
     files = sorted(out.glob('*.webp'))

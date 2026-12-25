@@ -29,6 +29,7 @@ import Dice, { TUMBLE } from './Dice'
 import Icon from './Icons'
 import { ResourceCard, CardPicker, Bundle, CostCards, MiniHand, TradePanel, CardFace } from './Cards'
 import { Settlement, TradeIcon, DevCardIcon, RoadIcon, DiceIcon, EndTurnIcon, CityIcon, RobberIcon, SettlementIcon } from './BoardArt'
+import { shade } from './pictures'
 import {
   playSound, getAudioSettings, subscribeAudioSettings, setAudioMuted, setAudioVolume,
 } from '../audio/sounds'
@@ -126,7 +127,7 @@ function DiscardPanel({ player, required, onConfirm }) {
   return (
     <div className="g-float-panel">
       <div className="g-panel-head">
-        <span><strong style={{ color: player.colour }}>{player.name}</strong> Tap {required} card{required > 1 ? 's' : ''} to throw away</span>
+        <span><strong style={{ color: shade(player.colour) }}>{player.name}</strong> Tap {required} card{required > 1 ? 's' : ''} to throw away</span>
       </div>
       <CardPicker counts={counts} max={player.resources} from={player.resources} cap={required} onChange={setCounts} />
       <div className="g-trade-actions">
@@ -372,7 +373,7 @@ function PlayerList({ players, open, over, hands = false, gaps = null, currentPl
       {players.map((p, i) => {
         const cards = RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)
         return (
-          <div key={p.id} data-seat={i} className={`g-player${i === currentPlayerIndex ? ' g-player-active' : ''}`} style={{ '--who': p.colour }}>
+          <div key={p.id} data-seat={i} className={`g-player${i === currentPlayerIndex ? ' g-player-active' : ''}`} style={{ '--who': shade(p.colour) }}>
             <svg className="g-phouse" viewBox="-19 -20 38 32" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg>
             <span className="g-pname">{p.name}</span>
             {largestArmy === i && <span className="g-badge"><Icon name="army" label="Largest Army" /></span>}
@@ -447,7 +448,7 @@ function OnlinePanel({ online, players }) {
         {players.map((p, i) => {
           const id = online.seats[i], act = !host && id === null ? ['Take seat', online.onClaim] : !host && id === online.myId ? ['Leave seat', online.onRelease] : host && id !== null ? ['Take back', online.onReclaim] : null
           return (
-            <div key={p.id} className="g-online-seat" style={{ '--who': p.colour }} title={p.name}>
+            <div key={p.id} className="g-online-seat" style={{ '--who': shade(p.colour) }} title={p.name}>
               <span>{owner(i)}</span>
               {act && <button className="g-btn" onClick={() => act[1](i)} aria-label={`${act[0]}: ${p.name}`}>{act[0]}</button>}
             </div>
@@ -945,7 +946,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         <div className="g-header-right">
           {replaying && !guest && <button className="g-btn g-desk-only" onClick={() => copyLinkWith(null)}><Icon name="link" size={18} /> Share this moment</button>}
           {replaying && <button className="g-btn g-btn-primary g-way-out" onClick={() => setReplayAt(null)} aria-label="Close replay"><Icon name="close" size={18} /><span className="g-desk-only"> Close replay</span></button>}
-          {sandbox && !replaying && <button className="g-btn g-btn-primary g-way-out" onClick={finishSandbox}><Icon name="check" size={18} /> Done editing</button>}
+          {sandbox && !replaying && <button className="g-btn g-btn-primary g-way-out g-desk-only" onClick={finishSandbox}><Icon name="check" size={18} /> Done editing</button>}
           {status && !rolling && !replaying && !sandbox && <span className={`g-status${statusAlert ? ' g-status-alert' : ''}`} title={status}>{status}</span>}
           <span className="g-header-actions">
             {gameButtons && <button className="g-btn" onClick={() => copyLinkWith(null)}><Icon name="link" size={18} /> Share</button>}
@@ -963,7 +964,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
       {/* Phones: the player list is in the menu, so keep the score in view here. */}
       <div className="g-scores" aria-label="Score">
         {table.players.map((p, i) => (
-          <span key={p.id} data-seat={i} className={i === gameState.currentPlayerIndex ? 'g-score-now' : undefined} style={{ borderColor: p.colour }} title={p.name}>
+          <span key={p.id} data-seat={i} className={i === gameState.currentPlayerIndex ? 'g-score-now' : undefined} style={{ borderColor: shade(p.colour) }} title={p.name}>
             <em><svg viewBox="-19 -20 38 32" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg>{p.name}</em>
             <b><Score player={p} open={openCards} over={winner !== null} /></b>
             <i><Icon name="cards" />{RESOURCES.reduce((sum, r) => sum + p.resources[r], 0)}{gameState.longestRoad === i && <Icon name="road" label="Longest Road" />}{gameState.largestArmy === i && <Icon name="army" label="Largest Army" />}</i>
@@ -1108,7 +1109,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
                   <div className={`g-side-section g-why-door${finished ? ' g-phone-only' : ''}`}>
                     <h2>What cost the game?</h2>
                     <div>
-                      {game.state.players.map((p, i) => i !== game.state.winner && <button key={p.id} aria-label={p.name} title={p.name} style={{ '--who': p.colour }} onClick={() => setWhy(i)}><svg viewBox="-19 -20 38 32" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg><span>{p.name}</span></button>)}
+                      {game.state.players.map((p, i) => i !== game.state.winner && <button key={p.id} aria-label={p.name} title={p.name} style={{ '--who': shade(p.colour) }} onClick={() => setWhy(i)}><svg viewBox="-19 -20 38 32" aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg><span>{p.name}</span></button>)}
                     </div>
                   </div>
                 )}
@@ -1153,7 +1154,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           {roadBuilding && interactive && myTurn && (
             <div className="g-float-panel">
               <div className="g-panel-head">
-                <strong style={{ color: currentPlayer.colour }}>
+                <strong style={{ color: shade(currentPlayer.colour) }}>
                   Place {roadBuilding.remaining} free road{roadBuilding.remaining > 1 ? 's' : ''}
                 </strong>
                 <span className="g-dim">Choose a glowing edge</span>
@@ -1193,9 +1194,9 @@ export default function GameScreen({ game, setGame, online = null, parent = null
             <div className="g-float-panel">
               <div className="g-panel-head">
                 <span>
-                  <strong style={{ color: gameState.players[offer.from].colour }}>{gameState.players[offer.from].name}</strong>
+                  <strong style={{ color: shade(gameState.players[offer.from].colour) }}>{gameState.players[offer.from].name}</strong>
                   {' offers '}
-                  <strong style={{ color: gameState.players[offer.to].colour }}>{gameState.players[offer.to].name}</strong>
+                  <strong style={{ color: shade(gameState.players[offer.to].colour) }}>{gameState.players[offer.to].name}</strong>
                 </span>
               </div>
               <div className="g-offer">

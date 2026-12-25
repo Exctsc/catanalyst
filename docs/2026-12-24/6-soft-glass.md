@@ -51,7 +51,7 @@ A phone-sized page with the processor slowed four times, on a slow laptop with n
 
 ## Checked
 
-- 1,400 tests in 54 files, the build and the lint pass.
+- 1,407 tests in 54 files, the build and the lint pass.
 - Every screen at five window sizes from 360 to 1,920 pixels wide: no text cut off or outside its box.
 - Setup, the board, the dice, the replay and the comparison, all without a mouse.
 - Reduce Motion: things only fade or change colour.
@@ -59,43 +59,46 @@ A phone-sized page with the processor slowed four times, on a slow laptop with n
 
 Four old checks went away with what they checked: two for the light that followed the leader, two for how the drawn landscapes were laid out.
 
-## The grade
+## The grades
 
-An AI design critic, told to be harsh, saw 29 screenshots of the new look and nothing of the old. 8 means "I would show this to other designers".
+Two AI design critics, both told to be harsh, one after the other. 8 means "I would show this to other designers". Neither was a real person.
+
+**The second one** compared the app with the picture Tony fell for and with two rivals. Looks only:
 
 | | Grade |
 |---|---|
-| Board | 7.5 |
-| What cost the game? | 6.5 |
-| Side column and panels | 6 |
-| Phone | 6 |
-| Comparison | 4.5 |
-| **Overall** | **6.5** |
+| The picture Tony picked | 8 |
+| Colonist, from its App Store pictures, so better than its real screens | 7 |
+| **Our board** | **6** |
+| **Our computer screens** | **5.5** |
+| **Our phone screens** | **5** |
+| TwoSheep | 4.5 |
 
-The best grade for the drawn look was 6.8, from other critics, so this is not proof that the new look is better. They liked the board and the type most, and the comparison least.
+The first one, an hour earlier, had not seen the picture or the rivals and gave 6.5 overall: board 7.5, comparison 4.5. The best grade for the old drawn look was 6.8, from other critics. So there is no proof yet that the new look is better than the old one.
 
-What they found, and what happened to it:
+**All grades are from before the fixes below. Nobody graded it again.**
 
-| Complaint | Now |
+| What they found | Now |
 |---|---|
-| Comparison: too many marks at once | Tiles that pay have a white edge. Gold now only means "only here". They were partly judging a moment when cards were flying, which is still busy |
-| Position editor: cards cut off above an empty bar | The bar is gone and Undo stands by the board, so the cards and their counts fit |
-| Trade panel cut the score cards in half | It ends below them |
-| Replay: numbers and pictures jammed together | A fixed place for each resource, zeros left out, development cards apart |
-| Thick rings lay over the numbers in "What cost the game?" | Small beads on the corners, clear of every number |
-| Phone: the hand covered a harbour | It stays clear |
-| Pale labels on buttons that are off | Darker; only the picture fades |
-| The place in the comparison's line looked like a glitch | A dark line shows where you are |
-| Phone: harbour rates and dots are small | **Not changed** |
+| Houses and roads too big: they hid the land and, on a phone, the dots under a number | A tenth smaller, and more on a phone. A test makes sure no roof reaches the dots |
+| Player colours too bright for calm tiles | Calmer red, blue, green and orange, everywhere. Saved games and links still work |
+| Harbours louder than the numbers, on strings of beads | A small tile with its rate on it, on two thin piers |
+| Too many colours in the buttons and words | White is a button, gold is what you picked, dark ink is the main button, purple is only the what-if |
+| Table too flat | A little brighter where the light falls |
+| Comparison: gold meant two things | Gold only means "only here" |
+| Position editor: cards cut off on a computer, menu button off the edge on a phone | Both fixed |
+| Trade panel cut the score cards in half on a computer | It ends below them |
+| Replay: numbers and pictures jammed together | A fixed place for each resource, zeros left out |
+| Thick rings lay over the numbers in "What cost the game?" | Small beads on the corners |
+| **The shine at the foot of a tile looks like a flat pale patch, not like gloss** | **Not changed: it is in the renders.** In the picture Tony picked it is a bright curved streak |
+| Comparison and replay are crowded on a phone | **Not changed** |
 | Phone: the trade panel covers the lowest harbours | **Not changed** |
-| Home screen: scores close to the harbours, small "Roll them" button | **Not changed** |
-
-The grades are from before these fixes. Nobody graded it again.
+| Flat dice and hexes in the New game choices beside 3D tiles | **Not changed** |
 
 ## Not checked
 
 - A real phone. Everything ran in a headless browser at phone size.
-- Real people. The grade comes from an AI critic.
+- Real people. The grades come from AI critics.
 - Safari and Firefox.
 - Playing online for real: a room goes through a public server, so it was not opened.
 - Tracing a photo of a board with the new look behind it.

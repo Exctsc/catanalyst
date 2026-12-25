@@ -1,6 +1,7 @@
 // The numbers behind a position: what everyone's land gives, how the dice fell, where cards came from.
 import { playerPips, expectedPerRoll, rollHistogram, incomeBreakdown, GAIN_KEYS, LOSS_KEYS, RESOURCES } from '../game/analysis'
 import { ResourceIcon, Settlement } from './BoardArt'
+import { shade } from './pictures'
 import { LAND, LAND_OF, INK } from './land'
 
 const SOURCE = {
@@ -60,7 +61,7 @@ function Cards({ players, income }) {
         {rows.map(([k, side, sign]) => (
           <tr key={k} className={`g-an-${side}`}>
             <th scope="row">{SOURCE[k]}</th>
-            {income.map((p, i) => <td key={i}>{p[side][k] > 0 ? <><i style={{ width: `${(p[side][k] / most) * 100}%`, background: players[i].colour }} /><b>{sign}{p[side][k]}</b></> : <b className="g-an-none">0</b>}</td>)}
+            {income.map((p, i) => <td key={i}>{p[side][k] > 0 ? <><i style={{ width: `${(p[side][k] / most) * 100}%`, background: shade(players[i].colour) }} /><b>{sign}{p[side][k]}</b></> : <b className="g-an-none">0</b>}</td>)}
           </tr>
         ))}
       </tbody>

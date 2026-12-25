@@ -18,6 +18,8 @@
   files themselves), `artFiles.js` finds the files, `python3 tools/pictures.py <renders> <look>` makes them.
 - **A thing and its shadow are two pictures.** The four colours of a piece share one shadow, all tiles share one and it lies under the whole island, so nothing is
   dirtied by its neighbour, and in the log and on buttons things stand without any. `ground` on a piece adds the shadow. Pieces are rendered once in grey and coloured by the tool.
+- **Players' colours in the state (`COLOURS`) are names**: they are stored in saved games and links and never change. What is shown is `shade(colour)`, a calmer tone, in the pictures too.
+- **No roof reaches the pips**: `PIECE`, `RISE`, `TOKEN_Y` and `PIPS_END` in `pictures.js` are tested against each other, and the tool warns when a render stands higher.
 - `land.js` has the few colours the drawn parts share with the pictures and the outline of a tile's face (`FACE_PATH`). `BoardArt.jsx` has the pictures as components, the harbours
   and the action signs; `HexBoard.jsx` puts them together and animates only what is new (`useFresh`, on while `live`).
 - **The board lies on sheets**, bottom to top: `.g-land` (tiles, numbers, ports), `.g-island` (robber, roads, houses, places to press), `Spots` (the corners that can be built
@@ -29,7 +31,7 @@
 - **Harbours lie where `dock` in `gameRules.js` puts them**: straight out from the middle of their two corners, one hex size away, for old saves too. The board is
   only as wide as its harbours (`PADDING_X`, `PADDING_Y`), so an island fills a phone from side to side.
 - **The log has one line for a roll and all it paid** (`logGroups` in `game/logWords.js`). In a replay the hands give way while the Analysis tab is open.
-- **White is what can be pressed or belongs to a player, dark ink is the one main button, gold is what is picked or new, purple is the what-if.** The colours are variables at the top of `game.css`.
+- **White is what can be pressed or belongs to a player, dark ink is the one main button, gold is what is picked or new, purple (`--g-other`) is the what-if and nothing else.** The colours are variables at the top of `game.css`.
   A resource card is its tile (`ResourceIcon`), with its count on a white disc in the hand. One typeface, Figtree, for everything.
 - **The four scores are one row** over the log on a wide screen (`g-players-row`), and they stay in sight while something opens under them. On a phone the
   tray has a small handle on its edge, the cards across the whole width, the prompt with undo beside it, and the build buttons.

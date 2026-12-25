@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { EDGES, VERTICES } from '../src/game/gameRules.js';
 import { COLOURS } from '../src/game/gameState.js';
 import { HIDDEN_TILE } from '../src/game/twist.js';
-import { CANVAS, NAMES, TILE, fileOf, shadowOf, canvasOf, roadName, chooseLook } from '../src/components/pictures.js';
+import { CANVAS, NAMES, TILE, SHADES, PIECE, RISE, TOKEN_Y, PIPS_END, shade, fileOf, shadowOf, canvasOf, roadName, chooseLook } from '../src/components/pictures.js';
 
 let passed = 0, failed = 0;
 const check = (name, ok, got) => { if (ok) { passed++; console.log(`PASS ${name}`); } else { failed++; console.log(`FAIL ${name}${got === undefined ? '' : `: ${JSON.stringify(got)}`}`); } };
@@ -48,6 +48,20 @@ check('a tile fits its canvas with room above', CANVAS.tile[0] >= 86.6 && CANVAS
 // Every land has a tile of its own, named after what it gives.
 check('each kind of land has its tile', ['forest', 'hills', 'pasture', 'fields', 'mountains', 'desert', HIDDEN_TILE].every(t => NAMES.some(({ name }) => name === TILE[t])) && new Set(Object.values(TILE)).size === 7, TILE);
 check('named after what it gives', TILE.forest === 'tile-wood' && TILE.hills === 'tile-brick' && TILE.pasture === 'tile-sheep' && TILE.fields === 'tile-wheat' && TILE.mountains === 'tile-ore');
+
+// A player's colour is stored in saved games and links, so it stays; what is shown is a calmer shade of it.
+const channels = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), vivid = hex => Math.max(...channels(hex)) - Math.min(...channels(hex));
+const apart = (a, b) => Math.hypot(...channels(a).map((v, i) => v - channels(b)[i]));
+check('every player colour has a shade, calmer than itself', COLOURS.every(c => /^#[0-9a-f]{6}$/.test(shade(c)) && vivid(shade(c)) < vivid(c)), COLOURS.map(shade));
+check('written either way it is the same colour', shade('#e74c3c') === shade('#E74C3C'));
+check('the shades are easy to tell apart', COLOURS.every((a, i) => COLOURS.every((b, j) => i === j || apart(shade(a), shade(b)) > 80)));
+check('anything else is shown as it is', shade('#b9b2a6') === '#b9b2a6' && shade(undefined) === undefined);
+const tool = readFileSync(new URL('../tools/pictures.py', import.meta.url), 'utf8');
+check('the tool that makes the pictures paints in the same shades', Object.entries(SHADES).every(([c, to]) => tool.includes(`'${c.slice(1)}': '${to.slice(1)}'`)));
+
+// A building stands on the lower corner of a tile, 50 under its middle. Its roof must not reach the pips.
+check('no roof reaches the pips of the number behind it', ['settlement', 'city'].every(p => 50 - RISE[p] * PIECE >= TOKEN_Y + PIPS_END), RISE);
+check('a number stays on its tile', TOKEN_Y + 17 <= 36);
 
 // One folder a look. The address may ask for another one; what there is no folder for changes nothing.
 const looks = ['frost', 'soft-glass'];

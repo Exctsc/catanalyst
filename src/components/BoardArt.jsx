@@ -100,25 +100,24 @@ export function EndTurnIcon() {
 
 // From a harbour to one of the corners it serves: a row of pebbles.
 export const Pier = ({ x1, y1, x2, y2 }) => (
-  <g pointerEvents="none" strokeLinecap="round" strokeDasharray="0.1 8.6">
-    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#b9ab96" strokeWidth={5} transform="translate(0.7,1.4)" />
-    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fff" strokeWidth={4.6} />
-  </g>
+  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#d0c1a8" strokeWidth={3.4} strokeLinecap="round" pointerEvents="none" />
 );
 
-// A harbour: what it trades as a small tile, on a white plate, and at what rate.
+// A harbour: what it trades as a small tile with its rate on it, like the number on a tile of the board. Any resource: a plate.
 const ANY = ['hills', 'pasture', 'fields', 'mountains', 'forest'];
 export function PortArt({ x, y, type, selected = false }) {
   return (
-    <g transform={`translate(${x},${y})`} textAnchor="middle" fill={INK} fontFamily={NUMBER_FONT} fontWeight={800}>
-      <circle r={29} fill={selected ? GOLD : 'transparent'} />
-      <Disc scale={1.42} />
+    <g transform={`translate(${x},${y})`} textAnchor="middle" fill={INK} fontFamily={NUMBER_FONT} fontWeight={700}>
+      <circle r={27} fill={selected ? GOLD : 'transparent'} />
       {type === 'generic' ? <>
-        <text y={0.5} dominantBaseline="central" fontSize={18}>3:1</text>
-        {ANY.map((t, i) => <circle key={t} cx={(i - 2) * 6} cy={13.4} r={2.4} fill={LAND[t]} />)}
+        <Disc scale={1.2} />
+        <text y={-2} dominantBaseline="central" fontSize={16.5}>3:1</text>
+        {ANY.map((t, i) => <circle key={t} cx={(i - 2) * 5.4} cy={9.8} r={2.2} fill={LAND[t]} />)}
       </> : <>
-        <Tile terrain={LAND_OF[type]} y={-7.4} scale={0.31} />
-        <text y={14.2} dominantBaseline="central" fontSize={13.5}>2:1</text>
+        <Tile ground terrain={LAND_OF[type]} y={-6} scale={0.42} />
+        <rect x={-15.5} y={3} width={31} height={18.5} rx={9.25} fill="#5c4a30" opacity={0.2} transform="translate(0.6,1.6)" />
+        <rect x={-15.5} y={3} width={31} height={18.5} rx={9.25} fill="#fff" />
+        <text y={12.4} dominantBaseline="central" fontSize={16}>2:1</text>
       </>}
     </g>
   );

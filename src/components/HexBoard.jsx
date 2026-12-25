@@ -7,22 +7,22 @@ import { HIDDEN_TILE } from '../game/twist.js';
 import { COUNT, inARow } from '../game/events.js';
 import { vertexPips } from '../game/analysis.js';
 import { nearest, closest, sayPlace } from '../game/cursor.js';
+import { PIECE, TOKEN_Y, shade } from './pictures.js';
 import { Tile, TileShadow, Pane, Disc, ResourceTile, Settlement, City, RoadPiece, Robber, PortArt, Pier } from './BoardArt.jsx';
 import { INK, GOLD, PAPER, FACE_PATH, NUMBER_FONT } from './land.js';
 
 const HEX_PATH = 'M0,-50L43.3,-25V25L0,50L-43.3,25V-25Z';
 
-const TOKEN_Y = 15.5; // the number sits low on its tile, clear of what stands on it
 const ROBBER_Y = -15; // the robber behind it and clear of it, or in the middle of a tile without one
 
 // A number on its white plate, with its pips. `number` null: one still face down.
 export const Token = memo(function Token({ cx, cy, number }) {
   const pips = number === null ? 0 : 6 - Math.abs(7 - number), colour = number === 6 || number === 8 ? '#c8472f' : INK;
-  const dots = Array.from({ length: pips }, (_, i) => `M${((1 - pips) / 2 + i) * 4.3 - 1.6},9.2a1.6,1.6 0 1 0 3.2,0a1.6,1.6 0 1 0 -3.2,0Z`).join('');
+  const dots = Array.from({ length: pips }, (_, i) => `M${((1 - pips) / 2 + i) * 4.7 - 1.85},9.3a1.85,1.85 0 1 0 3.7,0a1.85,1.85 0 1 0 -3.7,0Z`).join('');
   return (
     <g transform={`translate(${cx},${cy})`} pointerEvents="none">
       <Disc />
-      <text y={number === null ? 0 : -2.4} textAnchor="middle" dominantBaseline="central" fontFamily={NUMBER_FONT} fontSize={19} fontWeight={800} letterSpacing={-0.4} fill={number === null ? '#8a8376' : colour}>{number ?? '?'}</text>
+      <text y={number === null ? 0 : -2.4} textAnchor="middle" dominantBaseline="central" fontFamily={NUMBER_FONT} fontSize={19} fontWeight={700} letterSpacing={-0.4} fill={number === null ? '#8a8376' : colour}>{number ?? '?'}</text>
       {pips > 0 && <path d={dots} fill={colour} />}
     </g>
   );
@@ -108,9 +108,9 @@ function RoadSlot({ edgeIndex, glow = false }) {
 
 // `fresh`: the corner it is laid from.
 const Road = memo(function Road({ edgeIndex, colour, faded, clickable, fresh }) {
-  const ends = edgeEndpoints(edgeIndex, 0.74), line = fresh === EDGES[edgeIndex][1] ? { x1: ends.x2, y1: ends.y2, x2: ends.x1, y2: ends.y1 } : ends;
+  const ends = edgeEndpoints(edgeIndex, 0.68), line = fresh === EDGES[edgeIndex][1] ? { x1: ends.x2, y1: ends.y2, x2: ends.x1, y2: ends.y1 } : ends;
   return (
-    <g data-edge={edgeIndex} opacity={faded ? 0.7 : undefined} style={clickable ? { cursor: 'pointer' } : undefined}>
+    <g data-edge={edgeIndex} opacity={faded ? 0.82 : undefined} style={clickable ? { cursor: 'pointer' } : undefined}>
       <g className={fresh === null ? undefined : 'g-laid'}><RoadPiece ground {...line} colour={colour} /></g>
       {clickable && <line {...line} stroke="transparent" strokeWidth={HIT_STROKE} strokeLinecap="round" />}
     </g>
@@ -232,13 +232,13 @@ function Count({ steps, colour, slabAt }) {
   spots.forEach(({ i, vertex }) => vertex !== undefined && VERTEX_TO_HEXES[vertex].forEach(h => lands.has(h) || lands.set(h, i)));
   return (
     <g pointerEvents="none">
-      {[['#fff', 9], [colour, 5]].map(([line, width]) => [...lands].map(([h, i]) => <path key={`${line} ${h}`} className="g-count-land" d={FACE_PATH} transform={slabAt(h)} fill="none" stroke={line} strokeWidth={width} strokeLinejoin="round" style={late(i)} />))}
+      {[['#fff', 7.5], [shade(colour), 4]].map(([line, width]) => [...lands].map(([h, i]) => <path key={`${line} ${h}`} className="g-count-land" d={FACE_PATH} transform={slabAt(h)} fill="none" stroke={line} strokeWidth={width} strokeLinejoin="round" style={late(i)} />))}
       {/* The road first, then the houses over its ends, then what each is worth. */}
       {spots.toSorted((a, b) => (a.edges ? 0 : 1) - (b.edges ? 0 : 1)).map(({ i, x, y, edges, kind }) => (
         <g key={i} className="g-count" style={late(i)}>
           {edges
-            ? <>{edges.map(e => <line key={e} {...edgeEndpoints(e, 0.8)} stroke={GOLD} strokeWidth={17} strokeLinecap="round" opacity={0.85} />)}{edges.map(e => <RoadPiece ground key={e} {...edgeEndpoints(e, 0.74)} colour={colour} />)}</>
-            : <><circle cx={x} cy={y} r={22} fill={GOLD} opacity={0.85} /><g transform={`translate(${x},${y - 3}) scale(1.36)`}>{kind === 'city' ? <City ground colour={colour} /> : <Settlement ground colour={colour} />}</g></>}
+            ? <>{edges.map(e => <line key={e} {...edgeEndpoints(e, 0.8)} stroke={GOLD} strokeWidth={17} strokeLinecap="round" opacity={0.85} />)}{edges.map(e => <RoadPiece ground key={e} {...edgeEndpoints(e, 0.68)} colour={colour} />)}</>
+            : <><circle cx={x} cy={y} r={22} fill={GOLD} opacity={0.85} /><g transform={`translate(${x},${y - 3}) scale(1.2)`}>{kind === 'city' ? <City ground colour={colour} /> : <Settlement ground colour={colour} />}</g></>}
         </g>
       ))}
       {spots.map(({ i, x, y, edges, vertex }) => (
@@ -400,10 +400,10 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       if (!colour) return null;
       const set = fresh.has(`${cityColour ? 'c' : 's'}${i}`), Building = cityColour ? City : Settlement;
       return (
-        <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`} opacity={stepsBack(colour) ? 0.7 : undefined}>
+        <g key={`${i} ${cityColour ? 'city' : 'house'} ${colour}`} transform={`translate(${x},${y})`} opacity={stepsBack(colour) ? 0.82 : undefined}>
           {set && VERTEX_TO_HEXES[i].map(h => <path key={h} className="g-bump" d={HEX_PATH} transform={`translate(${HEX_CENTERS[h].cx - x},${HEX_CENTERS[h].cy - y})`} fill="#fff" pointerEvents="none" />)}
           {set && <><ellipse className="g-set-shadow" cx={3} cy={9} rx={17} ry={6} fill="#4a3c24" pointerEvents="none" /><Dust /></>}
-          <g className="g-piece"><g className={set ? 'g-set' : undefined}><Building ground colour={colour} /></g></g>
+          <g transform={`scale(${PIECE})`}><g className={set ? 'g-set' : undefined}><Building ground colour={colour} /></g></g>
           {set && <text className="g-plus" y={-26} textAnchor="middle" fontFamily={NUMBER_FONT} fontSize={24} fontWeight={800} fill={INK} stroke="#fff" strokeWidth={6} paintOrder="stroke" strokeLinejoin="round" pointerEvents="none">+1</text>}
         </g>
       );
@@ -446,15 +446,15 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {ghosts.map(({ vertex, edge, hex, piece, colour }) => {
         const dashed = { stroke: INK, strokeWidth: 2.6, strokeDasharray: '5 4.5', fill: 'none' };
         if (hex !== undefined) return <g key={`h${hex}`} pointerEvents="none"><path d={FACE_PATH} transform={slabAt(hex)} {...dashed} strokeWidth={3.6} /><g opacity={0.45} transform={`translate(${robberAt(hex).x},${robberAt(hex).y}) scale(0.9)`}><Robber ground x={0} y={0} /></g></g>;
-        if (vertex !== undefined) return <g key={`v${vertex}`} pointerEvents="none"><g opacity={0.62}>{piece === 'city' ? <City ground {...VERTICES[vertex]} colour={colour} /> : <Settlement ground {...VERTICES[vertex]} colour={colour} />}</g><circle cx={VERTICES[vertex].x} cy={VERTICES[vertex].y - 2} r={20} {...dashed} /></g>;
+        if (vertex !== undefined) return <g key={`v${vertex}`} pointerEvents="none"><g opacity={0.62}>{piece === 'city' ? <City ground {...VERTICES[vertex]} scale={PIECE} colour={colour} /> : <Settlement ground {...VERTICES[vertex]} scale={PIECE} colour={colour} />}</g><circle cx={VERTICES[vertex].x} cy={VERTICES[vertex].y - 2} r={20} {...dashed} /></g>;
         const e = edgeEndpoints(edge, 0.8), length = Math.hypot(e.x2 - e.x1, e.y2 - e.y1), turn = Math.atan2(e.y2 - e.y1, e.x2 - e.x1) * 180 / Math.PI;
-        return <g key={`e${edge}`} pointerEvents="none"><g opacity={0.62}><RoadPiece ground {...edgeEndpoints(edge, 0.74)} colour={colour} /></g><rect x={-9} y={-9} width={length + 18} height={18} rx={9} transform={`translate(${e.x1},${e.y1}) rotate(${turn})`} {...dashed} /></g>;
+        return <g key={`e${edge}`} pointerEvents="none"><g opacity={0.62}><RoadPiece ground {...edgeEndpoints(edge, 0.68)} colour={colour} /></g><rect x={-9} y={-9} width={length + 18} height={18} rx={9} transform={`translate(${e.x1},${e.y1}) rotate(${turn})`} {...dashed} /></g>;
       })}
       {pieceArt()}
       {robber && (
         <g key={`robber ${robberHex}`} transform={`translate(${robber.x},${robber.y})`}>
           {jump && <Dust y={13} late=" g-puff-late" />}
-          <g className={jump ? 'g-jump' : undefined} style={jump ? { '--dx': `${jump.x - robber.x}px`, '--dy': `${jump.y - robber.y}px` } : undefined}><g className="g-piece"><g transform="scale(0.9)"><Robber ground x={0} y={0} /></g></g></g>
+          <g className={jump ? 'g-jump' : undefined} style={jump ? { '--dx': `${jump.x - robber.x}px`, '--dy': `${jump.y - robber.y}px` } : undefined}><g transform={`scale(${PIECE})`}><Robber ground x={0} y={0} /></g></g>
         </g>
       )}
       {highlightVertices && <Spots free={free} own={own} />}
@@ -464,8 +464,8 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
         if (piece) return (
           <g key={i} className="g-ghost" pointerEvents="none">
             {piece === 'road'
-              ? <><line {...edgeEndpoints(edge, 0.8)} stroke={GOLD} strokeWidth={20} strokeLinecap="round" opacity={0.6} /><RoadPiece ground {...edgeEndpoints(edge, 0.74)} colour={colour} /></>
-              : <><circle cx={VERTICES[vertex].x} cy={VERTICES[vertex].y} r={24} fill={GOLD} opacity={0.6} />{piece === 'city' ? <City ground {...VERTICES[vertex]} colour={colour} /> : <Settlement ground {...VERTICES[vertex]} colour={colour} />}</>}
+              ? <><line {...edgeEndpoints(edge, 0.8)} stroke={GOLD} strokeWidth={20} strokeLinecap="round" opacity={0.6} /><RoadPiece ground {...edgeEndpoints(edge, 0.68)} colour={colour} /></>
+              : <><circle cx={VERTICES[vertex].x} cy={VERTICES[vertex].y} r={24} fill={GOLD} opacity={0.6} />{piece === 'city' ? <City ground {...VERTICES[vertex]} scale={PIECE} colour={colour} /> : <Settlement ground {...VERTICES[vertex]} scale={PIECE} colour={colour} />}</>}
           </g>
         );
         if (hex !== undefined) return null; // its edge is drawn under the pieces
