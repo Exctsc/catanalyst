@@ -1,10 +1,10 @@
 import {
   pips, TOTAL_PROBABILITY, vertexPips, openIntersectionPips, playerPips, expectedPerRoll,
-  rollHistogram, incomeBreakdown, RESOURCES,
+  rollHistogram, incomeBreakdown, RESOURCES, cornerBrings,
 } from '../src/game/analysis.js';
 import { createGame } from '../src/game/gameState.js';
 import { replay, newGame, applyAction } from '../src/game/engine.js';
-import { DEFAULT_BOARD, VERTEX_TO_HEXES, VERTEX_ADJACENCY } from '../src/game/gameRules.js';
+import { DEFAULT_BOARD, VERTEX_TO_HEXES, VERTEX_ADJACENCY, VERTICES, HEX_TO_VERTICES } from '../src/game/gameRules.js';
 import { playGame } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -92,6 +92,21 @@ const inc = incomeBreakdown(hs, h.actions);
 check('sandbox hand edits are not income', inc[0].gained.rolls === 0 && inc[0].gained.setup === 0);
 check('bank trade counts the card received', inc[0].gained.trades === 1);
 check('monopoly: gain for the player, loss for victims', inc[0].gained.devCards === 3 && inc[1].lost.monopoly === 3);
+
+// What a corner brings, for choosing where to settle.
+const fresh = replay(newGame({ seed: 5 }).options, []).states[0];
+for (const v of VERTICES.keys()) {
+  const c = cornerBrings(fresh, 0, v), all = Object.values(c.gain).reduce((a, b) => a + b, 0);
+  if (all !== vertexPips(fresh.board, v) || c.tiles.length !== VERTEX_TO_HEXES[v].length) check(`corner ${v}: its tiles add up to its pips`, false);
+}
+check('every corner lists its tiles, and they add up to its pips', true);
+const one = applyAction(newGame({ seed: 5 }), { type: 'placeSettlement', player: 0, vertex: 20 }).state, two = cornerBrings(one, 0, 41);
+check('what the player had before is told apart from what it adds', JSON.stringify(two.now) === JSON.stringify(playerPips(one)[0]) && JSON.stringify(two.gain) !== JSON.stringify(two.now));
+check('someone else has nothing there yet', Object.values(cornerBrings(one, 1, 41).now).every(n => n === 0));
+const dock = fresh.board.ports[0];
+check('it names the harbour', cornerBrings(fresh, 0, dock.vertices[0]).port === dock.type && cornerBrings(fresh, 0, 20).port === null);
+const desert = fresh.board.tiles.indexOf('desert'), dry = cornerBrings(fresh, 0, HEX_TO_VERTICES[desert][0]).tiles.find(t => t.hex === desert);
+check('a desert is listed and brings nothing', dry.resource === null && dry.pips === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

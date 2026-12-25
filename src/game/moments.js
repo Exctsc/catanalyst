@@ -1,7 +1,7 @@
 // Moments of a game worth another look, for finding the turn that cost it. Facts
 // only, no verdict: what a player could have built and did not, and what they lost.
 import { legalSpots, dispatch, BUILD_COSTS } from './engine.js';
-import { portRate, vpCardCount } from './gameActions.js';
+import { portRate } from './gameActions.js';
 
 const total = cards => Object.values(cards).reduce((a, b) => a + b, 0);
 const canPay = (player, cost) => Object.entries(cost).every(([r, n]) => player.resources[r] >= n);
@@ -22,27 +22,43 @@ export function tradesFor(state, player, cost) {
   return trades;
 }
 
-// The one move that would win the game for the player whose turn it is, after up to two
-// trades with the bank: { build: 'army' | 'road' | 'settlement' | 'city', trades }, or null.
-export function winningMove(state) {
-  const player = state.currentPlayerIndex, p = state.players[player];
-  if (state.winner !== null || p.victoryPoints + vpCardCount(p) < 8) return null; // Longest Road or Largest Army is two
-  const wins = (s, a) => dispatch(s, { ...a, player }).winner === player; // a refused move is a string
-  if (wins(state, { type: 'playKnight' })) return { build: 'army', trades: [] };
-  for (const [build, type, spot] of [['settlement', 'placeSettlement', 'vertex'], ['city', 'upgradeToCity', 'vertex'], ['road', 'placeRoad', 'edge']]) {
-    const trades = build === 'road' && state.roadBuilding ? [] : tradesFor(state, player, BUILD_COSTS[build]);
-    if (!trades) continue;
-    const paid = trades.reduce((s, t) => dispatch(s, { type: 'bankTrade', player, give: t.give, receive: t.get }), state);
-    if (legalSpots(paid, build).some(at => wins(paid, { type, [spot]: at }))) return { build, trades };
-  }
-  return null;
+// Where a player could have built a 'city' or a 'settlement' there, had they the cards for it: [{ vertex }].
+export function couldBuild(state, player, build) {
+  const able = { ...state, currentPlayerIndex: player, players: state.players.map((p, i) => (i === player ? { ...p, resources: Object.fromEntries(Object.keys(p.resources).map(r => [r, 9])) } : p)) };
+  return legalSpots(able, build).map(vertex => ({ vertex }));
 }
+
+// Whether they could have got down to seven cards that turn, by building or trading with the bank.
+export function canGetUnder(state, player) {
+  const seen = new Set();
+  const go = s => {
+    const p = s.players[player], hand = p.resources, key = Object.values(hand).join();
+    if (total(hand) <= 7 || s.winner !== null) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    const next = [
+      ...['city', 'settlement', 'road'].flatMap(kind => legalSpots(s, kind).slice(0, 1).map(at => ({ type: { city: 'upgradeToCity', settlement: 'placeSettlement', road: 'placeRoad' }[kind], player, [kind === 'road' ? 'edge' : 'vertex']: at }))),
+      { type: 'buyDevCard', player },
+      // Trading for anything makes the hand smaller; what they get only matters for a build after it.
+      ...Object.keys(hand).filter(r => hand[r] >= portRate(s, player, r)).flatMap(give => Object.keys(hand).filter(r => r !== give).map(receive => ({ type: 'bankTrade', player, give, receive }))),
+    ];
+    return next.some(a => { const after = dispatch(s, a); return typeof after !== 'string' && after !== s && go(after); });
+  };
+  return go(state);
+}
+
+// The moments worth a player's time: a lost hand only if they kept more than seven cards though they
+// could have got down to that. Eight cards that came after their turn were nobody's mistake.
+export const worthALook = (moments, states) => moments.flatMap(m => {
+  const kinds = m.kinds.filter(k => k.kind !== 'discard' || (k.held > 7 && canGetUnder(states[m.index], m.player)));
+  return kinds.length ? [{ ...m, kinds }] : [];
+});
 
 // In order: [{ index, turn, player, kinds: [{ kind, n?, held?, trades? }] }]. `index` is the last
 // point where that player could still have done something else: just before their
 // turn ended, also for what happened to them after it. Kinds: 'city' or 'settlement'
 // (could have been built, after these bank trades if any), 'discard' (held so many cards at the end of the turn, had so many when the 7 came, and `times` 7s took n), 'road' or 'army' (lost
-// Longest Road or Largest Army). Edits of the position are no moments.
+// Longest Road or Largest Army on turn `on`, `to` a player or null). Edits of the position are no moments.
 export function keyMoments(states, actions) {
   const found = new Map(), lastEnd = {}; // player → where they last ended a turn
   let lastRoll = 0;
@@ -75,12 +91,11 @@ export function keyMoments(states, actions) {
       note(index, a.player, 'discard', { n: total(a.cards), times: 1, held: total(states[index].players[a.player].resources), had: total(before.players[a.player].resources) });
     }
     for (const [kind, holder] of [['road', 'longestRoad'], ['army', 'largestArmy']]) {
-      if (before[holder] !== null && after[holder] !== before[holder]) note(lastEnd[before[holder]] ?? lastRoll, before[holder], kind);
+      if (before[holder] !== null && after[holder] !== before[holder]) note(lastEnd[before[holder]] ?? lastRoll, before[holder], kind, { to: after[holder], on: before.turn });
     }
   });
   return [...found.values()].sort((x, y) => x.index - y.index);
 }
 
-// A moment in a few signs, for the list of turns to jump to.
-const MARKS = { city: () => 'could build', settlement: () => 'could build', discard: n => `−${n} 🃏`, road: () => '−🛣️', army: () => '−⚔️' };
-export const momentMark = moment => [...new Set(moment.kinds.map(k => MARKS[k.kind](k.n)))].join(' ');
+// Each kind of moment in a few words.
+export const SAYS = { city: 'a city was possible', settlement: 'a settlement was possible', discard: 'half a hand lost to a 7', road: 'Longest Road lost', army: 'Largest Army lost' };

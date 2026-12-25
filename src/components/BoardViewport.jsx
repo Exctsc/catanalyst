@@ -8,12 +8,6 @@ import {
 // Zoom applied per click of the +/- buttons.
 const BUTTON_STEP = 1.25;
 
-// The "scroll or pinch to zoom" hint shows until someone zooms or pans once.
-const HINT_KEY = 'catanalyst.zoomHintSeen';
-function hintSeen() {
-  try { return window.localStorage.getItem(HINT_KEY) === '1'; } catch { return false; }
-}
-
 /**
  * Pan/zoom frame for the board.
  *
@@ -24,18 +18,12 @@ function hintSeen() {
  * (Recomputing the SVG viewBox instead would work too, but anything that
  * translated screen→board coordinates by hand would be a bug farm.)
  *
- * `contentWidth`/`contentHeight` are the board's unscaled pixel size. `hint`
- * false keeps the zoom hint off a board someone is only looking at.
+ * `contentWidth`/`contentHeight` are the board's unscaled pixel size.
  */
-export default function BoardViewport({ contentWidth, contentHeight, hint = true, children }) {
+export default function BoardViewport({ contentWidth, contentHeight, children }) {
   const frameRef = useRef(null);
   const [view, setView] = useState(() => ({ zoom: 1, x: 0, y: 0 }));
   const [grabbing, setGrabbing] = useState(false);
-  const [showHint, setShowHint] = useState(() => !hintSeen());
-  const dismissHint = useCallback(() => {
-    setShowHint(false);
-    try { window.localStorage.setItem(HINT_KEY, '1'); } catch { /* storage unavailable */ }
-  }, []);
 
   // Live frame/content sizes kept in refs so the pointer and wheel handlers can
   // read them without re-subscribing on every render.
@@ -88,6 +76,7 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
     const frame = frameRef.current;
     if (!frame) return;
 
+    let rest = null;
     function onWheel(event) {
       event.preventDefault(); // no page scroll, no browser pinch-zoom
       const rect = frame.getBoundingClientRect();
@@ -96,12 +85,15 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
       const factor = zoomFactorFromWheel(event.deltaY, event.ctrlKey);
       setView(v => zoomAt(v, v.zoom * factor, point, sizeRef.current, contentRef.current));
       fittedRef.current = false;
-      dismissHint();
+      // Kept as one picture while it moves, drawn sharp again once it rests.
+      frame.classList.add('g-board-moving');
+      clearTimeout(rest);
+      rest = setTimeout(() => frame.classList.remove('g-board-moving'), 160);
     }
 
     frame.addEventListener('wheel', onWheel, { passive: false });
-    return () => frame.removeEventListener('wheel', onWheel);
-  }, [dismissHint]);
+    return () => { clearTimeout(rest); frame.removeEventListener('wheel', onWheel); };
+  }, []);
 
   // Swallow the click that ends a drag, before it reaches the board, so panning
   // across an intersection never places a settlement.
@@ -187,7 +179,6 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
         const centre = midpoint(a, b);
         fittedRef.current = false;
         setView(v => zoomAt(v, v.zoom * (spread / previous), centre, sizeRef.current, contentRef.current));
-        dismissHint();
       }
       return;
     }
@@ -204,7 +195,6 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
       fittedRef.current = false;
       capturePointer(event);
       setGrabbing(true);
-      dismissHint();
     }
     suppressClickRef.current = true;
     setView(v => ({
@@ -244,8 +234,7 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
       { x: sizeRef.current.w / 2, y: sizeRef.current.h / 2 }, // anchor on centre
       sizeRef.current, contentRef.current,
     ));
-    dismissHint();
-  }, [dismissHint]);
+  }, []);
 
   return (
     <div className="g-board-wrap">
@@ -269,13 +258,6 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
         </div>
       </div>
 
-      {hint && showHint && (
-        <div className="g-board-hint" role="note">
-          <span>Scroll or pinch to zoom, drag to move the board, or use the buttons below.</span>
-          <button className="g-board-hint-close" onClick={dismissHint} aria-label="Dismiss hint">×</button>
-        </div>
-      )}
-
       {/* Zoom buttons for anyone who doesn't scroll or pinch. */}
       <div className="g-board-controls">
         <button
@@ -287,7 +269,6 @@ export default function BoardViewport({ contentWidth, contentHeight, hint = true
         >
           −
         </button>
-        <span className="g-zoom-level" title="Zoom level">{Math.round(view.zoom * 100)}%</span>
         <button
           className="g-zoom-btn"
           onClick={() => zoomByButton(BUTTON_STEP)}

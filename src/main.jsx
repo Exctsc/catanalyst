@@ -3,6 +3,11 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 
+// Netlify's badge arrives whenever it likes; game.css keeps its corner clear.
+const badge = () => document.documentElement.toggleAttribute('data-badge', Boolean(document.getElementById('nl-badge-frame')))
+new MutationObserver(badge).observe(document.body, { childList: true })
+window.addEventListener('load', badge)
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

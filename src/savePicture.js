@@ -1,5 +1,16 @@
 // Saves a board on screen as a PNG. Everything in the svg is drawn with plain
-// attributes, so a copy of it looks the same outside the page.
+// attributes, so a copy of it looks the same outside the page. Only the numbers need
+// their typeface sent along, and pictures on the board their files: a picture can not load anything.
+import numbers from './fonts/alegreya-sans-latin-900-normal.woff2';
+
+async function inside(url, type) {
+  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  let text = '';
+  for (const b of bytes) text += String.fromCharCode(b);
+  return `data:${type};base64,${btoa(text)}`;
+}
+const typeface = async () => `@font-face{font-family:'Alegreya Sans';font-weight:900;src:url(${await inside(numbers, 'font/woff2')}) format('woff2')}`;
+
 const SCALE = 2; // twice the board's own size: sharp in a video or a post
 const EDGE = 14; // some sea around the outermost ports
 
@@ -11,6 +22,12 @@ export async function savePicture(svg, name) {
   copy.setAttribute('width', width * SCALE);
   copy.setAttribute('height', height * SCALE);
   copy.style.fontFamily = 'system-ui, sans-serif';
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  style.textContent = await typeface().catch(() => ''); // without it the numbers are plainer, no more
+  copy.prepend(style);
+  const pictures = [...copy.querySelectorAll('image[href$=".webp"]')], files = new Map();
+  for (const p of pictures) if (!files.has(p.getAttribute('href'))) files.set(p.getAttribute('href'), await inside(p.getAttribute('href'), 'image/webp'));
+  pictures.forEach(p => p.setAttribute('href', files.get(p.getAttribute('href'))));
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));
   try {
     const image = new Image();
@@ -20,7 +37,7 @@ export async function savePicture(svg, name) {
     canvas.width = width * SCALE;
     canvas.height = height * SCALE;
     const pen = canvas.getContext('2d');
-    pen.fillStyle = '#2f6fa6'; // the sea
+    pen.fillStyle = '#133d57'; // the sea, as --g-sea
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.drawImage(image, 0, 0, canvas.width, canvas.height);
     const link = document.createElement('a');

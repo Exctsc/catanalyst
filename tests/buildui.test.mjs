@@ -55,6 +55,7 @@ for (const a of plan) after = dispatch(after, a);
 check('…and the trades apply', after.players[me].resources.brick === 0 && after.players[me].resources.ore === 1 && after.players[me].resources.wheat === 1);
 check('wrong amount is explained', typeof bankTradePlan(bank, { ...EMPTY, brick: 3 }, { ...EMPTY, ore: 1 }) === 'string');
 check('wrong amount says how many more to add', bankTradePlan(bank, { ...EMPTY, brick: 1 }, EMPTY_GET).includes('3 more brick') && bankTradePlan(bank, { ...EMPTY, brick: 3 }, { ...EMPTY, ore: 1 }).includes('1 more brick'));
+check('it does not ask for cards they do not have', bankTradePlan({ ...bank, players: bank.players.map((p, k) => (k === bank.currentPlayerIndex ? { ...p, resources: { ...p.resources, brick: 1 } } : p)) }, { ...EMPTY, brick: 1 }, EMPTY_GET) === 'it wants 4 brick for 1 card. You have 1');
 check('too many cards asked is explained', typeof bankTradePlan(bank, { ...EMPTY, brick: 4 }, { ...EMPTY, ore: 2 }) === 'string');
 check('two kinds given is not a bank trade', typeof bankTradePlan(bank, { ...EMPTY, brick: 4, wood: 2 }, { ...EMPTY, ore: 1 }) === 'string');
 check('getting what you give is refused', typeof bankTradePlan(bank, { ...EMPTY, brick: 4 }, { ...EMPTY, brick: 1 }) === 'string');

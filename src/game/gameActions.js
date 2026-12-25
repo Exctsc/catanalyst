@@ -159,7 +159,8 @@ function recomputeLargestArmy(gameState) {
 // Longest continuous road for one player: the longest trail (no repeated road
 // segment) over their roads, where a trail cannot pass THROUGH a vertex holding
 // an opponent's settlement/city (but may end there). Own buildings never block.
-export function longestRoadLength(gameState, playerIndex) {
+// `trail`: an array to fill with that road's edges, one end to the other.
+export function longestRoadLength(gameState, playerIndex, trail = null) {
   const roadEdges = gameState.players[playerIndex].roads.map(r => r.edgeIndex);
   if (roadEdges.length === 0) return 0;
 
@@ -181,6 +182,7 @@ export function longestRoadLength(gameState, playerIndex) {
 
   // Longest chain continuing outward from `vertex`, not reusing edges in `used`.
   function extend(vertex, used) {
+    if (trail && used.size > trail.length) trail.splice(0, trail.length, ...used);
     if (blocked.has(vertex)) return 0;
     let best = 0;
     for (const f of vertexEdges.get(vertex) || []) {
@@ -204,9 +206,7 @@ export function longestRoadLength(gameState, playerIndex) {
 
 // Longest Road: a 5+ chain, strictly longer than the current holder. Ties keep
 // it with the holder; the holder also loses it if their chain drops below 5.
-function recomputeLongestRoad(gameState) {
-  const lengths = gameState.players.map((_, i) => longestRoadLength(gameState, i));
-  const holder = gameState.longestRoad;
+export function roadHolder(lengths, holder) {
   if (holder !== null && lengths[holder] >= 5) {
     let maxOther = -1, maxOtherLen = -1;
     lengths.forEach((l, i) => { if (i !== holder && l > maxOtherLen) { maxOtherLen = l; maxOther = i; } });
@@ -218,6 +218,10 @@ function recomputeLongestRoad(gameState) {
     else if (l === bestLen && bestLen >= 5) tie = true;
   });
   return best >= 0 && !tie ? best : null;
+}
+
+function recomputeLongestRoad(gameState) {
+  return roadHolder(gameState.players.map((_, i) => longestRoadLength(gameState, i)), gameState.longestRoad);
 }
 
 // Recompute Longest Road (which a new road OR a road-breaking settlement can

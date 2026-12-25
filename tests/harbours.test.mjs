@@ -3,7 +3,8 @@ import { findShips, detectPorts, assignPortTypes, iconDistance, unsurePorts } fr
 import { encodeBoard, decodeBoard } from '../src/game/boardCode.js';
 import { validateBoard } from '../src/game/boardGen.js';
 import {
-  HEX_CENTERS, VERTICES, EDGES, SIZE, COASTAL_EDGES, COAST_RING, coastalNormal, portSlot, DEFAULT_BOARD, PORTS,
+  HEX_CENTERS, VERTICES, EDGES, SIZE, COASTAL_EDGES, COAST_RING, coastalNormal, portSlot, dock, DEFAULT_BOARD, PORTS,
+  BOARD_WIDTH, BOARD_HEIGHT, BOARD_MIN_X, BOARD_MIN_Y,
 } from '../src/game/gameRules.js';
 
 let pass = 0, fail = 0;
@@ -71,6 +72,14 @@ check('an icon unlike all of them is, and the port it changed places with', isDe
 const foreign = truth.map((t, i) => (i < 3 ? { ink: 0.3, dom: 0.9, aspect: 0.4 } : PROFILE[t]));
 check('several strange icons are another site\'s drawings: check every port', unsurePorts(foreign, assignPortTypes(foreign)).length === 9);
 check('and so is a sail that could not be read', isDeepStrictEqual(unsurePorts([PROFILE.wood, null], ['wood', 'generic']), [1]));
+
+// --- where a ship lies: near its coast, whole on the board, clear of the others and of every number
+const SHIP = { left: 23, right: 23, up: 25, down: 26 };
+const slots = COASTAL_EDGES.map(portSlot);
+check('every ship lies whole on the board, on whatever coast', slots.every(({ x, y }) => x - SHIP.left >= BOARD_MIN_X && x + SHIP.right <= BOARD_MIN_X + BOARD_WIDTH && y - SHIP.up >= BOARD_MIN_Y && y + SHIP.down <= BOARD_MIN_Y + BOARD_HEIGHT));
+check('no two ships touch', slots.every((a, i) => slots.every((b, j) => i === j || a.vertices.some(v => b.vertices.includes(v)) || Math.abs(a.x - b.x) >= 47 || Math.abs(a.y - b.y) >= 47)));
+check('no ship lies over a number', slots.every(({ x, y }) => HEX_CENTERS.every(c => Math.hypot(c.cx - x, c.cy - y) > 60)));
+check('the standard harbours follow the same rule', PORTS.every(p => isDeepStrictEqual({ x: p.x, y: p.y }, dock(p.vertices)) && isDeepStrictEqual(dock(p.vertices), dock([...p.vertices].reverse()))));
 
 // --- moved ports: validation and board codes
 const usedElsewhere = new Set(DEFAULT_BOARD.ports.slice(1).flatMap(p => p.vertices));

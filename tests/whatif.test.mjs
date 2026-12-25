@@ -130,6 +130,7 @@ let alt = applyAction(line, { type: 'roll' });
 alt = alt.state.robber ? alt : applyAction(alt, { type: 'endTurn' });
 alt = applyAction(alt, { type: 'roll' });
 const cmp = compareLines(real, mid, alt);
+check('compare: the shared past ends where the lines part', cmp.past.length > 1 && isDeepStrictEqual(cmp.past.at(-1), states[mid].players.map(p => p.victoryPoints + p.devCards.filter(c => c.type === 'victoryPoint').length)) && cmp.past[0].every(vp => vp <= 1));
 check('compare: counts the rolls made on this line', cmp.rolled === 2);
 // Only once the line has done something the real game didn't; see the level checks below.
 let strayed = null; // the same rolls, then a turn ended where the real game went on
@@ -230,8 +231,8 @@ check('guests cannot set the dice', actorOf(line.state, { type: 'setDiceLine', r
     ...q, roads: q.roads.slice(1), settlements: q.settlements.slice(1), cities: [...q.cities, q.settlements[0]],
   })) };
   check('a missing road, a settlement and the robber are found', isDeepStrictEqual(piecesOnlyIn(a, b), [
-    { vertex: p.settlements[0].intersectionIndex }, { edge: p.roads[0].edgeIndex }, { hex: a.robberHex }]));
-  check('a city on the other side counts as different', isDeepStrictEqual(piecesOnlyIn(b, a), [{ vertex: p.settlements[0].intersectionIndex }, { hex: b.robberHex }]));
+    { vertex: p.settlements[0].intersectionIndex, piece: 'house', colour: p.colour }, { edge: p.roads[0].edgeIndex, piece: 'road', colour: p.colour }, { hex: a.robberHex }]));
+  check('a city on the other side counts as different', isDeepStrictEqual(piecesOnlyIn(b, a), [{ vertex: p.settlements[0].intersectionIndex, piece: 'city', colour: p.colour }, { hex: b.robberHex }]));
   const swapped = { ...a, players: a.players.map((q, i) => (i === mover ? { ...q, roads: a.players[(mover + 1) % 4].roads } : i === (mover + 1) % 4 ? { ...q, roads: p.roads } : q)) };
   check('the same road in another colour is different', piecesOnlyIn(a, swapped).length === p.roads.length + a.players[(mover + 1) % 4].roads.length);
 }

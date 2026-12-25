@@ -5,6 +5,7 @@ import { DEV_META, DEV_ORDER } from './devMeta'
 import { ResourceCard } from './Cards'
 import { DicePair } from './WhatIf'
 import HexBoard from './HexBoard'
+import Icon from './Icons'
 import Drawing from './Drawing'
 import { savePicture } from '../savePicture'
 
@@ -35,12 +36,12 @@ export default function ShowBoard({ state, dealt, replay = null, onClose }) {
         </div>
         <div className="g-show-players">
           {state.players.map((p, i) => (
-            <section key={p.id} className={i === state.currentPlayerIndex ? 'g-show-now' : undefined} style={{ borderColor: p.colour }}>
+            <section key={p.id} className={i === state.currentPlayerIndex ? 'g-show-now' : undefined} style={{ borderColor: p.colour, '--who': p.colour }}>
               <h2>
                 <span className="g-pname">{p.name}</span>
-                {state.longestRoad === i && <span title="Longest Road">🛣️</span>}
-                {state.largestArmy === i && <span title="Largest Army">⚔️</span>}
-                <b>{p.victoryPoints + vpCardCount(p)}<small> VP</small></b>
+                {state.longestRoad === i && <Icon name="road" label="Longest Road" />}
+                {state.largestArmy === i && <Icon name="army" label="Largest Army" />}
+                <b>{p.victoryPoints + vpCardCount(p)}<small> points</small></b>
               </h2>
               <div className="g-rcards">
                 {RESOURCES.map(r => <ResourceCard key={r} resource={r} count={p.resources[r]} />)}
@@ -48,7 +49,7 @@ export default function ShowBoard({ state, dealt, replay = null, onClose }) {
               {p.devCards.length > 0 && (
                 <div className="g-show-dev">
                   {DEV_ORDER.map(t => [t, p.devCards.filter(c => c.type === t).length]).filter(([, n]) => n > 0).map(([t, n]) => (
-                    <span key={t}>{DEV_META[t].icon} {DEV_META[t].label}{n > 1 && ` ×${n}`}</span>
+                    <span key={t}><Icon name={DEV_META[t].icon} /> {DEV_META[t].label}{n > 1 && ` ×${n}`}</span>
                   ))}
                 </div>
               )}
@@ -60,15 +61,15 @@ export default function ShowBoard({ state, dealt, replay = null, onClose }) {
         {state.dice?.die1 && <DicePair dice={state.dice} size={40} />}
         {replay && (
           <>
-            <button className="g-btn" disabled={replay.at === 0} onClick={() => replay.onSeek(replay.at - 1)} aria-label="Step back">◀</button>
-            <button className="g-btn" disabled={replay.at === replay.total} onClick={() => replay.onSeek(replay.at + 1)} aria-label="Step forward">▶</button>
+            <button className="g-btn" disabled={replay.at === 0} onClick={() => replay.onSeek(replay.at - 1)} aria-label="Step back"><Icon name="back" /></button>
+            <button className="g-btn" disabled={replay.at === replay.total} onClick={() => replay.onSeek(replay.at + 1)} aria-label="Step forward"><Icon name="on" /></button>
           </>
         )}
         <span className="g-show-text">{replay ? replay.last ?? 'The start of the game' : state.winner !== null ? `${state.players[state.winner].name} won` : `${state.players[state.currentPlayerIndex].name} to play`}</span>
         {failed && <span className="g-warning">Could not save the picture</span>}
         {marks.length > 0
           ? <button className="g-btn" onClick={() => setDrawn({ on: state, marks: [] })}>Clear arrows</button>
-          : <span className="g-show-hint">✏️ Drag on the board to draw an arrow</span>}
+          : <span className="g-show-hint"><Icon name="pencil" /> Drag on the board to draw an arrow</span>}
         <button className="g-btn" onClick={save}>Save picture</button>
         <button className="g-btn g-btn-primary" onClick={onClose}>Close</button>
       </footer>

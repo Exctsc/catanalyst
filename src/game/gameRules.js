@@ -69,32 +69,45 @@ HEX_CENTERS.forEach((_, hexIdx) => {
   }
 });
 
+// Where the ship of a port lies, from the two corners it serves: straight out to sea from its coast.
+// Off the far east and west points it moors closer in, so that the board stays as narrow as the island allows.
+export function dock([a, b]) {
+  const { mx, my, nx, ny } = outward(a, b);
+  return { x: Math.round(Math.max(-236, Math.min(236, mx + nx * SIZE))), y: Math.round(my + ny * SIZE) };
+}
+function outward(a, b) {
+  const hex = HEX_CENTERS[VERTEX_TO_HEXES[a].find(h => VERTEX_TO_HEXES[b].includes(h))];
+  const mx = (VERTICES[a].x + VERTICES[b].x) / 2, my = (VERTICES[a].y + VERTICES[b].y) / 2;
+  const nx = mx - hex.cx, ny = my - hex.cy, nl = Math.hypot(nx, ny);
+  return { mx, my, nx: nx / nl, ny: ny / nl };
+}
+
 // PORTS — the 9 harbour slots with the standard type assignment: 4 generic 3:1 + one 2:1 per resource type.
 // `vertices` are the two coastal intersection indices the port serves; `type`
-// is 'generic' (3:1) or a resource name (2:1). `x`/`y` position the dock label
-// out to sea; these coastal edges were derived from the same VERTICES geometry.
+// is 'generic' (3:1) or a resource name (2:1). `x`/`y`: its ship.
 export const PORTS = [
-  { type: 'generic', vertices: [4, 5],   x:  -80, y:  -92 },
-  { type: 'ore',     vertices: [9, 12],  x:   80, y:  -92 },
-  { type: 'generic', vertices: [22, 24], x:  242, y:   60 },
-  { type: 'wheat',   vertices: [35, 36], x:  242, y:  195 },
-  { type: 'brick',   vertices: [52, 53], x:  165, y:  378 },
-  { type: 'generic', vertices: [50, 51], x:    0, y:  390 },
-  { type: 'sheep',   vertices: [48, 49], x: -165, y:  378 },
-  { type: 'wood',    vertices: [26, 27], x: -242, y:  195 },
-  { type: 'generic', vertices: [16, 17], x: -242, y:   60 },
-];
+  { type: 'generic', vertices: [4, 5] },
+  { type: 'ore',     vertices: [9, 12] },
+  { type: 'generic', vertices: [22, 24] },
+  { type: 'wheat',   vertices: [35, 36] },
+  { type: 'brick',   vertices: [52, 53] },
+  { type: 'generic', vertices: [50, 51] },
+  { type: 'sheep',   vertices: [48, 49] },
+  { type: 'wood',    vertices: [26, 27] },
+  { type: 'generic', vertices: [16, 17] },
+].map(port => ({ ...port, ...dock(port.vertices) }));
 
 // --- Board extents ---
 // The SVG viewBox and the board's unscaled pixel size, derived from the same
 // SIZE/spacing constants as the geometry above. Exported from this pure module
 // (rather than computed in HexBoard.jsx) so BoardViewport's zoom/pan limits and
 // the Node tests can use them without importing JSX.
-export const BOARD_PADDING = 65;
-export const BOARD_WIDTH = 5 * H_SPACING + 2 * BOARD_PADDING;
-export const BOARD_HEIGHT = 4 * V_SPACING + 2 * SIZE + 2 * BOARD_PADDING;
-export const BOARD_MIN_X = -2.5 * H_SPACING - BOARD_PADDING;
-export const BOARD_MIN_Y = -SIZE - BOARD_PADDING;
+// Room for the ships: they need more above and below than beside.
+const PADDING_X = 44, PADDING_Y = 60;
+export const BOARD_WIDTH = 5 * H_SPACING + 2 * PADDING_X;
+export const BOARD_HEIGHT = 4 * V_SPACING + 2 * SIZE + 2 * PADDING_Y;
+export const BOARD_MIN_X = -2.5 * H_SPACING - PADDING_X;
+export const BOARD_MIN_Y = -SIZE - PADDING_Y;
 
 export const TILE_TO_RESOURCE = {
   mountains: 'ore', fields: 'wheat', forest: 'wood',
@@ -135,17 +148,12 @@ export const COASTAL_EDGES = EDGES.map((_, i) => i).filter(i => {
 
 // Outward unit normal of a coastal edge and its midpoint.
 export function coastalNormal(edgeIndex) {
-  const [a, b] = EDGES[edgeIndex];
-  const hex = VERTEX_TO_HEXES[a].find(h => VERTEX_TO_HEXES[b].includes(h));
-  const mx = (VERTICES[a].x + VERTICES[b].x) / 2, my = (VERTICES[a].y + VERTICES[b].y) / 2;
-  const nx = mx - HEX_CENTERS[hex].cx, ny = my - HEX_CENTERS[hex].cy, nl = Math.hypot(nx, ny);
-  return { mx, my, nx: nx / nl, ny: ny / nl };
+  return outward(...EDGES[edgeIndex]);
 }
 
-// A port slot on any coastal edge: its two vertices and a label position out to sea.
+// A port slot on any coastal edge: its two vertices and where its ship lies.
 export function portSlot(edgeIndex) {
-  const { mx, my, nx, ny } = coastalNormal(edgeIndex);
-  return { vertices: [...EDGES[edgeIndex]], x: Math.round(mx + nx * 0.9 * SIZE), y: Math.round(my + ny * 0.9 * SIZE) };
+  return { vertices: [...EDGES[edgeIndex]], ...dock(EDGES[edgeIndex]) };
 }
 
 // Coastal edges in order around the board (clockwise from the left), for

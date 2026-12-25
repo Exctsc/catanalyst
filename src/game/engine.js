@@ -144,7 +144,10 @@ export function bankTradePlan(state, give, get) {
   if (types.length !== 1) return types.length ? 'give one kind of card at a time' : 'pick the cards you give';
   const [res] = types;
   const rate = A.portRate(state, player, res);
-  if (give[res] % rate) return `it wants ${rate} ${res} for 1 card. Add ${rate - (give[res] % rate)} more ${res}`;
+  if (give[res] % rate) {
+    const more = rate - (give[res] % rate), have = state.players[player].resources[res];
+    return `it wants ${rate} ${res} for 1 card. ${give[res] + more > have ? `You have ${have}` : `Add ${more} more ${res}`}`;
+  }
   if (wanted.length === 0) return 'now pick what you get';
   if (give[res] / rate !== wanted.length) return `${give[res]} ${res} buys ${give[res] / rate} card${give[res] / rate === 1 ? '' : 's'}`;
   if (wanted.includes(res)) return 'pick a different resource to get';

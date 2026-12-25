@@ -1,7 +1,8 @@
 // Moments worth another look: facts about a finished game that help a player
 // find the turn that cost it.
 import { replay, newGame, applyAction, legalSpots, dispatch } from '../src/game/engine.js';
-import { keyMoments } from '../src/game/moments.js';
+import { keyMoments, worthALook, canGetUnder, couldBuild } from '../src/game/moments.js';
+import { VERTEX_ADJACENCY } from '../src/game/gameRules.js';
 import { playGame } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -54,7 +55,7 @@ game = run(setUp([7], give(0, { wood: 9 })), [roll, { type: 'discard', player: 0
 check('a 7 before your first turn was over: the roll itself', momentsOf(game).length === 1 && game.actions[momentsOf(game)[0].index].type === 'roll');
 
 // Whole games: every moment is true, in order, and Longest Road is in there.
-let traded = 0, honest = true, inOrder = true, roads = 0, armies = 0, count = 0, lostTotal = 0, lostSeen = 0;
+let taken = true, later = 0, traded = 0, honest = true, inOrder = true, roads = 0, armies = 0, count = 0, lostTotal = 0, lostSeen = 0;
 for (let seed = 1; seed <= 12; seed++) {
   const g = playGame({ seed, diceMode: 'balanced' }), { states } = replay(g.options, g.actions), list = keyMoments(states, g.actions);
   inOrder &&= list.every((m, i) => i === 0 || m.index >= list[i - 1].index);
@@ -67,6 +68,12 @@ for (let seed = 1; seed <= 12; seed++) {
       honest &&= g.actions[m.index].type === 'endTurn' && s.currentPlayerIndex === m.player && legalSpots(paid, kind).length > 0;
       if (trades.length) traded++;
     }
+    // Who took it, and on which turn: often a later one than the turn they could still do something.
+    for (const k of m.kinds) if (k.kind === 'road' || k.kind === 'army') {
+      const holder = { road: 'longestRoad', army: 'largestArmy' }[k.kind], i = states.findIndex((s, n) => n > m.index && states[n - 1][holder] === m.player && s[holder] !== m.player);
+      taken &&= k.to === states[i][holder] && k.on === states[i - 1].turn && k.on >= m.turn;
+      if (k.on > m.turn) later++;
+    }
     roads += m.kinds.filter(k => k.kind === 'road').length; armies += m.kinds.filter(k => k.kind === 'army').length;
     lostSeen += m.kinds.filter(k => k.kind === 'discard').reduce((n, k) => n + k.n, 0);
   }
@@ -76,6 +83,7 @@ for (let seed = 1; seed <= 12; seed++) {
 }
 check(`whole games: each of ${count} moments is true`, honest && count > 0);
 check(`whole games: some were one or two bank trades away (${traded})`, traded > 0);
+check(`whole games: who took Longest Road or Largest Army, and when (${later} on a later turn)`, taken && later > 0);
 check('whole games: in the order they happened', inOrder);
 // A card that came in between the end of the turn and the 7 counts: 7 take three, 9 take four.
 {
@@ -119,7 +127,23 @@ check(`whole games: losing Longest Road (${roads}) and Largest Army (${armies})`
   const seven = g => { const s = run(g, [roll]); return only(momentsOf(run(s, [{ type: 'discard', player: 0, cards: hand({ sheep: 4 }) }])), 0).find(m => m.kinds.some(k => k.kind === 'discard')); };
   check('a rename does not move a loss to another turn', seven(plain).index === seven(named).index);
 }
+// Where a build that was possible could have stood.
+{
+  const { state } = run(setUp([12]), [roll]), me = state.players[0], houses = me.settlements.map(s => s.intersectionIndex).toSorted((a, b) => a - b);
+  check('a city goes on one of their own settlements', JSON.stringify(couldBuild(state, 0, 'city').map(s => s.vertex).toSorted((a, b) => a - b)) === JSON.stringify(houses));
+  check('whatever they hold, and whoever is to move', me.resources.ore < 3 && couldBuild({ ...state, currentPlayerIndex: 1 }, 0, 'city').length === houses.length);
+  check('a settlement never next to another', couldBuild(state, 0, 'settlement').every(({ vertex }) => !VERTEX_ADJACENCY[vertex].some(v => state.players.some(p => p.settlements.some(s => s.intersectionIndex === v)))));
+}
 check('a game in its setup has none', keyMoments(replay(newGame({ seed: 1 }).options, []).states, []).length === 0);
+
+// Which lost hands were a mistake.
+{
+  const lost = (n, ...more) => { const g = run(setUp([12, 7], give(0, n)), [roll, end, roll, ...more]); return worthALook(momentsOf(g), replay(g.options, g.actions).states).flatMap(m => m.kinds.filter(k => k.kind === 'discard')); };
+  check('kept nine wood that a trade would have cut to six: worth a look', lost({ wood: 9 }, { type: 'discard', player: 0, cards: hand({ wood: 4 }) }).length === 1);
+  check('nine cards and nothing to do with them: nobody\'s mistake', lost({ wood: 3, sheep: 3, brick: 0, ore: 3 }, { type: 'discard', player: 0, cards: hand({ wood: 3, sheep: 1 }) }).length === 0);
+  const g = run(setUp([12, 7], give(0, { wood: 12 })), [roll]);
+  check('twelve wood come down to three', canGetUnder(g.state, 0) === true);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
