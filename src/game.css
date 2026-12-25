@@ -562,11 +562,10 @@ span.g-log-turn { margin-left: auto; color: var(--g-text-dim); font-size: 16px; 
 /* The moving sea keeps to the board, whatever the room around it. */
 /* Until they part they are one island. */
 .g-hero-dice .g-die { --half: 29px; width: 58px; height: 58px; }
-.g-hero-dice .g-die::before { left: 4px; top: 44px; width: 70px; height: 24px; }
 .g-hero-dice .g-dice-total { display: none; }
-.g-hero-press { display: block; width: max-content; margin: 14px auto 0; padding: 4px 18px 7px; border-radius: 18px; background: #fff7e2; color: #17242c; font-size: 20px; font-weight: 800; line-height: 1.15; }
+.g-hero-press { display: block; width: max-content; margin: 28px auto 0; padding: 4px 18px 7px; border-radius: 18px; background: #fff7e2; color: #17242c; font-size: 20px; font-weight: 800; line-height: 1.15; }
 .g-hero-dice:hover .g-hero-press { background: #ffd873; }
-.g-hero-dice:hover .g-tilt { transform: rotateX(-30deg) rotateY(30deg); }
+@media (hover: hover) { .g-hero-dice:hover .g-tilt { transform: rotateX(var(--high)) rotateY(calc(var(--round) * 1.7)); } }
 .g-tilt { transition: transform 0.25s; }
 .g-home-card { width: 100%; max-width: 1400px; margin: 0 auto; padding: 44px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 48px; font-size: 19px; }
 .g-home-part { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 24px; }
@@ -1359,16 +1358,19 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-dice-spot { position: absolute; left: 22px; bottom: 20px; z-index: 3; pointer-events: none; }
 .g-dice { display: flex; align-items: center; gap: 24px; font-size: 20px; font-weight: 700; perspective: 700px; }
 .g-die { --half: 23px; position: relative; width: 46px; height: 46px; transform-style: preserve-3d; }
-.g-die::before { content: ''; position: absolute; left: 1px; top: 33px; width: 58px; height: 21px; border-radius: 50%; background: radial-gradient(closest-side, rgba(3, 14, 22, 0.6), rgba(3, 14, 22, 0)); }
+/* Its shadow lies under it, a little to the right, and is as big as the die. */
+.g-die::before { content: ''; position: absolute; left: calc(var(--half) * -0.1); top: calc(var(--half) * 0.55); width: calc(var(--half) * 3); height: calc(var(--half) * 2.6); border-radius: 50%; background: radial-gradient(closest-side, rgba(3, 14, 22, 0.75) 55%, rgba(3, 14, 22, 0)); transform: translateZ(calc(var(--half) * -2)); }
 .g-cube { position: absolute; inset: 0; transform-style: preserve-3d; }
-/* Seen a little from above, so that they lie there as cubes. */
-.g-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(18deg); }
-.g-die-place + .g-die-place .g-tilt { transform: rotateX(-20deg) rotateY(-14deg) rotateZ(-3deg); }
+/* Seen from well above, so that the top, which is what was rolled, is the face you read. */
+.g-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--high)) rotateY(var(--round)); }
 .g-die-place { position: relative; display: block; }
 .g-die-place + .g-die-place { transform: translateY(5px); }
 .g-die { display: block; }
 .g-splash { position: absolute; left: 50%; top: 82%; width: 150px; height: 62px; margin: -31px 0 0 -75px; border: 4px solid #dff3ee; border-radius: 50%; opacity: 0; }
-.g-face { position: absolute; inset: 0; border-radius: 9px; background: linear-gradient(135deg, #fffdf6, #efe3c8); box-shadow: inset 0 0 0 1.5px #cdb88e, inset -3px -4px 6px rgba(120, 90, 40, 0.28); backface-visibility: hidden; }
+.g-face { position: absolute; inset: 0; border-radius: 9px; background: #d9c69c; box-shadow: inset 0 0 0 1.5px #b89f6c; backface-visibility: hidden; }
+/* The light falls on the top. */
+.g-face-up { background: #fffdf6; box-shadow: inset 0 0 0 1.5px #dccba4; }
+.g-face:not(.g-face-up) svg { opacity: 0.6; }
 .g-face svg { display: block; width: 100%; height: 100%; }
 .g-dice-total { margin-left: 3px; font-size: 48px; font-weight: 900; line-height: 1; color: #fff7e2; text-shadow: 0 2px 0 rgba(3, 14, 22, 0.55), 0 0 14px rgba(3, 14, 22, 0.5); }
 .g-dice-seven .g-dice-total { color: #ff8a6b; }
@@ -1427,7 +1429,6 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-dice-spot { left: 14px; bottom: 12px; }
   .g-dice-spot .g-dice { gap: 10px; }
   .g-dice-spot .g-die { --half: 12.5px; width: 25px; height: 25px; }
-  .g-dice-spot .g-die::before { top: 18px; width: 32px; height: 12px; }
   .g-dice-spot .g-face { border-radius: 5px; }
   .g-dice-spot .g-dice-total { font-size: 29px; }
   .g-time { gap: 10px; padding: 0 12px; box-sizing: border-box; }
@@ -1463,7 +1464,6 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   /* One island at a time, and the two names as switches between them. */
   .g-hero-dice .g-dice { gap: 16px; }
   .g-hero-dice .g-die { --half: 19px; width: 38px; height: 38px; }
-  .g-hero-dice .g-die::before { top: 28px; width: 48px; height: 17px; }
   .g-home-card { gap: 40px; padding: 32px 16px; }
   .g-home-part h2 { font-size: 30px; }
   .g-home-set, .g-home-more { grid-template-columns: 1fr; }
@@ -1631,7 +1631,6 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-twin-count b { font-size: 17px; }
   .g-twin-seam .g-dice { flex-wrap: wrap; justify-content: center; gap: 6px; width: 62px; }
   .g-twin-seam .g-die { --half: 13px; width: 26px; height: 26px; }
-  .g-twin-seam .g-die::before { top: 19px; width: 33px; height: 12px; }
   .g-twin-seam .g-dice-total { margin: 0; font-size: 26px; line-height: 1; }
   .g-compare .g-twin:not(.g-twin-parted) .g-twin-seam { transform: translateY(24vh); }
   .g-compare .g-pile { display: none; }

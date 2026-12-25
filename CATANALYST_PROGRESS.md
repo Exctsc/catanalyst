@@ -60,6 +60,8 @@
   aloud (tested); `HexBoard` gathers the places from whatever can be pressed at that moment.
 - Keep `:has()` off `:root` and off anything that wraps the board: it made every step of a replay restyle the whole page.
 - `Dice.jsx` CSS cubes, thrown in from the right and in sight from the first frame; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx`
+- `die.js` is how a die lies: the face on top is what was rolled, as with real dice, and you look down on it from 60 degrees. The top is bright, the sides darker (tests/die.test.mjs).
+- `docs/art-directions/` holds five art directions for Tony to pick from, drawn in code (`src/`). The app's own art stays as it is until Tony has picked.
   the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`). A sign on the sea says
   the turn and what was just done, or why the pin under the mouse is there; a pin rings the places where that build was possible (`couldBuild` in `game/moments.js`). That sign is always about
   the board as it stands: what the mouse is over on the strip gets a tag of its own right there; "Try another move here" stands at its end. Points read the same there and in the list.
