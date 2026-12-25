@@ -3,11 +3,11 @@
 // its pixels are `naturalWidth` wide), each hex is sampled on a ring between
 // the number token and the corners, and the median colour is matched to the
 // nearest reference colour. Numbers and ports are left to the user.
-import { HEX_CENTERS, SIZE, VERTICES, COASTAL_EDGES, coastalNormal, portSlot } from './gameRules.js';
+import { HEX_CENTERS, SIZE, VERTICES, EDGES, COASTAL_EDGES, COAST_RING, STANDARD_PORT_COUNTS, coastalNormal, portSlot } from './gameRules.js';
 
 // Reference colours per terrain: this app's palette plus typical online-board
 // shades. ponytail: nearest-colour matching, extend these lists if a theme misreads.
-const REFERENCE = {
+export const REFERENCE = {
   hills: ['#C1440E', '#C8642C', '#B5532F', '#D2691E'],
   forest: ['#228B22', '#1F6B33', '#2E7D32', '#3B6E2A'],
   pasture: ['#90EE90', '#8CC63F', '#9CCC65', '#A5D46A'],
@@ -125,7 +125,7 @@ export function toImagePixel(point, placement, naturalWidth) {
 // Number tokens. A token is a pale patch (white square, cream disc) holding
 // dark or red "ink": the number above a row of pips. Reading it needs no OCR:
 //   pips 1 → 2/12, 2 → 3/11, 3 → 4/10, 4 → 5/9, 5 → 6/8
-//   two digits → 10/11/12; a closed loop splits 9 from 5; two loops make an 8.
+//   two digits → 10/11/12; 8 and 9 are closed at the upper right, 5 and 6 open there.
 // ---------------------------------------------------------------------------
 
 const luma = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
@@ -194,6 +194,20 @@ function pipsIn(mark, at) {
   return pips > 1 ? pips : Math.round((mark.w - mark.h) / (1.25 * mark.h)) + 1;
 }
 
+// How much a digit closes at its upper right, against its upper left: about 1 for the ring
+// of an 8 or 9, about 0 for the opening of a 6 or 5. It holds where blur has filled the loops.
+const HALF = 0.7;
+function closedAbove(mark, at) {
+  const light = [], side = [[], []];
+  for (let y = mark.y0; y <= mark.y1; y++) for (let x = mark.x0; x <= mark.x1; x++) light.push(luma(at(x, y)));
+  const paper = 245, ink = Math.min(...light);
+  for (let t = 0.24; t <= 0.42; t += 0.03) {
+    const y = Math.round(mark.y0 + t * (mark.h - 1)), dark = Array.from({ length: mark.w }, (_, i) => (paper - luma(at(mark.x0 + i, y))) / (paper - ink)), half = mark.w / 2;
+    side[0].push(Math.max(...dark.slice(0, Math.floor(half)))); side[1].push(Math.max(...dark.slice(Math.ceil(half))));
+  }
+  return Math.min(...side[1]) / Math.max(...side[0]);
+}
+
 // The picture `f` times as large, blending neighbouring pixels.
 function enlarged(getPixel, f) {
   return (X, Y) => {
@@ -226,11 +240,12 @@ export function readToken(getPixel, cx, cy, reach) {
   }
 
   const isRed = c => c && c[0] - Math.max(c[1], c[2]) > 60;
-  // A red mark with a loop in it is a 6 or 8, even if its dots ran into the rim.
+  // A red mark with a loop in it is a 6 or 8, even if its dots ran into the rim. Blur can
+  // fill the loops, but a digit is still tall and never as solid as a house.
   const isRedDigit = (m, bw, comp) => {
     if (!m || m.h < 0.25 * comp.h) return false;
     const own = new Set(m.cells), red = m.cells.filter(i => isRed(px[(comp.y0 + ((i / bw) | 0)) * w + comp.x0 + (i % bw)])).length;
-    return red / m.cells.length > 0.3 && holes(i => own.has(i), bw, m).hole.some(Boolean);
+    return red / m.cells.length > 0.3 && ((m.h > 1.15 * m.w && m.cells.length < 0.88 * m.w * m.h) || holes(i => own.has(i), bw, m).hole.some(Boolean));
   };
 
   // The token is the pale patch with the most separate ink marks inside it.
@@ -255,39 +270,65 @@ export function readToken(getPixel, cx, cy, reach) {
   if (!digitMarks.length) return null;
   const pips = pipMarks.reduce((n, m) => n + pipsIn(m, (x, y) => px[(comp.y0 + y) * w + comp.x0 + x]), 0);
 
+  // How long the row of pips is from the first middle to the last, against the look around.
+  const row = pipMarks.length ? (Math.max(...pipMarks.map(m => m.x1)) - Math.min(...pipMarks.map(m => m.x0)) + 1 - median(pipMarks.map(m => m.h))) / reach : null;
+
+  // Red ink (6 and 8): a good share of the digit's pixels clearly red. Edge
+  // pixels blend with the paper, so this is a share, not an average.
+  const redIn = m => m.cells.filter(i => isRed(px[(comp.y0 + ((i / bw) | 0)) * w + comp.x0 + (i % bw)])).length;
+  const red = digitMarks.reduce((sum, m) => sum + redIn(m), 0) / digitMarks.reduce((sum, m) => sum + m.cells.length, 0) > 0.3;
+  // Red numbers have one digit: whatever else is there leans on the token.
+  const own = red ? [digitMarks.reduce((a, m) => (redIn(m) > redIn(a) ? m : a))] : digitMarks;
+
   // Digits: separate marks, or one wide mark when they touch.
-  const dx0 = Math.min(...digitMarks.map(m => m.x0)), dx1 = Math.max(...digitMarks.map(m => m.x1));
-  const dy0 = Math.min(...digitMarks.map(m => m.y0)), dy1 = Math.max(...digitMarks.map(m => m.y1));
-  const digits = digitMarks.length >= 2 || (dx1 - dx0 + 1) / (dy1 - dy0 + 1) > 0.95 ? 2 : 1;
+  const dx0 = Math.min(...own.map(m => m.x0)), dx1 = Math.max(...own.map(m => m.x1));
+  const dy0 = Math.min(...own.map(m => m.y0)), dy1 = Math.max(...own.map(m => m.y1));
+  const digits = !red && (own.length >= 2 || (dx1 - dx0 + 1) / (dy1 - dy0 + 1) > 0.95) ? 2 : 1;
 
   // Loops inside a single digit: pale counters enclosed by its ink.
   let loops = 0;
   if (digits === 1) {
-    const d = digitMarks[0];
-    const inDigit = new Set(d.cells);
-    const { hole: counters, bw: cw, bh: ch } = holes(i => inDigit.has(i), bw, d);
+    const inDigit = new Set(own[0].cells);
+    const { hole: counters, bw: cw, bh: ch } = holes(i => inDigit.has(i), bw, own[0]);
     loops = components(counters, cw, ch).comps.filter(c => c.cells.length >= 2).length;
   }
+  const closed = digits === 1 ? closedAbove(own[0], (x, y) => px[(comp.y0 + y) * w + comp.x0 + x]) : 0;
 
-  // Red ink (6 and 8): a good share of the digit's pixels clearly red. Edge
-  // pixels blend with the paper, so this is a share, not an average.
-  let reddish = 0, n = 0;
-  for (const d of digitMarks) for (const i of d.cells) {
-    const c = px[(comp.y0 + ((i / bw) | 0)) * w + comp.x0 + (i % bw)];
-    if (!c) continue;
-    n++;
-    if (isRed(c)) reddish++;
-  }
-  const red = n > 0 && reddish / n > 0.3;
+  const token = { pips, digits, loops, red, closed, row };
+  return { number: numberOf(token), ...token };
+}
 
-  let number = null;
+function numberOf({ pips, digits, red, closed }) {
   const p = red ? 5 : pips;
-  if (p === 1) number = digits === 2 ? 12 : 2;
-  else if (p === 2) number = digits === 2 ? 11 : 3;
-  else if (p === 3) number = digits === 2 ? 10 : 4;
-  else if (p === 4) number = loops >= 1 ? 9 : 5;
-  else if (p === 5) number = loops >= 2 ? 8 : 6;
-  return { number, pips, digits, loops, red };
+  if (p === 1) return digits === 2 ? 12 : 2;
+  if (p === 2) return digits === 2 ? 11 : 3;
+  if (p === 3) return digits === 2 ? 10 : 4;
+  if (p === 4) return closed > HALF ? 9 : 5;
+  if (p === 5) return closed > HALF ? 8 : 6;
+  return null;
+}
+
+// Blurred pips run together, but a row of five is still twice as long as a row of three. The
+// distance between two pips that fits the rows of the whole board best, or null.
+function pitchOf(rows) {
+  if (rows.length < 6) return null;
+  let best = null;
+  for (let p = 0.04; p < 0.3; p += 0.001) {
+    const off = rows.reduce((sum, x) => sum + (x > 4.4 * p ? 0.25 : Math.min(0.25, (x / p - Math.round(x / p)) ** 2)), 0) / rows.length;
+    if (!best || off < best.off) best = { p, off };
+  }
+  return best.off < 0.04 ? best.p : null;
+}
+
+// The tokens with their pips counted by that distance.
+function countedTogether(tokens) {
+  const pitch = pitchOf(tokens.flatMap(t => (t && t.row != null ? [t.row] : [])));
+  if (!pitch) return tokens;
+  return tokens.map(t => {
+    if (!t || t.row == null || t.row > 4.4 * pitch) return t;
+    const pips = Math.max(0, Math.round(t.row / pitch)) + 1, token = { ...t, pips, uneven: !t.red && Math.abs(t.row / pitch + 1 - pips) > 0.3 };
+    return pips === t.pips ? token : { ...token, number: numberOf(token) };
+  });
 }
 
 const NUMBERS = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
@@ -298,14 +339,16 @@ function misfit(token, n, redUsed) {
   const digits = n > 9 ? 2 : 1, red = n === 6 || n === 8;
   let cost = 2.5 * (token.digits !== digits) + 3 * (redUsed && token.red !== red);
   if (!token.red) cost += Math.abs(token.pips - (6 - Math.abs(7 - n)));
-  if (digits === 1 && n !== 4) cost += Math.abs(token.loops - ({ 6: 1, 8: 2, 9: 1 }[n] ?? 0)); // a 4 is drawn open or closed
+  if (token.closed !== undefined && [5, 6, 8, 9].includes(n)) cost += 2 * Math.max(0, n > 7 ? HALF + 0.1 - token.closed : token.closed - HALF + 0.1);
+  else if (digits === 1 && n !== 4) cost += Math.abs(token.loops - ({ 6: 1, 8: 2, 9: 1 }[n] ?? 0)); // a 4 is drawn open or closed
   return cost;
 }
 
 // The numbers of a whole board from its token readings (null for none), using
 // what a real one has: 6 and 8 in red, one 2, one 12 and two of each other.
 // Returns { numbers, unsure }: `unsure` lists the hexes a player should check.
-export function settleNumbers(tokens) {
+export function settleNumbers(read) {
+  const tokens = countedTogether(read);
   const redUsed = tokens.some(t => t?.red);
   const count = (list, n) => list.filter(x => x === n).length;
   const cost = tokens.map(t => t && Object.fromEntries(NUMBERS.map(n => [n, misfit(t, n, redUsed)])));
@@ -314,7 +357,8 @@ export function settleNumbers(tokens) {
   const own = redUsed ? alone : tokens.map(t => t?.number ?? null);
   const tooMany = NUMBERS.filter(n => count(own, n) > copiesOf(n));
   const extra = tooMany.reduce((sum, n) => sum + count(own, n) - copiesOf(n), 0);
-  const doubtful = own.flatMap((n, h) => (tooMany.includes(n) ? [h] : []));
+  const between = t => t.digits === 1 && t.closed > 0.5 && t.closed < 0.8; // open or closed: hard to say
+  const doubtful = own.flatMap((n, h) => (tooMany.includes(n) || tokens[h]?.uneven || ([5, 6, 8, 9].includes(n) && between(tokens[h])) ? [h] : []));
   if (!extra || extra > 4) return { numbers: own, unsure: doubtful }; // fine, or a board with numbers of its own
 
   // Share the 18 tokens out so that all of them together fit best.
@@ -435,11 +479,13 @@ export function iconDistance(f, type) {
 
 const SINGLES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
 
-// Types for a set of sail features. With exactly 9 ships, use the standard
-// harbour set (4 generic + one of each resource) and pick the assignment with
-// the smallest total distance; otherwise each ship takes its nearest type.
+// Types for a set of sail features, from the standard harbour set (4 generic + one of
+// each resource): the assignment with the smallest total distance. Where some of the 9
+// ships are not in the picture, as many resources may be missing. An unreadable sail
+// among them, or more than 9: each ship takes its nearest type.
 export function assignPortTypes(features) {
-  if (features.length !== 9 || features.some(f => !f)) {
+  const missing = 9 - features.length;
+  if (missing < 0 || features.some(f => !f)) {
     return features.map(f => (f ? Object.keys(ICON_PROFILES).reduce((a, b) => (iconDistance(f, b) < iconDistance(f, a) ? b : a)) : 'generic'));
   }
   const cost = features.map(f => Object.fromEntries(Object.keys(ICON_PROFILES).map(t => [t, iconDistance(f, t)])));
@@ -447,11 +493,13 @@ export function assignPortTypes(features) {
   const pick = (k, chosen, total) => {
     if (total >= bestCost) return;
     if (k === SINGLES.length) {
+      if (features.length - chosen.filter(i => i !== null).length > STANDARD_PORT_COUNTS.generic) return;
       const all = total + cost.reduce((t, c, i) => t + (chosen.includes(i) ? 0 : c.generic), 0);
       if (all < bestCost) { bestCost = all; best = [...chosen]; }
       return;
     }
-    for (let i = 0; i < 9; i++) if (!chosen.includes(i)) pick(k + 1, [...chosen, i], total + cost[i][SINGLES[k]]);
+    for (let i = 0; i < features.length; i++) if (!chosen.includes(i)) pick(k + 1, [...chosen, i], total + cost[i][SINGLES[k]]);
+    if (chosen.filter(i => i === null).length < missing) pick(k + 1, [...chosen, null], total);
   };
   pick(0, [], 0);
   return features.map((_, i) => (best.includes(i) ? SINGLES[best.indexOf(i)] : 'generic'));
@@ -496,17 +544,36 @@ export function findShips(getPixel, placement, naturalWidth) {
     }
     if (!best) continue;
     portSlot(best.edge).vertices.forEach(v => taken.add(v));
-    ships.push({ edge: best.edge, x: c.x, y: c.y, features: sailFeatures(getPixel, c.x, c.y, 0.75 * SIZE * k) });
+    const reach = 0.45 * SIZE * k, cut = [[-reach, 0], [reach, 0], [0, -reach], [0, reach]].some(([x, y]) => getPixel(Math.round(c.x + x), Math.round(c.y + y)) === null);
+    ships.push({ edge: best.edge, x: c.x, y: c.y, docks: best.docks, cut, features: sailFeatures(getPixel, c.x, c.y, 0.75 * SIZE * k) });
   }
   return ships;
 }
 
-// The board's 9 ports from an aligned screenshot, and which of them to check, or
-// null if 9 ships weren't found.
+// A board has 9 ports. The ones that were seen stay; `guessed` are the ones made up to
+// go with them: as far from the others as they can be, of the kinds that are left.
+export function fillPorts(seen) {
+  const ports = [...seen], kinds = Object.entries(STANDARD_PORT_COUNTS).flatMap(([type, n]) => Array(Math.max(0, n - seen.filter(p => p.type === type).length)).fill(type));
+  const where = p => COAST_RING.findIndex(e => p.vertices.every(v => EDGES[e].includes(v)));
+  while (ports.length < 9) {
+    const taken = new Set(ports.flatMap(p => p.vertices)), at = ports.map(where);
+    const room = COAST_RING.map((edge, i) => ({ edge, room: Math.min(99, ...at.map(j => { const d = Math.abs(i - j); return Math.min(d, COAST_RING.length - d); })) })).filter(({ edge }) => !EDGES[edge].some(v => taken.has(v)));
+    if (!room.length) break;
+    const { edge } = room.reduce((a, b) => (b.room > a.room ? b : a));
+    ports.push({ ...portSlot(edge), type: kinds.shift() ?? 'generic' });
+  }
+  return { ports, guessed: ports.map((_, i) => i).slice(seen.length) };
+}
+
+// The board's 9 ports from an aligned screenshot, which of them to check and which are
+// made up because the picture does not show them; null if hardly any ship was found.
+const DOCKED = 0.9; // two docks half seen: a ship, and not some other white thing
 export function readPorts(getPixel, placement, naturalWidth) {
-  const ships = findShips(getPixel, placement, naturalWidth);
-  if (ships.length !== 9) return null;
+  const found = findShips(getPixel, placement, naturalWidth), ships = found.length === 9 ? found : found.filter(s => s.docks > DOCKED);
+  if (ships.length < 3) return null;
   const features = ships.map(s => s.features), types = assignPortTypes(features);
-  return { ports: ships.map((s, i) => ({ ...portSlot(s.edge), type: types[i] })), unsure: unsurePorts(features, types) };
+  const { ports, guessed } = fillPorts(ships.map((s, i) => ({ ...portSlot(s.edge), type: types[i] })));
+  const cut = ships.flatMap((s, i) => (s.cut ? [i] : []));
+  return { ports, guessed, unsure: [...new Set([...unsurePorts(features, types), ...cut, ...guessed])].sort((a, b) => a - b) };
 }
 export const detectPorts = (...args) => readPorts(...args)?.ports ?? null;

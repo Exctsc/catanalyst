@@ -1,55 +1,13 @@
 import { readToken, detectNumbers, settleNumbers } from '../src/game/boardImage.js';
 import { HEX_CENTERS, SIZE, DEFAULT_BOARD } from '../src/game/gameRules.js';
 import { W, X, Y, SCALE, PHOTO } from './token-photo.mjs';
+import { scene, PIPS, GREEN, PAPER, DARK, RED } from './drawings.mjs';
 import { inflateRawSync } from 'node:zlib';
 
 let pass = 0, fail = 0;
 function check(name, cond) {
   cond ? pass++ : fail++;
   console.log(`${cond ? 'PASS' : 'FAIL'}: ${name}`);
-}
-
-// A 5x7 seven-segment style font with solid corners (real digits are drawn
-// joined). 0, 6 and 9 have one closed loop, 8 has two, 2/3/4/5 none.
-const GLYPH = {
-  0: ['#####', '#   #', '#   #', '#   #', '#   #', '#   #', '#####'],
-  1: ['  #  ', ' ##  ', '  #  ', '  #  ', '  #  ', '  #  ', ' ### '],
-  2: ['#####', '    #', '    #', '#####', '#    ', '#    ', '#####'],
-  3: ['#####', '    #', '    #', ' ####', '    #', '    #', '#####'],
-  4: ['#   #', '#   #', '#   #', '#####', '    #', '    #', '    #'],
-  5: ['#####', '#    ', '#    ', '#####', '    #', '    #', '#####'],
-  6: ['#####', '#    ', '#    ', '#####', '#   #', '#   #', '#####'],
-  8: ['#####', '#   #', '#   #', '#####', '#   #', '#   #', '#####'],
-  9: ['#####', '#   #', '#   #', '#####', '    #', '    #', '#####'],
-};
-const PIPS = n => 6 - Math.abs(7 - n);
-const GREEN = [70, 140, 60], PAPER = [245, 242, 232], DARK = [20, 50, 25], RED = [200, 30, 30];
-
-// Draw one token (and optional decoys) into a pixel function. The token is a
-// pale rounded square centred at (cx, cy+offset) like an online board's.
-function scene(n, { cell = 4, pitch = 9, pipR = 3, offset = 18, decoy = true, round = false } = {}) {
-  const ink = n === 6 || n === 8 ? RED : DARK;
-  const cx = 100, cy = 100, half = 34;
-  const tx = cx, ty = cy + offset;
-  const digits = String(n).split('');
-  const gw = 5 * cell, gap = cell, totalW = digits.length * gw + (digits.length - 1) * gap;
-  const gx0 = tx - totalW / 2, gy0 = ty - half + 8;
-  const pipY = gy0 + 7 * cell + 10, pipCount = PIPS(n);
-  const px0 = tx - ((pipCount - 1) * pitch) / 2;
-  return (x, y) => {
-    if (x < 0 || y < 0 || x >= 200 || y >= 200) return null;
-    // white "sheep" decoy above the token: pale, but with no marks inside
-    if (decoy && Math.hypot(x - cx, y - (cy - 40)) < 16) return Math.hypot(x - (cx + 14), y - (cy - 40)) < 6 ? DARK : PAPER;
-    const inToken = round ? Math.hypot(x - tx, y - ty) <= half : Math.abs(x - tx) <= half && Math.abs(y - ty) <= half;
-    if (!inToken) return GREEN;
-    for (let k = 0; k < pipCount; k++) if (Math.hypot(x - (px0 + k * pitch), y - pipY) <= pipR) return ink;
-    const gy = Math.floor((y - gy0) / cell);
-    for (let d = 0; d < digits.length; d++) {
-      const gx = Math.floor((x - (gx0 + d * (gw + gap))) / cell);
-      if (gy >= 0 && gy < 7 && gx >= 0 && gx < 5 && x >= gx0 + d * (gw + gap) && GLYPH[digits[d]][gy][gx] === '#') return ink;
-    }
-    return PAPER;
-  };
 }
 
 for (const n of [2, 3, 4, 5, 6, 8, 9, 10, 11, 12]) {
@@ -119,6 +77,30 @@ check('a board with its own numbers keeps them, with a mark', (() => {
 // In a squeezed picture the five dots of a 6 or 8 run into the rim.
 for (const n of [6, 8]) check(`reads a red ${n} without its dots`, readToken(scene(n, { pitch: 14, pipR: 8, decoy: false }), 100, 100, 90)?.number === n);
 check('a red house with a white edge is not a number', readToken((x, y) => (Math.abs(x - 100) < 26 && Math.abs(y - 100) < 26 ? RED : Math.abs(x - 100) < 30 && Math.abs(y - 100) < 30 ? PAPER : GREEN), 100, 100, 90) === null);
+// Blur fills the loops of a 6, 8 or 9; whether the upper right is open or closed still shows.
+{
+  const soft = (n, r) => { const s = scene(n, { decoy: false, offset: 0 }), seen = new Map(); return (x, y) => {
+    if (x < 0 || y < 0 || x >= 200 || y >= 200) return null;
+    const key = y * 200 + x;
+    if (!seen.has(key)) { const sum = [0, 0, 0]; let m = 0; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const c = s(x + a, y + b); if (c) { m++; c.forEach((v, i) => { sum[i] += v; }); } } seen.set(key, sum.map(v => v / m)); }
+    return seen.get(key);
+  }; };
+  const seen = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].map(n => readToken(soft(n, 4), 100, 100, 90)), got = settleNumbers(seen).numbers;
+  check(`reads a whole blurred set: the pips of all of them say how long a row of five is (${got.join()})`, got.join() === '2,3,4,5,6,8,9,10,11,12');
+}
+check('a row of pips between two counts is pointed out', (() => { const rows = full.map(n => token(n, { row: (PIPS(n) - 1) * 0.1 })); rows[6] = token(9, { row: 0.255 }); return settleNumbers(rows).unsure.includes(6); })());
+check('rows of pips are counted against each other', (() => { const rows = full.map(n => token(n, { row: (PIPS(n) - 1) * 0.1, pips: n === 6 || n === 8 ? 5 : 1 })); return settleNumbers(rows).numbers.join() === full.join() && settleNumbers(rows).unsure.length === 0; })());
+check('a 6 or 8 that is half open is pointed out', (() => { const r = settled({ 2: token(6, { closed: 0.68, loops: 1 }) }); return r.unsure.join() === '2'; })());
+check('and one that is clearly open is not', settled({ 2: token(6, { closed: 0.1, loops: 0 }) }).unsure.length === 0);
+// The same, blurred until the loops are gone; and with a robber leaning on the token.
+{
+  const plain = scene(6, { pitch: 14, pipR: 8, decoy: false }), filled = (x, y) => (x >= 94 && x < 106 && y >= 108 && y < 116 ? RED : plain(x, y));
+  const t = readToken(filled, 100, 100, 90);
+  check(`sees a red 6 without its loop and dots (${t?.number})`, t?.number === 6);
+  const robbed = n => { const s = scene(n, { offset: 0, decoy: false }); return (x, y) => (x > 45 && x < 68 && y > 68 && y < 130 ? (x > 52 && x < 60 && y > 80 && y < 120 ? DARK : PAPER) : s(x, y)); };
+  const got = [6, 8].map(n => readToken(robbed(n), 100, 100, 90)?.number);
+  check(`a pale robber against a red token is not a second digit (${got.join()})`, got.join() === '6,8');
+}
 // Small pictures are read enlarged.
 {
   const big = n => scene(n, { cell: 4, pitch: 9, pipR: 3 });
