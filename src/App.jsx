@@ -1,6 +1,7 @@
 import { useState, useEffect, useEffectEvent, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { newGame, applyAction } from './game/engine'
+import { FORMATS } from './game/format'
 import { pieceEdits } from './game/pieceImage'
 import { whatIf, freshBranch } from './game/whatif'
 import { createRng, randomSeed } from './game/rng'
@@ -169,10 +170,10 @@ export default function App() {
   // `editing` opens the new game in the position editor, with the pieces that were found
   // in a `picture` of it on the board and the picture itself under it.
   const [editFirst, setEditFirst] = useState(null) // { id, picture } of a game to open that way
-  function startGame({ board, diceMode, diceQueue, twist, editing = false, picture = null }) {
-    const title = { pips: 'Flip the pips', hexes: 'Flip the hexes' }[twist] ?? 'Game'
-    const bare = newGame({ seed: randomSeed(), board, diceMode, diceQueue, ...(twist ? { twist } : {}) })
-    const game = picture ? pieceEdits(picture, picture.order).reduce((g, edit) => applyAction(g, { type: 'sandbox', edit }), bare) : bare
+  function startGame({ board, diceMode, diceQueue, twist, format = 'four', editing = false, picture = null }) {
+    const title = { pips: 'Flip the pips', hexes: 'Flip the hexes' }[twist] ?? (format === 'duel' ? '1v1' : 'Game')
+    const bare = newGame({ seed: randomSeed(), board, diceMode, diceQueue, ...(twist ? { twist } : {}), ...(format !== 'four' ? { format } : {}) })
+    const game = picture ? pieceEdits(picture, picture.order.slice(0, FORMATS[format].players)).reduce((g, edit) => applyAction(g, { type: 'sandbox', edit }), bare) : bare
     const id = addGame(`${title} · ${stamp()}`, game)
     setEditFirst(editing ? { id, picture } : null)
   }

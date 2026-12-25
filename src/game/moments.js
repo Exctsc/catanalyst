@@ -2,6 +2,7 @@
 // only, no verdict: what a player could have built and did not, and what they lost.
 import { legalSpots, dispatch, BUILD_COSTS } from './engine.js';
 import { portRate } from './gameActions.js';
+import { formatOf } from './format.js';
 
 const total = cards => Object.values(cards).reduce((a, b) => a + b, 0);
 const canPay = (player, cost) => Object.entries(cost).every(([r, n]) => player.resources[r] >= n);
@@ -28,12 +29,12 @@ export function couldBuild(state, player, build) {
   return legalSpots(able, build).map(vertex => ({ vertex }));
 }
 
-// Whether they could have got down to seven cards that turn, by building or trading with the bank.
+// Whether they could have got down to a hand that a 7 leaves alone that turn, by building or trading with the bank.
 export function canGetUnder(state, player) {
-  const seen = new Set();
+  const seen = new Set(), { hand: most } = formatOf(state);
   const go = s => {
     const p = s.players[player], hand = p.resources, key = Object.values(hand).join();
-    if (total(hand) <= 7 || s.winner !== null) return true;
+    if (total(hand) <= most || s.winner !== null) return true;
     if (seen.has(key)) return false;
     seen.add(key);
     const next = [
@@ -47,10 +48,10 @@ export function canGetUnder(state, player) {
   return go(state);
 }
 
-// The moments worth a player's time: a lost hand only if they kept more than seven cards though they
-// could have got down to that. Eight cards that came after their turn were nobody's mistake.
+// The moments worth a player's time: a lost hand only if they kept too many cards though they could
+// have got under that. Cards that came after their turn were nobody's mistake.
 export const worthALook = (moments, states) => moments.flatMap(m => {
-  const kinds = m.kinds.filter(k => k.kind !== 'discard' || (k.held > 7 && canGetUnder(states[m.index], m.player)));
+  const kinds = m.kinds.filter(k => k.kind !== 'discard' || (k.held > formatOf(states[m.index]).hand && canGetUnder(states[m.index], m.player)));
   return kinds.length ? [{ ...m, kinds }] : [];
 });
 

@@ -1,7 +1,6 @@
 // The replay's strip, the part of the board shown for a line, and the drawn land.
 import { replay, replayStops, playerTurns, applyAction } from '../src/game/engine.js';
 import { race, stretches, rest, milestones, forkSigns, together } from '../src/game/timeline.js';
-import { landscape } from '../src/components/land.js';
 import { vpCardCount } from '../src/game/gameActions.js';
 import { whatIf, compareLines } from '../src/game/whatif.js';
 import { playGame, chooseAction } from './bot.mjs';
@@ -65,11 +64,6 @@ check('every kind of move rests long enough to be seen, and none too long', ['ro
 const pins = [3, 4, 9, 11, 13, 40].map((stop, i) => ({ stop, id: i })), ids = apart => together(pins, apart).map(g => g.map(p => p.id).join(''));
 check('pins closer than that go together, measured from the first of them', ids(3).join() === '01,23,4,5');
 check('none are lost, and far apart each keeps its own', ids(0.5).join() === '0,1,2,3,4,5' && together([], 3).length === 0);
-
-// The same tile looks the same every time, and two tiles of a kind are not twins.
-const kinds = ['forest', 'fields', 'hills', 'pasture', 'mountains', 'desert'];
-check('a tile is drawn the same every time', kinds.every(k => JSON.stringify(landscape(k, 7)) === JSON.stringify(landscape(k, 7))));
-check('every kind of land has its own drawing', new Set(kinds.map(k => JSON.stringify(landscape(k, 7)))).size === kinds.length);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

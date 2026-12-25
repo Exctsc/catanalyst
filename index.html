@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#efe9e0" />
+    <script>
+      // Day or night, before anything is painted (the rest is in src/theme.js).
+      try { var kept = localStorage.getItem('catanalyst.theme') } catch { /* storage switched off */ }
+      if (kept === 'night' || (kept !== 'day' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'night')
+        document.querySelector('meta[name="theme-color"]').content = '#2a3843'
+      }
+    </script>
     <title>Catanalyst</title>
   </head>
   <body>

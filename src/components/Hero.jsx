@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react'
 import Twin from './Twin'
 import Dice from './Dice'
-import { PortArt } from './BoardArt'
 import { DEFAULT_BOARD } from '../game/gameRules'
 import { countPoints } from '../game/events'
+import { paint } from './pictures'
 
 // Turn 75 of a game played by the test bots. Green has eight points. What they did: end the turn. A road wins.
 const [RED, BLUE, GREEN, ORANGE] = ['#E74C3C', '#3498DB', '#2ECC71', '#F39C12']
@@ -29,7 +29,7 @@ const ROAD = [{ edge: THE_ROAD, piece: 'road', colour: GREEN, tag: 'one more roa
 const throwDice = (a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6)) => ({ die1: a, die2: b, total: a + b, isRobber: a + b === 7 })
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// The scenes in order, and how long each lasts: the last pieces come, the island tears, the road is laid, the points are counted, and the sun comes back.
+// The scenes in order, and how long each lasts: the last pieces come, the island tears, the road is laid, the points are counted, and it lies still again.
 const [SETUP, , LAID, COUNTED, DAY] = [0, 1, 2, 3, 4], LASTS = [200, 1150, 2300, 9500]
 
 export default function Hero({ children }) {
@@ -54,28 +54,17 @@ export default function Hero({ children }) {
     return () => clearTimeout(timer)
   }, [roll])
   const counted = scene === COUNTED && roll.key === null, laid = scene >= LAID
-  const island = { board: DEFAULT_BOARD, robberHex: 0, live: true, roll: landed?.key === roll.key ? landed : null, ...(shown < PIECES.length ? pieces(shown, false) : REAL), hour: 3 }
+  const island = { board: DEFAULT_BOARD, robberHex: 0, live: true, roll: landed?.key === roll.key ? landed : null, ...(shown < PIECES.length ? pieces(shown, false) : REAL) }
   return (
-    <header className="g-hero" style={{ '--who': GREEN }}>
+    <header className="g-hero" style={{ '--who': paint(GREEN) }}>
       <div className="g-hero-words">{children}</div>
       <Twin
         className="g-hero-twin" parted={scene !== SETUP}
         real={{ title: 'What happened', points: 8, quiet: true, board: { ...island, labels: true, ghosts: laid ? GAP : undefined } }}
-        line={{ title: 'One more road', points: laid ? 10 : 8, quiet: true, board: { ...island, ...(laid ? LINE : {}), hour: counted ? 5 : 3, labels: true, halos: laid && !counted ? ROAD : undefined, count: counted ? WON : null } }}
+        line={{ title: 'One more road', points: laid ? 10 : 8, quiet: true, board: { ...island, ...(laid ? LINE : {}), labels: true, halos: laid && !counted ? ROAD : undefined, count: counted ? WON : null } }}
       >
         <button className="g-hero-dice" onClick={() => setRoll(r => ({ key: (r.key ?? 0) + 1, dice: throwDice() }))} aria-label="Roll the dice, the same for both"><Dice dice={roll.dice} fell={roll.key} /><span className="g-hero-press">Roll them</span></button>
       </Twin>
     </header>
-  )
-}
-
-// The end of the page: open sea, and three ships on their way home.
-const SHIPS = [['wheat', 14, 1], ['generic', 47, 0.78], ['ore', 80, 0.9]]
-export function Shore() {
-  return (
-    <div className="g-shore" aria-hidden="true">
-      <div className="g-water"><i /><i /></div>
-      {SHIPS.map(([type, at, size], i) => <svg key={type} viewBox="-32 -32 64 64" style={{ left: `${at}%`, '--size': size, animationDelay: `${i * -2.3}s` }}><PortArt x={0} y={0} type={type} /></svg>)}
-    </div>
   )
 }

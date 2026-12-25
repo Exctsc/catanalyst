@@ -1,6 +1,7 @@
 import { nextInt } from './rng.js';
 import { drawDice } from './dice.js';
 import { revealBoard, payStartingCards } from './twist.js';
+import { formatOf, FRIENDLY } from './format.js';
 import { VERTEX_TO_HEXES, VERTEX_ADJACENCY, EDGES, HEX_TO_VERTICES, TILE_TO_RESOURCE } from './gameRules.js';
 
 const RESOURCE_TYPES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
@@ -98,9 +99,9 @@ export function collectResources(gameState, diceTotal) {
   return s;
 }
 
-// Snake order 1,2,3,4,4,3,2,1 — maps setup turnIndex (0–7) to a player index
-function setupPlayerFor(turnIndex) {
-  return turnIndex < 4 ? turnIndex : 7 - turnIndex;
+// Snake order 1,2,3,4,4,3,2,1 — maps setup turnIndex (0–7) to a player index, one of `n`
+function setupPlayerFor(turnIndex, n) {
+  return turnIndex < n ? turnIndex : 2 * n - 1 - turnIndex;
 }
 
 // Public victory points shown in shared UI: 1/settlement, 2/city, +2 for each
@@ -117,7 +118,7 @@ export function vpCardCount(player) {
   return player.devCards.filter(c => c.type === 'victoryPoint').length;
 }
 
-// Recompute every player's public VP, then declare a winner at 10, where the
+// Recompute every player's public VP, then declare a winner at 10 (15 in 1v1), where the
 // win check counts hidden VP cards on top of the public total. Only the player
 // whose turn it is can win: someone pushed to 10 by another player's move
 // (Longest Road changing hands) wins when their own turn starts, see endTurn.
@@ -127,9 +128,9 @@ function recomputeVictory(gameState) {
   if (s.winner !== null) return s;
   const now = s.currentPlayerIndex;
   const order = s.rules === 1 ? [now, ...s.players.keys()] : [now];
-  const i = order.find(p => s.players[p].victoryPoints + vpCardCount(s.players[p]) >= 10);
+  const { points } = formatOf(s), i = order.find(p => s.players[p].victoryPoints + vpCardCount(s.players[p]) >= points);
   if (i !== undefined)
-    s = log({ ...s, winner: i }, i, `🏆 ${s.players[i].name} wins with 10 victory points!`);
+    s = log({ ...s, winner: i }, i, `🏆 ${s.players[i].name} wins with ${points} victory points!`);
   return s;
 }
 
@@ -384,12 +385,12 @@ export function placeRoad(gameState, playerIndex, edgeIndex) {
     // Setup turn complete — advance the snake order or transition to play
     const roadsPlaced = gameState.setup.roadsPlaced.map((n, idx) => idx === playerIndex ? n + 1 : n);
     const turnIndex = gameState.setup.turnIndex + 1;
-    if (turnIndex === 8) {
+    if (turnIndex === 2 * gameState.players.length) {
       if (s.hidden) s = s.hidden.kind === 'hexes' ? payStartingCards(revealBoard(s)) : revealBoard(s);
       s = log({ ...s, phase: 'play', currentPlayerIndex: 0, setup: null },
         null, `Setup complete. ${gameState.players[0].name} begins the game`);
     } else {
-      const nextPlayer = setupPlayerFor(turnIndex);
+      const nextPlayer = setupPlayerFor(turnIndex, gameState.players.length);
       s = log({
         ...s,
         currentPlayerIndex: nextPlayer,
@@ -559,6 +560,7 @@ function describe(bundle) {
 }
 
 export function proposeTrade(gameState, playerIndex, toIndex, give, get) {
+  if (!formatOf(gameState).trades) return 'No trading between players in 1v1: the bank and your ports only';
   if (!isValidPlayer(gameState, playerIndex)) return 'Invalid player';
   if (!isValidPlayer(gameState, toIndex)) return 'Invalid trade partner';
   if (gameState.winner !== null) return 'Game is over';
@@ -618,12 +620,12 @@ function totalCards(player) {
   return RESOURCE_TYPES.reduce((sum, r) => sum + player.resources[r], 0);
 }
 
-// Called after a 7 is rolled: players over 7 cards must discard half (rounded
+// Called after a 7 is rolled: players over 7 cards (9 in 1v1) must discard half (rounded
 // down) before the robber moves; otherwise go straight to moving it.
 export function startRobber(gameState) {
   const overLimit = gameState.players
     .map((p, i) => ({ i, total: totalCards(p) }))
-    .filter(x => x.total > 7);
+    .filter(x => x.total > formatOf(gameState).hand);
 
   if (overLimit.length === 0) {
     return log({ ...gameState, robber: { stage: 'move' } },
@@ -693,12 +695,26 @@ function stealCandidates(gameState, playerIndex, hexIndex) {
     .map(({ i }) => i);
 }
 
+// The player who keeps the robber off a hex, or undefined: with the friendly robber, anyone
+// there whose points, as far as they can be seen, are only those everyone starts with.
+function sparedAt(gameState, hexIndex) {
+  if (!formatOf(gameState).friendly) return undefined;
+  const around = HEX_TO_VERTICES[hexIndex];
+  return gameState.players.find((p, i) => publicVP(gameState, i) <= FRIENDLY && [...p.settlements, ...p.cities].some(b => around.includes(b.intersectionIndex)));
+}
+
+// Where the robber may go. Players with two points stand beside at most twelve hexes, so
+// there is always one.
+export const robberHexes = gameState => HEX_TO_VERTICES.flatMap((_, hex) => (hex === gameState.robberHex || sparedAt(gameState, hex) ? [] : [hex]));
+
 export function moveRobber(gameState, playerIndex, hexIndex) {
   if (!isValidPlayer(gameState, playerIndex)) return 'Invalid player';
   if (gameState.currentPlayerIndex !== playerIndex) return 'Not your turn';
   if (!gameState.robber || gameState.robber.stage !== 'move') return 'The robber cannot move right now';
   if (hexIndex < 0 || hexIndex >= HEX_TO_VERTICES.length) return 'Invalid hex';
   if (hexIndex === gameState.robberHex) return 'The robber must move to a different hex';
+  const spared = sparedAt(gameState, hexIndex);
+  if (spared) return `Friendly robber: ${spared.name} has only ${FRIENDLY} points, so it can't go there`;
 
   const candidates = stealCandidates(gameState, playerIndex, hexIndex);
   const tile = gameState.board.tiles[hexIndex];

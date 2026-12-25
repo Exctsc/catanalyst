@@ -4,9 +4,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { ResourceIcon } from './BoardArt'
 import { HEX_CENTERS, VERTICES } from '../game/gameRules'
-import { LAND } from './land'
 
-const GROUND = { brick: LAND.hills.base, wood: LAND.forest.base, ore: LAND.mountains.base, wheat: LAND.fields.base, sheep: LAND.pasture.base }
 const seen = el => el.getClientRects().length > 0
 const middle = el => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
 // Where a player's cards lie: the open hand if it is theirs, else their line in the list.
@@ -51,8 +49,8 @@ export default function Flights({ board, news, open }) {
   return (
     <div className="g-flights" ref={box} aria-hidden="true">
       {cards.map((card, i) => {
-        const hidden = card.from !== undefined && !open
-        return <span key={`${news.key} ${i}`} className={`g-flight${card.n > 1 ? ' g-flight-two' : ''}${hidden ? ' g-flight-back' : ''}`} style={hidden ? undefined : { background: GROUND[card.resource] }}>{!hidden && <ResourceIcon resource={card.resource} size={38} />}</span>
+        const shown = card.from !== undefined && !open ? null : card.resource
+        return <span key={`${news.key} ${i}`} className="g-flight">{[...Array(card.n > 1 ? 2 : 1)].map((_, k) => <ResourceIcon key={k} resource={shown} size={48} />)}</span>
       })}
     </div>
   )

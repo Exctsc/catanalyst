@@ -1,8 +1,15 @@
-// The pictures there are, from src/art (made by tools/pictures.py). None: the whole board is drawn.
-import { fileOf } from './pictures.js';
-import { RISE } from './land.js';
+// The pictures of the look on show, from src/art/<look>. A look may bring only some of them: the rest are the usual ones.
+import { chooseLook, fileOf, foldersOf } from './pictures.js';
 
-const FILES = Object.fromEntries(Object.entries(import.meta.glob('../art/*.webp', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.split('/').pop().slice(0, -5), url]));
-export const pictured = (name, colour) => FILES[fileOf(name, colour)];
-// A drawn tile stands up out of the sand. A picture has its own height in it.
-export const riseOf = terrain => (pictured(`tile-${terrain}`) ? 0 : RISE[terrain]);
+const USUAL = 'soft-glass';
+const LOOKS = {};
+for (const [path, url] of Object.entries(import.meta.glob('../art/*/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }))) {
+  const [look, file] = path.split('/').slice(-2);
+  (LOOKS[look] ??= {})[file.slice(0, -5)] = url;
+}
+const look = chooseLook(window.location.search, Object.keys(LOOKS), USUAL);
+const FILES = Object.fromEntries(['day', 'night'].map(theme => [theme, Object.assign({}, ...foldersOf(look, USUAL, theme).map(name => LOOKS[name]))]));
+export const pictured = (theme, name, colour) => FILES[theme][fileOf(name, colour)];
+
+// The pieces come into a game one by one: fetched ahead, none of them is late.
+export const fetchAhead = theme => Promise.all(Object.values(FILES[theme]).map(url => { const image = new Image(); image.src = url; return image.decode().catch(() => {}); }));

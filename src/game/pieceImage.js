@@ -133,13 +133,23 @@ function look(getPixel, placement, naturalWidth, slack) {
   return lined.bare.length > coloured.bare.length ? lined : coloured;
 }
 
-function pieces({ at, land, sea, border, roads: edges }) {
+function pieces({ at, land, sea, border, bare, roads: edges }) {
   const covered = edges.map(e => {
     const lab = middle(e.lines.filter(l => Math.abs(l.step) < 0.03).flatMap(l => l.dots));
     return { edge: e.edge, lab, lines: e.lines };
   });
   const players = groups(covered, 0.1).slice(0, 4);
   if (players.length === 0) return { colours: [], roads: [], buildings: [], doubt: [] };
+  // A colour between the border's and the land's can pass for a softened border. An edge taken for bare
+  // that is a player's all along its middle is that player's road, and one to check.
+  const taken = new Set();
+  for (const e of bare) {
+    const dots = e.lines.filter(l => Math.abs(l.step - e.off) < 0.025).flatMap(l => l.dots), lab = dots.length ? middle(dots) : null;
+    const g = lab && players.filter(p => far(p.lab, lab) < 0.05).sort((a, b) => far(a.lab, lab) - far(b.lab, lab))[0];
+    if (!g || dots.filter(d => far(d, g.lab) < far(d, border)).length < 0.8 * dots.length) continue;
+    g.items.push({ edge: e.edge, lab, lines: e.lines });
+    taken.add(e.edge);
+  }
   // How far each player's roads reach to the side, for leaving them out below.
   const wides = players.map(g => median(g.items.map(({ lab, lines }) => lines.filter(l => far(l.lab, lab) < 0.1).length * 0.01)) + 0.02);
   // A black or white player looks like the outlines of all.
@@ -198,16 +208,19 @@ function pieces({ at, land, sea, border, roads: edges }) {
   const sized = corners.map(b => ({ ...b, size: houseSize(b.ways, b.size, wides[b.colour]) - extra[b.colour] })), usual = median(sized.map(b => b.size));
   const buildings = sized.filter(b => b.size > (hasRoad(b) ? 0.6 : 0.85) * usual);
   const line = between(buildings.map(b => b.size)), plain = median(buildings.map(b => b.size));
+  // A few houses the compression ate into make the others look big. Real cities are bigger than that.
+  const tooSmall = line < Infinity && median(buildings.filter(b => b.size > line).map(b => b.size)) < SMALLEST_CITY;
   for (const b of buildings) {
-    b.city = b.size > line;
-    b.unsure = line < Infinity ? Math.abs(b.size - line) < 0.05 * line : plain > ONE_KIND || b.size > 1.12 * plain; // neither small nor big, or all big
+    b.city = b.size > line && !tooSmall;
+    b.unsure = line < Infinity ? (tooSmall && b.size > line) || Math.abs(b.size - line) < 0.05 * line : plain > ONE_KIND || b.size > 1.12 * plain; // neither small nor big, or all big
   }
 
   // What can't be: a building without a road of its own or with a neighbour, a road
   // that joins nothing of its own.
   const doubt = [
+    ...[...taken].map(edge => ({ edge })),
     ...buildings.filter(b => b.unsure || buildings.some(o => VERTEX_ADJACENCY[b.vertex].includes(o.vertex)) || !hasRoad(b)).map(({ vertex }) => ({ vertex })),
-    ...roads.filter(r => !EDGES[r.edge].some(v => roads.some(o => o !== r && o.colour === r.colour && touches(o, v)) || buildings.some(b => b.vertex === v && b.colour === r.colour))).map(({ edge }) => ({ edge })),
+    ...roads.filter(r => !taken.has(r.edge) && !EDGES[r.edge].some(v => roads.some(o => o !== r && o.colour === r.colour && touches(o, v)) || buildings.some(b => b.vertex === v && b.colour === r.colour))).map(({ edge }) => ({ edge })),
   ];
   return { colours: players.map(p => p.lab), roads, buildings: buildings.map(({ vertex, colour, city }) => ({ vertex, colour, city })), doubt };
 }
@@ -225,7 +238,7 @@ function houseSize(ways, area, wide) {
 }
 
 // If all are alike there is nothing to compare: above this they may well be cities.
-const ONE_KIND = 0.23;
+const ONE_KIND = 0.23, SMALLEST_CITY = 0.21;
 
 // Where to split sizes into small and big; beyond them all if they are of one kind.
 function between(all) {
@@ -294,10 +307,11 @@ export const drawnPieces = ({ roads, buildings }) => ({
 // The position editor's edits that put the pieces on the board. `order`: the colours
 // (as numbers in COLOURS) in the order they play, which no picture shows for sure.
 export function pieceEdits({ roads, buildings }, order = COLOURS.map((_, c) => c)) {
-  const now = COLOURS.map((_, c) => c), seats = [];
+  const now = order.map((_, c) => c), seats = [];
   order.forEach((c, player) => {
     if (now[player] === c) return;
-    now[now.indexOf(c)] = now[player];
+    // In 1v1 only two of the colours are in the game: one that is not takes the place.
+    if (now.includes(c)) now[now.indexOf(c)] = now[player];
     now[player] = c;
     seats.push({ op: 'setColour', player, colour: COLOURS[c] });
   });
@@ -307,3 +321,6 @@ export function pieceEdits({ roads, buildings }, order = COLOURS.map((_, c) => c
     ...buildings.map(({ vertex, player, city }) => ({ op: 'setBuilding', vertex, player: order.indexOf(player), kind: city ? 'city' : 'settlement' })),
   ];
 }
+
+// The players with fewer than two buildings: everyone has two from setup on, so one was missed (or setup isn't over).
+export const shortOfHouses = ({ roads, buildings }) => [...new Set([...roads, ...buildings].map(p => p.player))].sort((a, b) => a - b).filter(p => buildings.filter(b => b.player === p).length < 2);

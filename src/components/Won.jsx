@@ -2,12 +2,13 @@
 // in step with the count on the board itself.
 import { useEffect, useState } from 'react'
 import { Settlement, City, RoadPiece } from './BoardArt'
+import { paint } from './pictures'
 import Icon from './Icons'
 import { countPoints, COUNT } from '../game/events'
 
 const PICTURE = {
-  house: colour => <Settlement x={0} y={0} colour={colour} lit />,
-  city: colour => <g transform="scale(0.86)"><City x={0} y={0} colour={colour} lit /></g>,
+  house: colour => <Settlement x={0} y={0} colour={colour} />,
+  city: colour => <g transform="scale(0.86)"><City x={0} y={0} colour={colour} /></g>,
   road: colour => <RoadPiece x1={-12} y1={6} x2={12} y2={-6} colour={colour} />,
 }
 
@@ -32,14 +33,14 @@ const grouped = steps => [...new Set(steps.map(s => s.kind))].map(kind => {
 export default function Won({ state, onWhy, onBoard }) {
   const { name, colour } = state.players[state.winner], [steps] = useState(() => countPoints(state, state.winner))
   return (
-    <section className="g-won" style={{ '--who': colour }} role="status" aria-label={`${name} wins`}>
+    <section className="g-won" style={{ '--who': paint(colour) }} role="status" aria-label={`${name} wins`}>
       <Total steps={steps} />
       <div className="g-won-how">
         <h2>{name} wins</h2>
         <ol>
           {grouped(steps).map(({ kind, own, points, word }) => (
             <li key={kind} style={{ animationDelay: `${COUNT.start + own[0].i * COUNT.step}ms` }}>
-              <span>{own.map(({ i }) => <i key={i} style={{ animationDelay: `${COUNT.start + i * COUNT.step}ms` }}>{PICTURE[kind] ? <svg viewBox="-19 -18 38 34" aria-hidden="true">{PICTURE[kind](colour)}</svg> : <Icon name={kind === 'army' ? 'army' : 'trophy'} size={34} />}</i>)}<b>{points}</b></span>
+              <span>{own.map(({ i }) => <i key={i} style={{ animationDelay: `${COUNT.start + i * COUNT.step}ms` }}>{PICTURE[kind] ? <svg viewBox="-19 -18 38 34" aria-hidden="true">{PICTURE[kind](colour)}</svg> : <Icon name={kind === 'army' ? 'army' : 'trophy'} size={34} />}</i>)}<b>+{points}</b></span>
               <small>{word}</small>
             </li>
           ))}

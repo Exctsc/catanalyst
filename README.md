@@ -7,9 +7,8 @@ control the dice, and replay or branch any game, all on one screen.
 
 ## Why I built this
 
-I'm Tony, and I made Catanalyst because competitive Catan players have nowhere to study
-their games. I wanted one tool that anyone who plays Catan seriously could open and use to
-get better.
+I'm Tony, and I made Catanalyst to study my own Catan games. I wanted one tool that anyone who
+plays Catan seriously could open and use to get better.
 
 I've had friends try it, from casual players on Colonist to national-level players,
 including the 2025 Canadian national champion, and they've all liked it. What they keep
@@ -33,10 +32,9 @@ after a game.
 
 ## The problem
 
-Casual Catan platforms are built for playing, not studying. You can't rebuild the board
-from last night's game, set up the exact position where you made a choice, decide what
-the dice will do, or rewind a finished game and try a different line. Chess players
-have had analysis boards for decades. Catan players have screenshots.
+Most Catan sites are built for playing first. After a game you want to rebuild the board from a
+screenshot, set up the exact position where you made a choice, decide what the dice will do, and
+try a different line. Chess players have had analysis boards for decades. This is one for Catan.
 
 ## Features
 
@@ -48,7 +46,7 @@ have had analysis boards for decades. Catan players have screenshots.
   everyone's real moves up to your next turn; a move that no longer fits is left out and named.
   Pick "New dice" instead to see the same spot with fresh luck.
 
-  ![The real game and the what if, side by side](docs/2026-12-24/shots/new-compare.jpg)
+  ![The real game and the what if, side by side](docs/2026-12-24/shots/glass-compare.jpg)
 
 - **What cost the game?** Pick a player and see the win they let go, if there was one: the turn, the moves in
   pictures, the spot on the board, and what they did instead. It looks through every build, bank trade and card
@@ -69,7 +67,10 @@ have had analysis boards for decades. Catan players have screenshots.
 - **Full base-game rules**: snake-order setup, production, robber (discard, move, steal),
   bank and port trades, player-to-player trades, all five development cards, Largest
   Army, Longest Road (with opponents' settlements breaking roads), supply limits
-  (5 settlements, 4 cities, 15 roads), and a win at 10 VP with hidden VP cards.
+  (5 settlements, 4 cities, 15 roads), and a win at 10 points (15 in 1v1) with hidden VP cards.
+- **1v1 ranked**: choose it for a new game or a board. First to 15 points, 9 cards are safe from a 7, no trades
+  between players, and the friendly robber stays away from anyone with only 2 points. The search for a missed
+  win and "What cost the game?" go by these rules too.
 - **Picture-based controls**: build and trade from a row of illustrated tiles showing pieces
   left and costs; pick Road, Settlement or City and the legal spots glow on the board. Trades,
   discards and dev card choices are made by clicking resource cards.
@@ -82,14 +83,16 @@ have had analysis boards for decades. Catan players have screenshots.
   for fingers.
 - **Board generator**: standard random boards, or **balanced** boards with no touching
   6/8 and no touching equal numbers.
-- **Board from a screenshot**: load a screenshot of an online game's board (tested on Colonist),
-  click the top-left and bottom-right hexes to line it up, and the terrain, number tokens and all
-  9 ports fill in. Runs entirely in the browser, no OCR: terrain by colour; numbers from the
-  token's pips, digit count and closed loops; ports by finding each ship, following its docks to
-  the coastal edge, and reading the sail's icon. Roads, settlements and cities are read as well, and
-  **Set up a position on it** starts with them on the board and the screenshot underneath, so you can see
-  what still needs a click. Anything doubtful is ringed. The pieces have only been measured on pictures
-  drawn for the tests, not yet on real screenshots.
+- **Board from a screenshot**: load a screenshot of an online game's board (an earlier version was tested on Colonist),
+  click the top-left and bottom-right hexes to line it up, and the terrain, number tokens and all 9
+  ports fill in. It reads night mode, dimmed or warm screens, phone screenshots and crops. Runs
+  entirely in the browser, no OCR: terrain by colour; numbers from the token's pips, digit count and
+  closed loops; ports by finding each ship, following its docks to the coastal edge, and reading the
+  sail's icon. Roads, settlements and cities are read as well, and **Set up a position on it**
+  starts with them on the board and the screenshot underneath, so you can see what still needs a
+  click. Anything doubtful is ringed and comes up spot by spot, enlarged from your picture, and one
+  press puts it right. The hard cases and the pieces have only been measured on pictures drawn for
+  the tests, not yet on real screenshots ([results](docs/2026-12-24/7-screenshot-and-1v1.md)).
 - **Board editor**: pick a picture (land, number or port) and click the board to put it down, and slide
   ports along the coast. Validates
   against standard counts, with a free mode for custom layouts.
@@ -112,10 +115,9 @@ have had analysis boards for decades. Catan players have screenshots.
   expected cards per roll, a histogram of rolled totals against the 2d6 expectation,
   and an income breakdown (rolls, setup, trades, dev cards, steals; losses to the robber,
   discards and Monopoly).
-- Original board art (SVG, no image files): the board as a relief map on a sea chart. Every tile is a small landscape
-  lit from the same side, no two of a kind alike; depth lines run round the island, and harbours are moored
-  ships with their goods on the sail. Dice tumble, pieces are set down, the robber jumps, and a roll lights up
-  the land that pays. With Reduce Motion on, all of it simply appears.
+- Original board art: glossy 3D tiles and pieces, rendered for this app, on a warm white table. Resource cards
+  are the same tiles. Dice tumble, pieces are set down, the robber jumps, and a roll lifts the tiles that pay.
+  With Reduce Motion on, all of it simply appears.
 - Zoom and pan (wheel, trackpad pinch, touch, or the − / + / Fit buttons), the board opening
   fitted to the window, synthesized sound effects with a mute
   toggle, and an action log.

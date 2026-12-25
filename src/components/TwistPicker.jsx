@@ -3,8 +3,8 @@ import { Hex } from './HexBoard'
 
 const CHOICES = [
   [null, 'Normal', 'See everything'],
-  ['pips', 'Flip the pips', 'Settle first, then the numbers land'],
-  ['hexes', 'Flip the hexes', 'Settle first, then the land appears'],
+  ['pips', 'Flip the pips', 'Numbers come last'],
+  ['hexes', 'Flip the hexes', 'Land comes last'],
 ]
 // Three hexes of a board, the way each choice shows them before you settle.
 const SAMPLE = [[-27, -16, 'forest', 8], [27, -16, 'fields', 5], [0, 31, 'hills', 9]]

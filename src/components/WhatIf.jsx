@@ -9,7 +9,7 @@ export function DicePair({ dice, size = 26 }) {
       <Die value={dice?.die1} x={-11} r={10} />
       <Die value={dice?.die2} x={11} r={10} />
       {!dice && [-11, 11].map(x => (
-        <text key={x} x={x} y={1} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={800} fill="#2b2118">?</text>
+        <text key={x} x={x} y={1} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={800} fill="#333d52">?</text>
       ))}
     </svg>
   )
@@ -75,7 +75,7 @@ export function WhatIfPanel({ cmp, gone, onRetry, onParent }) {
         <ul className="g-gaps">
           {apart.map(({ player, changes }) => (
             <li key={player.id}>
-              <svg className="g-phouse" viewBox="-15 -13 32 27" role="img" aria-label={player.name}><Settlement x={0} y={0} colour={player.colour} /></svg>
+              <svg className="g-phouse" viewBox="-19 -20 38 32" role="img" aria-label={player.name}><Settlement x={0} y={0} colour={player.colour} /></svg>
               <span className="g-minis">{changes.map(({ card, d }) => <MiniCard key={card} card={card} count={<Change real={0} line={d} />} />)}</span>
             </li>
           ))}

@@ -2,8 +2,8 @@ import { TERRAINS, NUMBER_TOKENS, PORT_TYPES } from '../game/boardGen'
 import { STANDARD_TILE_COUNTS, STANDARD_NUMBERS, STANDARD_PORT_COUNTS } from '../game/gameRules'
 import { PortArt } from './BoardArt'
 import { Hex, Token } from './HexBoard'
+import { RESOURCE_OF } from './landNames'
 
-const RESOURCE_OF = { hills: 'Brick', forest: 'Wood', mountains: 'Ore', fields: 'Wheat', pasture: 'Sheep', desert: 'Desert' }
 const count = (list, value) => list.filter(x => x === value).length
 
 // The board's pieces as pictures. Pick one, then click the board to put it down.
@@ -28,7 +28,7 @@ export default function BoardPalette({ board, brush, onPick }) {
         {NUMBER_TOKENS.map(n => button('number', n, `Number ${n}`, count(board.numbers, n), count(STANDARD_NUMBERS, n), <Token cx={0} cy={0} number={n} />))}
       </div>
       <div className="g-paints">
-        {PORT_TYPES.map(t => button('port', t, t === 'generic' ? 'Any 3:1 port' : `${t} 2:1 port`, count(board.ports.map(p => p.type), t), STANDARD_PORT_COUNTS[t], <PortArt x={0} y={0} type={t} />))}
+        {PORT_TYPES.map(t => button('port', t, t === 'generic' ? 'Any 3:1 port' : `${t} 2:1 port`, count(board.ports.map(p => p.type), t), STANDARD_PORT_COUNTS[t], <PortArt x={0} y={2.6} scale={0.87} type={t} />))}
       </div>
     </div>
   )

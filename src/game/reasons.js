@@ -6,6 +6,7 @@ import { vpCardCount } from './gameActions.js';
 import { legalSpots, BUILD_COSTS } from './engine.js';
 import { tradesFor } from './moments.js';
 import { missedWins, lastCall } from './winline.js';
+import { formatOf } from './format.js';
 
 const total = cards => Object.values(cards).reduce((a, b) => a + b, 0);
 const points = p => p.victoryPoints + vpCardCount(p); // hidden cards too: the game is over
@@ -26,12 +27,12 @@ const pointsOf = (s, i) => ({
 });
 
 // The building worth the last point that was closest at the end of a player's last turn,
-// if they stood on nine then: { build, trades, missing: { resource: n }, turn, index }.
+// if they were one short then: { build, trades, missing: { resource: n }, turn, index }.
 // `trades`: the bank trades that would have paid for it, else null with what was `missing`.
 // Null if there was no place for one.
 function lastPoint(states, actions, player, start) {
   const index = actions.findLastIndex((a, i) => i >= start && a.type === 'endTurn' && states[i].currentPlayerIndex === player);
-  if (index < 0 || points(states[index].players[player]) !== 9) return null;
+  if (index < 0 || points(states[index].players[player]) !== formatOf(states[index]).points - 1) return null;
   const state = states[index], hand = state.players[player].resources;
   const able = { ...state, players: state.players.map((p, i) => (i === player ? { ...p, resources: Object.fromEntries(RESOURCES.map(r => [r, 9])) } : p)) };
   const options = ['city', 'settlement'].filter(build => legalSpots(able, build).length).map(build => ({
@@ -51,7 +52,7 @@ function lastPoint(states, actions, player, start) {
 //            `taken`: they played it, and it did not come
 //   searched { turns, unsure }  if there was none: how many of their turns were looked through, and those with
 //            too many lines to be sure about
-//   short    { build, missing, turn, index }  the cards the tenth point still needed when their last turn ended
+//   short    { build, missing, turn, index }  the cards the last point still needed when their last turn ended
 //   missing  { resources, until, index, free, yours, bank }  no pips on these at the start, until that turn (null: never).
 //            `index` is their second settlement, null if the position was set up by hand; `bank`: { paid, got }, the
 //            cards they traded to the bank for these until then

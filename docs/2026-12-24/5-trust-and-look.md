@@ -2,6 +2,8 @@
 
 December 24, 2026, the second half of the day. Two jobs: make "What cost the game?" right, then make the app worth looking at.
 
+**Later the same evening Tony picked a look: see [the soft glass look](6-soft-glass.md).** What follows was written before that.
+
 **The look is not settled.** Tony likes the layout, not the art. He was shown [five flat art directions](../art-directions/index.html) and turned all five down:
 they did not feel different or unique. What he wants is nice to look at, calm colours, clean and glossy real rendering. So the next look is 3D renders, made
 elsewhere, and the app takes them as picture files (see "Room for new art" below). The drawn art stays until he has picked.

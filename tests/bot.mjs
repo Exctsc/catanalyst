@@ -3,6 +3,7 @@
 // drive whole games through the engine.
 import { newGame, applyAction, dispatch } from '../src/game/engine.js';
 import { VERTICES, EDGES, HEX_TO_VERTICES } from '../src/game/gameRules.js';
+import { robberHexes } from '../src/game/gameActions.js';
 
 const RES = ['brick', 'wood', 'ore', 'wheat', 'sheep'];
 const range = n => [...Array(n).keys()];
@@ -40,7 +41,7 @@ export function chooseAction(state, turnMemo) {
   }
   if (state.robber?.stage === 'move') {
     const occupiedBy = h => HEX_TO_VERTICES[h].some(v => state.players.some((o, i) => i !== me && [...o.settlements, ...o.cities].some(b => b.intersectionIndex === v)));
-    const hexes = range(19).filter(h => h !== state.robberHex);
+    const hexes = robberHexes(state);
     const hex = hexes.find(occupiedBy) ?? hexes[0];
     return { type: 'moveRobber', player: me, hex };
   }

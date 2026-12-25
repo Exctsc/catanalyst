@@ -7,7 +7,7 @@ Checked December 24, 2026.
 - **Yes, someone already does most of our idea.** It is [TwoSheep](https://twosheep.io/), and it is good.
 - It launched its three closest tools, a position editor, a replay builder and "play from any moment of a replay",
   in posts dated **today, December 24, 2026**.
-- It leaves one clear gap, and it is the heart of our idea:
+- It does not do the heart of our idea:
 
 > **Change one move, keep the exact same dice, and see both games side by side.**
 
@@ -67,10 +67,11 @@ different choice. It needs coding to use and has no stars. We read about it and 
 ## The one feature that would make a serious player switch
 
 **"What if?" on the same dice.** A coach can say "put the robber on the 8 instead" and show the rest of the game again, roll for
-roll. Nobody else has it in a tool you can just open.
+roll. It opens in a browser, with both boards side by side. (A small script on GitHub also replays on the same dice, see above. So we never say
+we are the only ones.)
 
-**Second:** read a *whole position* from a screenshot, with the settlements, cities and roads, not just the board. Nobody has it.
-Ours does now, on pictures we drew ourselves. Real Colonist screenshots are still untested.
+**Second:** read a *whole position* from a screenshot, with the settlements, cities and roads, not just the board.
+Ours does now, on pictures we drew ourselves. How often it is right: [the reader report](7-screenshot-and-1v1.md).
 
 **Do not chase:** ranked play, computer opponents, or a computer that grades moves. TwoSheep and Hexbandit are years ahead there.
 

@@ -2,7 +2,7 @@
 // several styles, from positions out of real games.
 import { COLOURS } from '../src/game/gameState.js';
 import { lineUp } from '../src/game/lineUp.js';
-import { readPieces, piecesFor, pieceEdits } from '../src/game/pieceImage.js';
+import { readPieces, piecesFor, pieceEdits, shortOfHouses } from '../src/game/pieceImage.js';
 import { HEX_CENTERS, SIZE, VERTICES, EDGES } from '../src/game/gameRules.js';
 import { replay, newGame, applyAction } from '../src/game/engine.js';
 import { toLab, toImagePixel, alignFromHexes } from '../src/game/boardImage.js';
@@ -24,12 +24,12 @@ const STYLES = {
 };
 
 // A picture of `state` as getPixel. `off`: how far the lining up is out, in pixels.
-function picture(state, style, { px = 1100, noise = 8, off = [0, 0] } = {}) {
+function picture(state, style, { px = 1100, noise = 8, off = [0, 0], shrunk = null } = {}) {
   const width = 760, k = px / width, placement = { x: -width / 2 + off[0] / k, y: -150 + off[1] / k, width };
   let seed = 11;
   const jitter = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647 - 0.5) * 2 * noise; };
   const roads = state.players.flatMap((p, i) => p.roads.map(r => ({ i, a: VERTICES[EDGES[r.edgeIndex][0]], b: VERTICES[EDGES[r.edgeIndex][1]] })));
-  const houses = state.players.flatMap((p, i) => [...p.settlements.map(s => ({ i, v: VERTICES[s.intersectionIndex], r: style.house })), ...p.cities.map(s => ({ i, v: VERTICES[s.intersectionIndex], r: style.city }))]);
+  const houses = state.players.flatMap((p, i) => [...p.settlements.map(s => ({ i, v: VERTICES[s.intersectionIndex], r: style.house * (s.intersectionIndex === shrunk ? 0.75 : 1) })), ...p.cities.map(s => ({ i, v: VERTICES[s.intersectionIndex], r: style.city }))]);
   const toSegment = (x, y, a, b) => { const t = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / ((b.x - a.x) ** 2 + (b.y - a.y) ** 2))); return Math.hypot(x - a.x - t * (b.x - a.x), y - a.y - t * (b.y - a.y)); };
   const colourAt = (x, y) => {
     for (const { i, v, r } of houses) {
@@ -86,6 +86,14 @@ for (const [name, style] of Object.entries(STYLES)) {
     check(`${name}, ${how}: ${sum.wrongRoads} of ${sum.roads} roads and ${sum.wrongHouses} of ${sum.houses} buildings wrong`, sum.wrongRoads <= 0.03 * sum.roads && sum.wrongHouses <= 0.05 * sum.houses);
   }
 }
+// Everyone has two buildings from setup on, so a colour with fewer has one we missed.
+{
+  const roads = [{ player: 0, edge: 1 }, { player: 1, edge: 9 }, { player: 2, edge: 20 }], b = (player, vertex) => ({ player, vertex, city: false });
+  check('two houses each: none missed', shortOfHouses({ roads: roads.slice(0, 2), buildings: [b(0, 1), b(0, 9), b(1, 20), b(1, 30)] }).length === 0);
+  check('a colour with one house, and one with only a road, are short', shortOfHouses({ roads, buildings: [b(0, 1), b(0, 9), b(1, 20)] }).join() === '1,2');
+  check('an empty board is not', shortOfHouses({ roads: [], buildings: [] }).length === 0);
+}
+
 // Nothing on the board, and things it can't be sure of.
 {
   const start = replay(playGame({ seed: 1 }).options, []).states[0], p = picture(start, STYLES['white rims, small houses']);
@@ -97,12 +105,34 @@ for (const [name, style] of Object.entries(STYLES)) {
   check('a settlement with no road of its own is one to check', g.doubt.some(d => d.vertex === mid.players[0].settlements[0].intersectionIndex));
 }
 
+// A player whose colour lies between the border's and a land's: a road of theirs can look like a
+// softened border. Every one has to be read or ringed, and no bare edge ringed for it.
+for (const colour of ['#e39b3c', '#d9a441']) {
+  const style = { ...STYLES['white rims, small houses'], colours: ['#d6382c', '#2d6fc4', colour, '#2fa35a'] };
+  let missed = 0, fuss = 0, all = 0;
+  for (const seed of [1, 3]) {
+    const game = playGame({ seed }), { states } = replay(game.options, game.actions), state = states[Math.floor(states.length * (0.2 + 0.1 * seed))];
+    const p = picture(state, style, { px: 700, off: [1, 1] }), f = readPieces(p.getPixel, p.placement, p.px), real = state.players.flatMap(q => q.roads.map(r => r.edgeIndex));
+    const said = new Set(f.doubt.map(d => d.edge)), read = new Set(f.roads.map(r => r.edge));
+    all += real.length;
+    missed += real.filter(e => !read.has(e) && !said.has(e)).length;
+    fuss += f.roads.filter(r => !real.includes(r.edge) && !said.has(r.edge)).length + (f.doubt.filter(d => d.edge !== undefined && !real.includes(d.edge)).length > 1);
+  }
+  check(`no road of a ${colour} player is missed without a word (${missed} of ${all}, ${fuss} rings too many)`, missed === 0 && fuss === 0);
+}
+
 // All of one size: nothing to compare with, so big ones are for the player to look at.
 {
   const game = playGame({ seed: 4 }), mid = replay(game.options, game.actions).states[Math.floor(game.actions.length * 0.6)];
   const all = (from, to) => ({ ...mid, players: mid.players.map(q => ({ ...q, [to]: [...q.cities, ...q.settlements], [from]: [] })) });
   const look = (state, style) => { const p = picture(state, style), f = readPieces(p.getPixel, p.placement, p.px); return f.buildings.filter(b => f.doubt.some(d => d.vertex === b.vertex)).length / f.buildings.length; };
   check('a board of only cities is ringed', Object.values(STYLES).every(style => look(all('settlements', 'cities'), style) === 1));
+  // Heavy compression can eat the edge of one house, which must not make cities of the others.
+  const few = all('cities', 'settlements'), one = few.players[1].settlements[0].intersectionIndex;
+  for (const name of ['white rims, small houses', 'thin lines, dark rims']) {
+    const p = picture(few, STYLES[name], { shrunk: one }), f = readPieces(p.getPixel, p.placement, p.px);
+    check(`${name}: one house too small does not make a city of any other (${f.buildings.filter(b => b.city).length} of ${f.buildings.length})`, f.buildings.every(b => !b.city));
+  }
   check('a board of only settlements is not', Object.values(STYLES).every(style => look(all('cities', 'settlements'), style) === 0));
 }
 

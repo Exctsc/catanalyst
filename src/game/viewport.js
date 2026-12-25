@@ -14,6 +14,9 @@
 // unscaled pixel size `{ w, h }`.
 
 export const MIN_ZOOM = 0.5;
+// The automatic fit may go further: with a panel open on a small phone, half
+// size still hides harbours, and seeing the whole board matters more.
+export const MIN_FIT = 0.3;
 export const MAX_ZOOM = 3;
 
 // How much of the board must stay inside the frame on each axis. Pan is
@@ -25,9 +28,9 @@ export const DEFAULT_VIEW = { zoom: 1, x: 0, y: 0 };
 
 // Only NaN and non-numbers fall back to the default; ±Infinity is a direction,
 // so it clamps to the corresponding bound like any other out-of-range value.
-export function clampZoom(zoom) {
+export function clampZoom(zoom, least = MIN_ZOOM) {
   if (typeof zoom !== 'number' || Number.isNaN(zoom)) return DEFAULT_VIEW.zoom;
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+  return Math.min(MAX_ZOOM, Math.max(least, zoom));
 }
 
 // Largest allowed |offset| on one axis. Derived from the requirement that the
@@ -55,7 +58,7 @@ export function clampPan(pan, zoom, viewport, content) {
 // Clamp a whole view at once — used after a resize, where a previously legal
 // pan can fall outside the new frame's limits.
 export function clampView(view, viewport, content) {
-  const zoom = clampZoom(view.zoom);
+  const zoom = clampZoom(view.zoom, MIN_FIT);
   return { zoom, ...clampPan(view, zoom, viewport, content) };
 }
 
@@ -64,7 +67,7 @@ export function clampView(view, viewport, content) {
 // (relative to the frame centre); solving that for an unchanged screen
 // position across a zoom change gives the pan below.
 export function zoomAt(view, nextZoom, point, viewport, content) {
-  const zoom = clampZoom(nextZoom);
+  const zoom = clampZoom(nextZoom, Math.min(MIN_ZOOM, view.zoom)); // from a small fit, out never means in
   const sx = point.x - viewport.w / 2;
   const sy = point.y - viewport.h / 2;
   const ratio = zoom / view.zoom;
@@ -90,7 +93,7 @@ export function zoomFactorFromWheel(deltaY, ctrlKey) {
 // and shrinking in a small one. Used for the initial view and the Fit button.
 export function fitZoom(viewport, content) {
   if (!viewport.w || !viewport.h || !content.w || !content.h) return DEFAULT_VIEW.zoom;
-  return clampZoom(Math.min(viewport.w / content.w, viewport.h / content.h));
+  return clampZoom(Math.min(viewport.w / content.w, viewport.h / content.h), MIN_FIT);
 }
 
 // How far a press has to travel before it counts as a pan rather than a click.
