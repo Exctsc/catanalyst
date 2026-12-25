@@ -1804,7 +1804,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 .g-compare .g-both-foot { align-items: stretch; gap: 16px; padding: 12px 16px; }
 .g-twin-name i { display: inline-flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 18px; font-style: normal; font-weight: 700; font-family: var(--g-sans); color: #fff7e2; }
 .g-twin-name i::before { content: ''; width: 13px; height: 13px; border-radius: 4px; background: var(--who); }
-.g-compare .g-twin-seam { bottom: 14px; }
+.g-compare .g-twin-seam { bottom: 14px; gap: 22px; }
 .g-compare .g-twin:not(.g-twin-parted) .g-twin-seam { transform: translateX(-38vw); }
 .g-compare .g-twin-seam .g-dice { justify-content: center; }
 /* The words go once they are read; the gold and the empty places stay. */

@@ -1,9 +1,16 @@
-# Can you trust it, and is it beautiful?
+# Can you trust it, and how should it look?
 
 December 24, 2026, the second half of the day. Two jobs: make "What cost the game?" right, then make the app worth looking at.
+
+**The look is not settled.** Tony likes the layout and wants a different art style: crisper, cleaner, more abstract. So work on the art below stopped after
+round nine, and there are [five art directions](../art-directions/index.html) to pick from (download the file and open it in a browser), or as pictures:
+[1 Cut](../art-directions/1-cut.png), [2 Count](../art-directions/2-count.png), [3 Metro](../art-directions/3-metro.png), [4 Cloth](../art-directions/4-cloth.png), [5 Horizon](../art-directions/5-horizon.png). The app is not redrawn until he has picked.
+
 The testers and design critics below are AI ones playing those parts, not real people.
 
-BEFORE_AFTER
+![Before and after on a computer](shots/look-desk.jpg)
+
+![Before and after on a phone](shots/look-phone.jpg)
 
 ## 1. What cost the game?
 
@@ -43,6 +50,7 @@ Everything is drawn in code for this app: no pictures from Catan, Colonist or a 
 - **The board.** Every tile is a raised slab with its own terrain: shadows fall one way, the sea gets deeper away from the beach, harbours are little ships.
   Nothing ever covers a number.
 - **The light follows the leader.** The day starts in the morning and gets later as someone nears ten points. At a win the ships in the winner's own harbours run up a flag.
+- **The dice lie with the roll on top**, as at a real table. You look down on them, and the top is the bright face.
 - **Moves.** Dice tumble in and nothing gives the roll away before they lie still. Cards fly from the tile to the player. The robber leaps. Roads and houses land.
 - **Same dice.** One island tears into two along a seam, with the dice on the seam because both games get the same ones. Each side marks only what the other
   game does not have. A road that forks shows where they split and by how much they are apart.
@@ -56,7 +64,7 @@ Everything is drawn in code for this app: no pictures from Catan, Colonist or a 
 
 ## Critic grades
 
-Each round a new critic, told to be harsh, who had not seen the earlier rounds. 8 means "I would show this to other designers".
+Each round a new critic, told to be harsh, who had not seen the earlier rounds. 8 means "I would show this to other designers". It never got there: the best was 6.8.
 
 | Round | Grade | Its biggest complaint | What changed |
 |---|---|---|---|
@@ -85,5 +93,6 @@ SPEED
 
 ## For Tony to decide
 
+- **The art.** Pick from the [five directions](../art-directions/index.html), whole or in parts: "hexes from 5, robber from 4".
 - The name. It is still Catanalyst.
 - Merging. This pull request sits on top of the first one, and both are drafts. Nothing is live.
