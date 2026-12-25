@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { EDGES, VERTICES } from '../src/game/gameRules.js';
 import { COLOURS } from '../src/game/gameState.js';
 import { HIDDEN_TILE } from '../src/game/twist.js';
-import { CANVAS, NAMES, TILE, SHADES, PIECE, RISE, TOKEN_Y, PIPS_END, shade, fileOf, shadowOf, canvasOf, roadName, chooseLook } from '../src/components/pictures.js';
+import { CANVAS, NAMES, TILE, SHADES, NIGHT_SHADES, PIECE, RISE, TOKEN_Y, PIPS_END, shade, fileOf, shadowOf, canvasOf, roadName, chooseLook } from '../src/components/pictures.js';
 
 let passed = 0, failed = 0;
 const check = (name, ok, got) => { if (ok) { passed++; console.log(`PASS ${name}`); } else { failed++; console.log(`FAIL ${name}${got === undefined ? '' : `: ${JSON.stringify(got)}`}`); } };
@@ -58,6 +58,8 @@ check('the shades are easy to tell apart', COLOURS.every((a, i) => COLOURS.every
 check('anything else is shown as it is', shade('#b9b2a6') === '#b9b2a6' && shade(undefined) === undefined);
 const tool = readFileSync(new URL('../tools/pictures.py', import.meta.url), 'utf8');
 check('the tool that makes the pictures paints in the same shades', Object.entries(SHADES).every(([c, to]) => tool.includes(`'${c.slice(1)}': '${to.slice(1)}'`)));
+check('and a night set in the shades of the night', Object.entries(NIGHT_SHADES).every(([c, to]) => tool.includes(`'${c.slice(1)}': '${to.slice(1)}'`)));
+check('those are easy to tell apart too', COLOURS.every((a, i) => COLOURS.every((b, j) => i === j || apart(NIGHT_SHADES[a.toLowerCase()], NIGHT_SHADES[b.toLowerCase()]) > 80)));
 
 // A building stands on the lower corner of a tile, 50 under its middle. Its roof must not reach the pips.
 check('no roof reaches the pips of the number behind it', ['settlement', 'city'].every(p => 50 - RISE[p] * PIECE >= TOKEN_Y + PIPS_END), RISE);

@@ -8,7 +8,7 @@ import HexBoard from './HexBoard'
 import Icon from './Icons'
 import Drawing from './Drawing'
 import { savePicture } from '../savePicture'
-import { shade } from './pictures'
+import { paint } from './pictures'
 
 const RESOURCES = ['brick', 'wood', 'ore', 'wheat', 'sheep']
 
@@ -37,7 +37,7 @@ export default function ShowBoard({ state, dealt, replay = null, onClose }) {
         </div>
         <div className="g-show-players">
           {state.players.map((p, i) => (
-            <section key={p.id} className={i === state.currentPlayerIndex ? 'g-show-now' : undefined} style={{ borderColor: shade(p.colour), '--who': shade(p.colour) }}>
+            <section key={p.id} className={i === state.currentPlayerIndex ? 'g-show-now' : undefined} style={{ borderColor: paint(p.colour), '--who': paint(p.colour) }}>
               <h2>
                 <span className="g-pname">{p.name}</span>
                 {state.longestRoad === i && <Icon name="road" label="Longest Road" />}

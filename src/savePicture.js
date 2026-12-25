@@ -1,6 +1,6 @@
 // Saves a board on screen as a PNG. Everything in the svg is drawn with plain
 // attributes, so a copy of it looks the same outside the page. Only the numbers need
-// their typeface sent along, and pictures on the board their files: a picture can not load anything.
+// their typeface sent along, named colours their value, and pictures on the board their files: a picture can not load anything.
 import numbers from './fonts/figtree-latin-wght-normal.woff2';
 
 async function inside(url, type) {
@@ -28,7 +28,8 @@ export async function savePicture(svg, name) {
   const pictures = [...copy.querySelectorAll('image[href$=".webp"]')], files = new Map();
   for (const p of pictures) if (!files.has(p.getAttribute('href'))) files.set(p.getAttribute('href'), await inside(p.getAttribute('href'), 'image/webp'));
   pictures.forEach(p => p.setAttribute('href', files.get(p.getAttribute('href'))));
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));
+  const colour = name => getComputedStyle(svg).getPropertyValue(name).trim(), text = new XMLSerializer().serializeToString(copy).replace(/var\((--g-[\w-]+)\)/g, (all, name) => colour(name));
+  const url = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
   try {
     const image = new Image();
     image.src = url;
@@ -37,7 +38,7 @@ export async function savePicture(svg, name) {
     canvas.width = width * SCALE;
     canvas.height = height * SCALE;
     const pen = canvas.getContext('2d');
-    pen.fillStyle = '#efe9e0'; // the table, as --g-floor
+    pen.fillStyle = colour('--g-floor');
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.drawImage(image, 0, 0, canvas.width, canvas.height);
     const link = document.createElement('a');

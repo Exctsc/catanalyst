@@ -3,12 +3,14 @@
 import { memo } from 'react';
 import { canvasOf, shadowOf, roadName, ROAD, TILE } from './pictures.js';
 import { pictured } from './artFiles.js';
+import { useTheme } from '../theme.js';
 import { INK, GOLD, LAND, LAND_OF, NUMBER_FONT } from './land.js';
 
 // A picture with its middle at (x, y). `ground`: it stands on something, and casts its shadow there.
 function Picture({ name, colour, x = 0, y = 0, scale = 1, ground = false }) {
   const [w, h] = canvasOf(name).map(n => n * scale), at = { x: x - w / 2, y: y - h / 2, width: w, height: h, pointerEvents: 'none' };
-  return <>{ground && <image href={pictured(shadowOf(name))} {...at} />}<image href={pictured(name, colour)} {...at} /></>;
+  const theme = useTheme();
+  return <>{ground && <image href={pictured(theme, shadowOf(name))} {...at} />}<image href={pictured(theme, name, colour)} {...at} /></>;
 }
 
 // --- land
@@ -53,9 +55,8 @@ export function TradeIcon() {
 export function DevCardIcon() {
   return (
     <g>
-      <linearGradient id="dev-glass" x1="0" y1="0" x2="0.5" y2="1"><stop offset="0" stopColor="#a99bdc" /><stop offset="1" stopColor="#6d5bb0" /></linearGradient>
-      <rect x={-10.5} y={-14} width={22} height={30} rx={5} fill="#4a3c24" opacity={0.2} />
-      <rect x={-11} y={-15} width={22} height={30} rx={5} fill="url(#dev-glass)" />
+      <rect x={-10.5} y={-14} width={22} height={30} rx={5} fill="#22303a" opacity={0.25} />
+      <rect x={-11} y={-15} width={22} height={30} rx={5} fill="#8573c5" /><rect x={-9.4} y={-13.4} width={18.8} height={13} rx={3.6} fill="#fff" opacity={0.16} />
       <path d="M-7.6,-3V-8.4Q-7.6,-11.8 -4.2,-11.8H4" fill="none" stroke="#fff" strokeOpacity={0.75} strokeWidth={2} strokeLinecap="round" />
       <text y={1.4} textAnchor="middle" dominantBaseline="central" fontSize={17} fontWeight={800} fill="#fff">?</text>
     </g>
@@ -76,7 +77,7 @@ const PIPS = {
 export function Die({ value, x = 0, y = 0, r = 10, rotate = 0 }) {
   return (
     <g transform={`translate(${x},${y}) rotate(${rotate})`}>
-      <rect x={-r} y={-r} width={2 * r} height={2 * r} rx={r * 0.28} fill="#fff" stroke={INK} strokeWidth={r * 0.12} />
+      <rect x={-r} y={-r * 0.86} width={2 * r} height={2 * r} rx={r * 0.36} fill="#b9b0a2" /><rect x={-r} y={-r} width={2 * r} height={2 * r} rx={r * 0.36} fill="#fff" stroke="#d9d1c4" strokeWidth={r * 0.06} />
       {(PIPS[value] ?? []).map(([px, py], i) => (
         <circle key={i} cx={px * r * 0.5} cy={py * r * 0.5} r={r * 0.17} fill={value === 1 ? '#d0563f' : INK} />
       ))}
@@ -100,7 +101,7 @@ export function EndTurnIcon() {
 
 // From a harbour to one of the corners it serves: a row of pebbles.
 export const Pier = ({ x1, y1, x2, y2 }) => (
-  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#d0c1a8" strokeWidth={3.4} strokeLinecap="round" pointerEvents="none" />
+  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--g-pier)" strokeWidth={3.4} strokeLinecap="round" pointerEvents="none" />
 );
 
 // A harbour: what it trades as a small tile with its rate on it, like the number on a tile of the board. Any resource: a plate.

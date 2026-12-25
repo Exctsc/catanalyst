@@ -47,6 +47,9 @@ function Cube({ value, fell, from, near }) {
   )
 }
 
+// Two dice that only lie there, as a picture.
+export const RestingDice = ({ die1, die2 }) => <span className="g-dice g-dice-still" aria-hidden="true"><Cube value={die1} fell={null} from={0} /><Cube value={die2} fell={null} from={1} /></span>
+
 // `fell`: a new value for every roll that just fell, null when they only lie there. `near`: a small drop on the spot.
 export default function Dice({ dice, fell, near = false }) {
   return (

@@ -2,7 +2,7 @@
 // in step with the count on the board itself.
 import { useEffect, useState } from 'react'
 import { Settlement, City, RoadPiece } from './BoardArt'
-import { shade } from './pictures'
+import { paint } from './pictures'
 import Icon from './Icons'
 import { countPoints, COUNT } from '../game/events'
 
@@ -33,7 +33,7 @@ const grouped = steps => [...new Set(steps.map(s => s.kind))].map(kind => {
 export default function Won({ state, onWhy, onBoard }) {
   const { name, colour } = state.players[state.winner], [steps] = useState(() => countPoints(state, state.winner))
   return (
-    <section className="g-won" style={{ '--who': shade(colour) }} role="status" aria-label={`${name} wins`}>
+    <section className="g-won" style={{ '--who': paint(colour) }} role="status" aria-label={`${name} wins`}>
       <Total steps={steps} />
       <div className="g-won-how">
         <h2>{name} wins</h2>

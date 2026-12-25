@@ -7,9 +7,9 @@ import { HIDDEN_TILE } from '../game/twist.js';
 import { COUNT, inARow } from '../game/events.js';
 import { vertexPips } from '../game/analysis.js';
 import { nearest, closest, sayPlace } from '../game/cursor.js';
-import { PIECE, TOKEN_Y, shade } from './pictures.js';
+import { PIECE, TOKEN_Y, paint } from './pictures.js';
 import { Tile, TileShadow, Pane, Disc, ResourceTile, Settlement, City, RoadPiece, Robber, PortArt, Pier } from './BoardArt.jsx';
-import { INK, GOLD, PAPER, FACE_PATH, NUMBER_FONT } from './land.js';
+import { INK, MARK, GOLD, PAPER, FACE_PATH, NUMBER_FONT } from './land.js';
 
 const HEX_PATH = 'M0,-50L43.3,-25V25L0,50L-43.3,25V-25Z';
 
@@ -89,7 +89,7 @@ function RoadSlot({ edgeIndex, glow = false }) {
       <line
         x1={x1} y1={y1} x2={x2} y2={y2}
         className={glow && !hovered ? 'g-spot' : undefined}
-        stroke={hovered || glow ? GOLD : INK}
+        stroke={hovered || glow ? GOLD : MARK}
         strokeOpacity={hovered || glow ? 1 : 0.14}
         strokeWidth={hovered ? 11 : glow ? 7.5 : 6}
         strokeLinecap="round"
@@ -232,7 +232,7 @@ function Count({ steps, colour, slabAt }) {
   spots.forEach(({ i, vertex }) => vertex !== undefined && VERTEX_TO_HEXES[vertex].forEach(h => lands.has(h) || lands.set(h, i)));
   return (
     <g pointerEvents="none">
-      {[['#fff', 7.5], [shade(colour), 4]].map(([line, width]) => [...lands].map(([h, i]) => <path key={`${line} ${h}`} className="g-count-land" d={FACE_PATH} transform={slabAt(h)} fill="none" stroke={line} strokeWidth={width} strokeLinejoin="round" style={late(i)} />))}
+      {[['#fff', 7.5], [paint(colour), 4]].map(([line, width]) => [...lands].map(([h, i]) => <path key={`${line} ${h}`} className="g-count-land" d={FACE_PATH} transform={slabAt(h)} fill="none" stroke={line} strokeWidth={width} strokeLinejoin="round" style={late(i)} />))}
       {/* The road first, then the houses over its ends, then what each is worth. */}
       {spots.toSorted((a, b) => (a.edges ? 0 : 1) - (b.edges ? 0 : 1)).map(({ i, x, y, edges, kind }) => (
         <g key={i} className="g-count" style={late(i)}>
@@ -274,7 +274,7 @@ const Trail = ({ roads, after }) => (
 const dots = (list, r) => list.map(v => { const { x, y } = VERTICES[v]; return `M${x - r},${y}a${r},${r} 0 1 0 ${2 * r},0a${r},${r} 0 1 0 ${-2 * r},0`; }).join('');
 const ALL = VERTICES.map((_, v) => v);
 const Corners = memo(function Corners() {
-  return <path d={dots(ALL, 2.2)} fill={INK} fillOpacity={0.16} pointerEvents="none" />;
+  return <path d={dots(ALL, 2.2)} fill={MARK} fillOpacity={0.16} pointerEvents="none" />;
 });
 
 // Where a building may go: a lit corner each. The light round them comes and goes on a sheet of its own.
@@ -444,7 +444,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       ))}
       {/* And what only the other game has, to see through, in a dashed line. */}
       {ghosts.map(({ vertex, edge, hex, piece, colour }) => {
-        const dashed = { stroke: INK, strokeWidth: 2.6, strokeDasharray: '5 4.5', fill: 'none' };
+        const dashed = { stroke: MARK, strokeWidth: 2.6, strokeDasharray: '5 4.5', fill: 'none' };
         if (hex !== undefined) return <g key={`h${hex}`} pointerEvents="none"><path d={FACE_PATH} transform={slabAt(hex)} {...dashed} strokeWidth={3.6} /><g opacity={0.45} transform={`translate(${robberAt(hex).x},${robberAt(hex).y}) scale(0.9)`}><Robber ground x={0} y={0} /></g></g>;
         if (vertex !== undefined) return <g key={`v${vertex}`} pointerEvents="none"><g opacity={0.62}>{piece === 'city' ? <City ground {...VERTICES[vertex]} scale={PIECE} colour={colour} /> : <Settlement ground {...VERTICES[vertex]} scale={PIECE} colour={colour} />}</g><circle cx={VERTICES[vertex].x} cy={VERTICES[vertex].y - 2} r={20} {...dashed} /></g>;
         const e = edgeEndpoints(edge, 0.8), length = Math.hypot(e.x2 - e.x1, e.y2 - e.y1), turn = Math.atan2(e.y2 - e.y1, e.x2 - e.x1) * 180 / Math.PI;
@@ -505,7 +505,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
         const at = middleOf(place, robberAt), spot = roomFor(at, [...[...halos, ...ghosts].map(o => middleOf(o, robberAt)), ...board.numbers.flatMap((n, i) => (n === null ? [] : [tokenAt(i)])), ...[...placements, ...cities].map(p => VERTICES[p.intersectionIndex]), ...ports], width);
         return (
           <g key={`${place.vertex} ${place.edge} ${place.hex}`} className="g-tag" transform={`translate(${spot.x},${spot.y})`} pointerEvents="none">
-            <path d={`M0,0L${at.x - spot.x},${at.y - spot.y}`} stroke={here ? GOLD : INK} strokeWidth={3} strokeDasharray={`${Math.max(0, Math.hypot(at.x - spot.x, at.y - spot.y) - 20)} 99`} />
+            <path d={`M0,0L${at.x - spot.x},${at.y - spot.y}`} stroke={here ? GOLD : MARK} strokeWidth={3} strokeDasharray={`${Math.max(0, Math.hypot(at.x - spot.x, at.y - spot.y) - 20)} 99`} />
             <rect x={-width / 2} y={-13.5} width={width} height={27} rx={13.5} fill={here ? GOLD : INK} stroke="#fff" strokeWidth={2.2} />
             <text y={-1} textAnchor="middle" dominantBaseline="central" fontFamily={NUMBER_FONT} fontSize={16} fontWeight={700} fill={here ? '#2b2314' : '#fff'}>{text}</text>
           </g>

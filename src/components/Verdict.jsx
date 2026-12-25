@@ -2,7 +2,7 @@
 // won, and shows the place of whatever is pressed. Beside it the one thing to say, large, and the facts under it.
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { Settlement, RoadIcon, DevCardIcon, CityIcon, RobberIcon, SettlementIcon } from './BoardArt'
-import { shade } from './pictures'
+import { paint } from './pictures'
 import { MiniCard, CardFace } from './Cards'
 import { SAYS, couldBuild } from '../game/moments'
 import Icon from './Icons'
@@ -32,7 +32,7 @@ const WORDS = {
 function Points({ of, player }) {
   const house = Shape => <svg viewBox="-20 -20 40 40" width={24} height={24} aria-hidden="true"><Shape colour={player.colour} /></svg>
   return (
-    <span className="g-points" style={{ borderColor: shade(player.colour) }}>
+    <span className="g-points" style={{ borderColor: paint(player.colour) }}>
       <b>{of.vp}</b>
       {of.settlements > 0 && <span title="Settlements, 1 point each">{house(SettlementIcon)}×{of.settlements}</span>}
       {of.cities > 0 && <span title="Cities, 2 points each">{house(CityIcon)}×{of.cities}</span>}
@@ -130,7 +130,7 @@ function Bars({ values, who, players, sign = false }) {
   return (
     <span className={`g-bars${below ? ' g-bars-below' : ''}`}>
       {values.map((v, i) => (
-        <span key={i} className={i === who ? 'g-bar g-bar-who' : 'g-bar'} style={{ '--who': shade(players[i].colour), '--long': Math.abs(v ?? 0) / most }} aria-label={`${players[i].name}: ${v ?? 'never'}`}>
+        <span key={i} className={i === who ? 'g-bar g-bar-who' : 'g-bar'} style={{ '--who': paint(players[i].colour), '--long': Math.abs(v ?? 0) / most }} aria-label={`${players[i].name}: ${v ?? 'never'}`}>
           <svg viewBox="-19 -20 38 32" aria-hidden="true"><Settlement x={0} y={0} colour={players[i].colour} /></svg>
           <span aria-hidden="true"><i className={v < 0 ? 'g-bar-low' : undefined} /></span>
           <b aria-hidden="true">{v === null ? 'never' : v < 0 ? `−${-v}` : sign && v > 0 ? `+${v}` : v}</b>
@@ -357,12 +357,12 @@ export default function Verdict({ game, states, moments, start, onOpen, onClose 
   const shown = facts.find(f => f.key === picked && f.scene) ?? null, scene = shown?.scene ?? main
   const one = f => <Fact key={f.key} fact={f} on={f.key === picked} onPick={() => setPicked(f.key === picked ? null : f.key)} />
   return (
-    <div className="g-why" role="dialog" aria-label="What cost the game?" style={{ '--who': shade(player.colour) }}>
+    <div className="g-why" role="dialog" aria-label="What cost the game?" style={{ '--who': paint(player.colour) }}>
       <header className="g-why-head">
         <h1>What cost the game?</h1>
         <div className="g-why-who" role="group" aria-label="Whose game">
           {players.map((p, i) => i !== last.winner && (
-            <button key={p.id} style={{ '--who': shade(p.colour) }} aria-pressed={i === who} onClick={() => { setWho(i); setPicked(null) }}>
+            <button key={p.id} style={{ '--who': paint(p.colour) }} aria-pressed={i === who} onClick={() => { setWho(i); setPicked(null) }}>
               <svg viewBox="-19 -20 38 32" width={36} height={31} aria-hidden="true"><Settlement x={0} y={0} colour={p.colour} /></svg>
               <span>{p.name}</span>
             </button>

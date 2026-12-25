@@ -44,7 +44,7 @@ const WhichTile = ({ step }) => (
   <svg className="g-which" viewBox="-226 -48 452 412" aria-hidden="true">
     {HEX_CENTERS.map(({ cx, cy }, i) => {
       const now = i === (step === 'top' ? 0 : 18), done = step === 'bottom' && i === 0;
-      return <path key={i} className={now ? 'g-which-now' : undefined} d="M0,-46L39.8,-23V23L0,46L-39.8,23V-23Z" transform={`translate(${cx},${cy})`} fill={now ? '#f0b649' : '#ddd4c6'} stroke={done ? '#f0b649' : 'none'} strokeWidth={6} />
+      return <path key={i} className={now ? 'g-which-now' : undefined} d="M0,-46L39.8,-23V23L0,46L-39.8,23V-23Z" transform={`translate(${cx},${cy})`} fill={now ? '#f0b649' : 'var(--g-line)'} stroke={done ? '#f0b649' : 'none'} strokeWidth={6} />
     })}
   </svg>
 )

@@ -6,7 +6,7 @@ import { forkSigns } from '../game/timeline'
 import Twin from './Twin'
 import Dice from './Dice'
 import { ResourceIcon, Settlement, City, RoadPiece } from './BoardArt'
-import { shade } from './pictures'
+import { paint } from './pictures'
 import { CardFace } from './Cards'
 import Icon from './Icons'
 
@@ -16,7 +16,7 @@ function Versus({ state, other, rows: { real, line, changes }, who, on, onPick }
   const { name, colour } = state.players[who], up = line.vp - real.vp
   const titles = [['road', 'longestRoad', 'Longest Road'], ['army', 'largestArmy', 'Largest Army']].filter(([, key]) => (state[key] === who) !== (other[key] === who)).map(([icon, key, label]) => ({ icon, label, d: state[key] === who ? 1 : -1 }))
   return (
-    <button className="g-vs" style={{ '--who': shade(colour) }} aria-pressed={on} onClick={onPick} aria-label={`${name}: ${real.vp} points in the real game, ${line.vp} in the what if${changes.length ? `. Cards: ${changes.map(({ card, d }) => `${d > 0 ? '+' : '−'}${Math.abs(d)} ${card}`).join(', ')}` : ''}`}>
+    <button className="g-vs" style={{ '--who': paint(colour) }} aria-pressed={on} onClick={onPick} aria-label={`${name}: ${real.vp} points in the real game, ${line.vp} in the what if${changes.length ? `. Cards: ${changes.map(({ card, d }) => `${d > 0 ? '+' : '−'}${Math.abs(d)} ${card}`).join(', ')}` : ''}`}>
       <span className="g-vs-name"><svg viewBox="-19 -20 38 32" aria-hidden="true"><Settlement x={0} y={0} colour={colour} /></svg><i>{name}</i></span>
       <span className="g-vs-points" key={`${real.vp} ${line.vp}`}><b>{real.vp}</b>{up !== 0 && <><Icon name="on" size={13} /><b className="g-vs-line">{line.vp}</b></>}</span>
       <span className="g-vs-cards">
@@ -57,12 +57,12 @@ function Fork({ cmp, who, at, onAt }) {
   const spread = list => list.reduce((out, m) => [...out, { ...m, x: Math.max(m.x, (out.at(-1)?.x ?? -99) + 40) }], [])
   const placed = [...spread(signs.trunk.map(m => ({ ...m, x: px(m.stop), y: MID }))), ...['real', 'line'].flatMap(side => spread(signs[side].map(m => ({ ...m, side, x: sx(Math.max(0, m.stop)) + (m.stop ? 0 : 12), y: LANE[side] }))))]
   return (
-    <div className="g-fork" style={{ '--who': shade(colour), '--cut': cut / 1000, '--at': here / 1000 }}>
+    <div className="g-fork" style={{ '--who': paint(colour), '--cut': cut / 1000, '--at': here / 1000 }}>
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-        {[['#fff', 13], [null, 7]].map(([under, width]) => (
+        {[['var(--g-panel)', 13], [null, 7]].map(([under, width]) => (
           <g key={width} fill="none" strokeWidth={width} strokeLinecap="round">
             <path d={way('real')} stroke={under ?? '#a9a294'} vectorEffect="non-scaling-stroke" />
-            <path d={way('line')} stroke={under ?? '#7a6fc0'} vectorEffect="non-scaling-stroke" />
+            <path d={way('line')} stroke={under ?? 'var(--g-other-way)'} vectorEffect="non-scaling-stroke" />
           </g>
         ))}
       </svg>
@@ -70,7 +70,7 @@ function Fork({ cmp, who, at, onAt }) {
         <svg key={`${side} ${stop} ${kind} ${i}`} className={`g-fork-sign g-strip-${kind}`} viewBox="-17 -17 34 34" style={{ left: `${x / 10}%`, top: `${y}%` }} aria-hidden="true">
           {kind === 'house' ? <Settlement x={0} y={0} colour={colour} /> : kind === 'city' ? <City x={0} y={0} colour={colour} />
             : kind === 'laid' ? <RoadPiece x1={-11} y1={9} x2={11} y2={-5} colour={colour} />
-            : <><circle r={14.5} fill="#fff" stroke={shade(colour)} strokeWidth={4} /><g transform="translate(-10,-10)" color="#333d52"><Icon name={kind} size={20} /></g></>}
+            : <><circle r={14.5} fill="#fff" stroke={paint(colour)} strokeWidth={4} /><g transform="translate(-10,-10)" color="#333d52" style={{ '--g-panel': '#fff' }}><Icon name={kind} size={20} /></g></>}
         </svg>
       ))}
       <span className="g-fork-cut"><Icon name="fork" size={15} /> {cmp.split?.turn ? `Turn ${cmp.split.turn}` : 'Here'}</span>
@@ -124,7 +124,7 @@ export default function CompareBoards({ cmp, shared = false, note = null, onClos
       {missing.length > 0 && <li><i className="g-gone" />Only in {other}</li>}
     </ul>
   )
-  const won = state => state.winner !== null && <span className="g-twin-won" style={{ '--who': shade(state.players[state.winner].colour) }}><Icon name="trophy" /> {state.players[state.winner].name}</span>
+  const won = state => state.winner !== null && <span className="g-twin-won" style={{ '--who': paint(state.players[state.winner].colour) }}><Icon name="trophy" /> {state.players[state.winner].name}</span>
   const onKey = useEffectEvent(e => {
     if (e.key === 'Escape') { e.stopPropagation(); onClose() }
     if (e.target.matches?.('input')) return // the handle moves itself

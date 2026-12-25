@@ -1,7 +1,7 @@
 // What happened, in pictures: one row a move, in its player's colour. Pressing a row goes there.
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { Tile, DevCardIcon, Settlement, City, RoadPiece, Robber } from './BoardArt'
-import { shade } from './pictures'
+import { paint } from './pictures'
 import { DicePair } from './WhatIf'
 import Icon from './Icons'
 import { logRow, logGroups } from '../game/logWords'
@@ -52,7 +52,7 @@ const Entry = memo(function Entry({ entries, later, players, onPick }) {
   const gains = paid.map(e => ({ ...logRow(e.text), who: e.playerIndex })).filter(e => e.kind === 'gain')
   return (
     <button
-      className={`g-log-entry g-log-${row.kind}${later ? ' g-log-later' : ''}`} style={colour ? { '--who': shade(colour) } : undefined}
+      className={`g-log-entry g-log-${row.kind}${later ? ' g-log-later' : ''}`} style={colour ? { '--who': paint(colour) } : undefined}
       disabled={!onPick} onClick={() => onPick(entry.id)} aria-label={says} title={says}
     >
       <Row row={row} colour={colour} players={players} />

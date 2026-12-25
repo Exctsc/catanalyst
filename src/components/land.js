@@ -1,6 +1,7 @@
 // The colours the drawn parts share with the pictures, and the shape of a tile's top.
 export const NUMBER_FONT = "'Figtree Variable', system-ui, sans-serif";
 export const INK = '#333d52', GOLD = '#f0b649', PAPER = '#fffdf9';
+export const MARK = 'var(--g-ink)'; // drawn on the table itself: dark by day, light by night
 export const LAND = { forest: '#3f8463', hills: '#d18d82', pasture: '#b5cba3', fields: '#dfba70', mountains: '#8fa3cd', desert: '#d6cbbb', hidden: '#bdb4a6' };
 export const LAND_OF = { brick: 'hills', wood: 'forest', ore: 'mountains', wheat: 'fields', sheep: 'pasture' };
 

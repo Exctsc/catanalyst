@@ -4,7 +4,8 @@
     python3 tools/pictures.py <folder with the renders> <name of the look>
 
 They go to src/art/<look>. The usual look is soft-glass; any other is shown by the address, "?look=<name>",
-and may hold only the pictures in which it differs.
+and may hold only the pictures in which it differs. Its night, for the dark colours, is a folder of its own with
+"-night" after the name: soft-glass-night.
 
 The renders are transparent PNGs, 6 px or more to a board unit, named as in src/components/pictures.js:
 tile-wood, tile-brick, tile-sheep, tile-wheat, tile-ore, tile-desert, tile-back, robber, settlement, city,
@@ -21,12 +22,13 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 # Files are named after the colour in a saved game and painted in the calmer shade shown for it (SHADES in pictures.js).
 COLOURS = {'e74c3c': 'cb4b45', '3498db': '3f82c6', '2ecc71': '37a56b', 'f39c12': 'e59a34'}
+NIGHT = {'e74c3c': 'ee6362', '3498db': '63a2e8', '2ecc71': '4fc488', 'f39c12': 'f2b24c'}  # as NIGHT_SHADES
 UNITS = {'tile': (126, 147), 'robber': (90, 90), 'settlement': (70, 70), 'city': (90, 90), 'road': (70, 70), 'disc': (48, 48)}  # as CANVAS in pictures.js
 SHARP = {'tile': 4, 'robber': 5, 'settlement': 5, 'city': 5, 'road': 5, 'disc': 6, 'shadow': 2}  # px to a unit in the app
 # A tile on its own gets no light from its neighbours, so all is lifted a little, to look as it does among them.
 LIFT = 0.86
 COLOUR = 1.12
-SHADE = (40, 31, 20)  # a warm shadow, for a warm table
+SHADE, NIGHT_SHADE = (40, 31, 20), (8, 14, 19)  # a warm shadow for a warm table, a cold one for dark blue
 GREY = 148  # what a plain side of a grey piece comes out as; this much is the player's colour itself
 RISE = {'settlement': 18.8, 'city': 23.6}  # as RISE in pictures.js
 PIECES = ['settlement', 'city', 'road-up', 'road-right', 'road-left']
@@ -60,7 +62,7 @@ def disc(k=20):
     return out
 
 
-def split(picture):
+def split(picture, shade):
     """The thing without its shadow, and the shadow alone, which goes on for a little under the thing."""
     alpha = picture.getchannel('A')
     thing = alpha.point(lambda v: max(0, min(255, round((v - 215) * 255 / 35))))
@@ -70,7 +72,7 @@ def split(picture):
         shadow = Image.composite(shadow.filter(ImageFilter.MaxFilter(7)), shadow, inside)
     picture = ImageEnhance.Color(picture.convert('RGB').point(lambda v: round(255 * (v / 255) ** LIFT))).enhance(COLOUR)
     picture.putalpha(thing)
-    return picture, Image.merge('RGBA', [Image.new('L', alpha.size, c) for c in SHADE] + [shadow.filter(ImageFilter.GaussianBlur(1.5))])
+    return picture, Image.merge('RGBA', [Image.new('L', alpha.size, c) for c in shade] + [shadow.filter(ImageFilter.GaussianBlur(1.5))])
 
 
 def save(picture, to, units, sharp):
@@ -80,6 +82,7 @@ def save(picture, to, units, sharp):
 
 def main(source, out):
     out.mkdir(parents=True, exist_ok=True)
+    colours, shade = (NIGHT, NIGHT_SHADE) if out.name.endswith('-night') else (COLOURS, SHADE)
     for name in PLAIN + PIECES:
         file, kind = source / f'{name}.png', name.split('-')[0]
         if not file.exists() and name != 'disc':
@@ -89,11 +92,11 @@ def main(source, out):
         w, h = UNITS[kind]
         if abs(picture.width / picture.height - w / h) > 0.01:
             sys.exit(f'{name}: {picture.width} x {picture.height} is not the shape of {w} x {h}')
-        thing, shadow = split(picture)
+        thing, shadow = split(picture, shade)
         if name in RISE and (rise := h / 2 - thing.getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()[1] * h / picture.height) > RISE[name] + 0.5:
             print(f'{name}: rises {rise:.1f} units, more than {RISE[name]}: its roof will lie over the pips of the number behind it')
-        for colour in COLOURS if name in PIECES else [None]:
-            save(tint(thing, COLOURS[colour]) if colour else thing, out / (f'{name}-{colour}.webp' if colour else f'{name}.webp'), (w, h), SHARP[kind])
+        for colour in colours if name in PIECES else [None]:
+            save(tint(thing, colours[colour]) if colour else thing, out / (f'{name}-{colour}.webp' if colour else f'{name}.webp'), (w, h), SHARP[kind])
         if kind != 'tile' or name == 'tile-back':
             save(shadow, out / f"{'tile' if kind == 'tile' else name}-shadow.webp", (w, h), SHARP['shadow'])
     files = sorted(out.glob('*.webp'))

@@ -17,6 +17,16 @@ December 24, 2026, evening. Tony picked glossy "soft glass" 3D tiles. This puts 
 
 ![The real game and the what-if, side by side](shots/glass-compare.jpg)
 
+## Day and night
+
+![Day and night](shots/glass-night.jpg)
+
+- **The app follows the phone's own light or dark setting.** The moon or the sun on the home page, and in the game menu, changes it. Your choice is remembered.
+- **Night is a dark blue table.** The number plates and the dice stay white, and the main button turns white too.
+- **Player colours are a little lighter at night**, so they stand out from the blue. Saved games and links are the same in both.
+- **All words can be read in both.** A test measures every text colour on every background, and a second check measured the words on the real screens. The bar is the usual guideline: 4.5 to 1, or 3 to 1 for large words. It found three weak ones, all fixed: the green and the red words on the day's table, and the name on a development card.
+- By day the orange player on the bare table is only 1.9 to 1. The house still has its shape and shadow, as in the picture Tony picked.
+
 ## Swapping the look
 
 One folder a look, the same file names in each: `src/art/soft-glass/`. To add one:
@@ -24,7 +34,7 @@ One folder a look, the same file names in each: `src/art/soft-glass/`. To add on
 1. `python3 tools/pictures.py <folder with the renders> <name>` makes the small files.
 2. Open the app with `?look=<name>` at the end of the address.
 
-A look may hold only the pictures in which it differs. The tool cuts each render into the thing and its shadow, so nothing gets a grey box or a dirty edge, and it
+Its night pictures go in a folder with `-night` after the name. A look may hold only the pictures in which it differs: what is missing comes from the day, or from the usual look. The tool cuts each render into the thing and its shadow, so nothing gets a grey box or a dirty edge, and it
 colours each piece for the four players.
 
 ## Size
@@ -51,7 +61,7 @@ A phone-sized page with the processor slowed four times, on a slow laptop with n
 
 ## Checked
 
-- 1,407 tests in 54 files, the build and the lint pass.
+- 1,434 tests in 55 files, the build and the lint pass.
 - Every screen at five window sizes from 360 to 1,920 pixels wide: no text cut off or outside its box.
 - Setup, the board, the dice, the replay and the comparison, all without a mouse.
 - Reduce Motion: things only fade or change colour.
@@ -91,9 +101,9 @@ The first one, an hour earlier, had not seen the picture or the rivals and gave 
 | Replay: numbers and pictures jammed together | A fixed place for each resource, zeros left out |
 | Thick rings lay over the numbers in "What cost the game?" | Small beads on the corners |
 | **The shine at the foot of a tile looks like a flat pale patch, not like gloss** | **Not changed: it is in the renders.** In the picture Tony picked it is a bright curved streak |
-| Comparison and replay are crowded on a phone | **Not changed** |
-| Phone: the trade panel covers the lowest harbours | **Not changed** |
-| Flat dice and hexes in the New game choices beside 3D tiles | **Not changed** |
+| Comparison and replay are crowded on a phone | Comparison: no harbours, boards a fifth larger, the players on one slim line. Replay: sharing moved to the top, and the board got its room |
+| Phone: the trade panel covers the lowest harbours | The board shrinks to the space that is left, on any phone |
+| Flat dice and hexes in the New game choices beside 3D tiles | Real tiles, number plates and dice |
 
 ## Not checked
 

@@ -21,6 +21,9 @@ export const shadowOf = name => `${name.startsWith('tile') ? 'tile' : name}-shad
 // tools/pictures.py paints the pieces in the same shades (tested).
 export const SHADES = { '#e74c3c': '#cb4b45', '#3498db': '#3f82c6', '#2ecc71': '#37a56b', '#f39c12': '#e59a34' };
 export const shade = colour => SHADES[colour?.toLowerCase()] ?? colour;
+// On dark blue they are a little lighter. The page paints with paint(): a name from the stylesheet that follows day and night.
+export const NIGHT_SHADES = { '#e74c3c': '#ee6362', '#3498db': '#63a2e8', '#2ecc71': '#4fc488', '#f39c12': '#f2b24c' };
+export const paint = colour => (SHADES[colour?.toLowerCase()] ? `var(--g-p-${colour.slice(1).toLowerCase()})` : colour);
 export const fileOf = (name, colour) => (colour ? `${name}-${colour.slice(1).toLowerCase()}` : name);
 
 // A road lies one of three ways: up, rising to the right, or falling to the right (rising to the left).
@@ -35,3 +38,6 @@ export function chooseLook(search, looks, usual) {
   const asked = new URLSearchParams(search).get('look');
   return looks.includes(asked) ? asked : usual;
 }
+
+// Where its pictures come from, the later over the earlier: a look may bring only some, and its night is a folder of its own ("frost-night").
+export const foldersOf = (look, usual, theme) => [...new Set([usual, look])].flatMap(name => (theme === 'night' ? [name, `${name}-night`] : [name]));

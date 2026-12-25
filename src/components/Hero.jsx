@@ -5,7 +5,7 @@ import Twin from './Twin'
 import Dice from './Dice'
 import { DEFAULT_BOARD } from '../game/gameRules'
 import { countPoints } from '../game/events'
-import { shade } from './pictures'
+import { paint } from './pictures'
 
 // Turn 75 of a game played by the test bots. Green has eight points. What they did: end the turn. A road wins.
 const [RED, BLUE, GREEN, ORANGE] = ['#E74C3C', '#3498DB', '#2ECC71', '#F39C12']
@@ -56,7 +56,7 @@ export default function Hero({ children }) {
   const counted = scene === COUNTED && roll.key === null, laid = scene >= LAID
   const island = { board: DEFAULT_BOARD, robberHex: 0, live: true, roll: landed?.key === roll.key ? landed : null, ...(shown < PIECES.length ? pieces(shown, false) : REAL) }
   return (
-    <header className="g-hero" style={{ '--who': shade(GREEN) }}>
+    <header className="g-hero" style={{ '--who': paint(GREEN) }}>
       <div className="g-hero-words">{children}</div>
       <Twin
         className="g-hero-twin" parted={scene !== SETUP}

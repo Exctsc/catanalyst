@@ -18,7 +18,8 @@
   files themselves), `artFiles.js` finds the files, `python3 tools/pictures.py <renders> <look>` makes them.
 - **A thing and its shadow are two pictures.** The four colours of a piece share one shadow, all tiles share one and it lies under the whole island, so nothing is
   dirtied by its neighbour, and in the log and on buttons things stand without any. `ground` on a piece adds the shadow. Pieces are rendered once in grey and coloured by the tool.
-- **Players' colours in the state (`COLOURS`) are names**: they are stored in saved games and links and never change. What is shown is `shade(colour)`, a calmer tone, in the pictures too.
+- **Players' colours in the state (`COLOURS`) are names**: they are stored in saved games and links and never change. What is shown is a calmer tone (`SHADES`, and `NIGHT_SHADES` on dark blue), in the pictures too. In the page use `paint(colour)`: a variable that follows day and night.
+- **Day and night** (`src/theme.js`): the phone's setting until the player picks one (`catanalyst.theme` in localStorage; picking is final, there is no way back to "follow the phone" but clearing it). `index.html` marks the page before it is painted. Every colour is a variable at the top of `game.css`, once for each; `tests/theme.test.mjs` measures the contrast. Never write a colour in a rule unless it is the same by day and by night, like the dice and the number plates. A saved picture gets the variables' values written in.
 - **No roof reaches the pips**: `PIECE`, `RISE`, `TOKEN_Y` and `PIPS_END` in `pictures.js` are tested against each other, and the tool warns when a render stands higher.
 - `land.js` has the few colours the drawn parts share with the pictures and the outline of a tile's face (`FACE_PATH`). `BoardArt.jsx` has the pictures as components, the harbours
   and the action signs; `HexBoard.jsx` puts them together and animates only what is new (`useFresh`, on while `live`).

@@ -3,6 +3,8 @@
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
 const SIGNS = {
+  moon: <path d="M20.4,14.2A8.8,8.8 0 1 1 9.8,3.6A7,7 0 0 0 20.4,14.2Z" fill="currentColor" />,
+  sun: <><circle cx={12} cy={12} r={4.6} fill="currentColor" /><path d="M12,2.4V4.6M12,19.4V21.6M2.4,12H4.6M19.4,12H21.6M5.2,5.2L6.8,6.8M17.2,17.2L18.8,18.8M5.2,18.8L6.8,17.2M17.2,6.8L18.8,5.2" {...line} /></>,
   cards: <><rect x={3} y={5.5} width={10.5} height={15} rx={2} transform="rotate(-9 8 13)" fill="currentColor" opacity={0.5} /><rect x={9.5} y={3.5} width={11} height={16} rx={2} transform="rotate(7 15 11)" fill="currentColor" /></>,
   army: <><path d="M12,2.2L20,5V11.4C20,16.6 16.6,20 12,22C7.4,20 4,16.6 4,11.4V5Z" fill="currentColor" /><path d="M12,6V16.4M8.6,9.4H15.4" fill="none" stroke="var(--g-panel, #fff)" strokeWidth={2.2} strokeLinecap="round" /></>,
   road: <><path d="M8.6,2.5H15.4L21.5,21.5H2.5Z" fill="currentColor" /><path d="M12,4.6V7.4M12,10.4V13.6M12,16.8V20.4" stroke="var(--g-panel, #fff)" strokeWidth={2} strokeLinecap="round" /></>,

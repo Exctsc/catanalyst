@@ -4,7 +4,7 @@ import { memo, useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { race, stretches, rest, milestones, together } from '../game/timeline'
 import { SAYS } from '../game/moments'
 import { Settlement, City } from './BoardArt'
-import { shade } from './pictures'
+import { paint } from './pictures'
 import Icon from './Icons'
 
 const LANE = 100, FOOT = 94, HIGH = 88
@@ -23,7 +23,7 @@ const Signs = memo(function Signs({ signs, colours }) {
         <svg key={`${stop} ${player} ${kind}`} className={`g-strip-sign g-strip-${kind}`} viewBox="-17 -17 34 34" style={{ left: `${left}%`, top: `${top}%` }} aria-hidden="true">
           {kind === 'house' ? <Settlement x={0} y={0} colour={colours[player]} /> : kind === 'city' ? <City x={0} y={0} colour={colours[player]} />
             : kind === 'won' ? <g transform="translate(-15,-15)" color="#d99a2b"><Icon name="trophy" size={30} /></g>
-            : <><circle r={14.5} fill="#fff" stroke={shade(colours[player])} strokeWidth={4} /><g transform="translate(-10,-10)" color="#333d52"><Icon name={kind} size={20} /></g></>}
+            : <><circle r={14.5} fill="#fff" stroke={paint(colours[player])} strokeWidth={4} /><g transform="translate(-10,-10)" color="#333d52" style={{ '--g-panel': '#fff' }}><Icon name={kind} size={20} /></g></>}
         </svg>
       ))}
     </div>
@@ -36,7 +36,7 @@ const Moments = memo(function Moments({ moments, stops, players, onHint }) {
   return together(moments.map(m => ({ ...m, stop: stops.findLastIndex(s => s <= m.index) })), near).map(pins => {
     const says = pins.map(m => why(m, players)).join('. ')
     return (
-      <button key={pins[0].index} onPointerEnter={() => onHint({ stop: pins[0].stop, text: why(pins[0], players) })} onPointerLeave={() => onHint(null)} className="g-strip-moment" data-stops={pins.map(m => m.stop).join(' ')} style={{ left: `${(pins[0].stop / total) * 100}%`, '--back': `${Math.min(100, Math.max(0, 50 + (pins[0].stop / total > 0.88 ? (pins[0].stop / total - 0.88) * 417 : pins[0].stop / total < 0.06 ? (pins[0].stop / total - 0.06) * 833 : 0)))}%`, '--who': shade(players[pins[0].player].colour) }} title={says} aria-label={says}>
+      <button key={pins[0].index} onPointerEnter={() => onHint({ stop: pins[0].stop, text: why(pins[0], players) })} onPointerLeave={() => onHint(null)} className="g-strip-moment" data-stops={pins.map(m => m.stop).join(' ')} style={{ left: `${(pins[0].stop / total) * 100}%`, '--back': `${Math.min(100, Math.max(0, 50 + (pins[0].stop / total > 0.88 ? (pins[0].stop / total - 0.88) * 417 : pins[0].stop / total < 0.06 ? (pins[0].stop / total - 0.06) * 833 : 0)))}%`, '--who': paint(players[pins[0].player].colour) }} title={says} aria-label={says}>
         {[...new Set(pins.map(m => SIGN[m.kinds[0].kind] ?? 'hammer'))].slice(0, pins.length > 1 ? 1 : 2).map(name => <Icon key={name} name={name} size={17} />)}{pins.length > 1 && <b>×{pins.length}</b>}
       </button>
     )
@@ -108,7 +108,7 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
           <button className="g-round" onClick={() => go(at + 1)} disabled={at === total} aria-label="Step forward" title="Step forward (→)"><Icon name="on" /></button>
           <button className="g-round" onClick={forward} disabled={at === total} aria-label="Turn forward" title="Turn forward (Shift →)"><Icon name="last" /></button>
         </div>
-        <p className="g-time-says" style={{ '--who': said === null ? '#b9b2a6' : shade(players[said].colour) }}><b>{now.player === null ? 'Setup' : `Turn ${now.turn}`}</b> <span>{says}</span></p>
+        <p className="g-time-says" style={{ '--who': said === null ? '#b9b2a6' : paint(players[said].colour) }}><b>{now.player === null ? 'Setup' : `Turn ${now.turn}`}</b> <span>{says}</span></p>
         {children}
       </div>
       <div className="g-lanes" style={{ '--lanes': players.length }}>
@@ -117,12 +117,12 @@ export default function Timeline({ at, total, starts, states, stops, actions, mo
         </div>
         <div className="g-strip g-strip-game" onPointerMove={point} onPointerLeave={() => setMark(null)}>
         <svg viewBox={`0 0 1000 ${players.length * LANE}`} preserveAspectRatio="none" aria-hidden="true">
-          {areas.map((d, i) => <g key={i}><rect x={0} y={i * LANE + LANE - FOOT} width={1000} height={2 * FOOT - LANE} fill={shade(colours[i])} opacity={0.17} /><path d={d} fill={shade(colours[i])} opacity={0.82} stroke={shade(colours[i])} strokeWidth={2.5} vectorEffect="non-scaling-stroke" /></g>)}
+          {areas.map((d, i) => <g key={i}><rect x={0} y={i * LANE + LANE - FOOT} width={1000} height={2 * FOOT - LANE} fill={paint(colours[i])} opacity={0.17} /><path d={d} fill={paint(colours[i])} opacity={0.82} stroke={paint(colours[i])} strokeWidth={2.5} vectorEffect="non-scaling-stroke" /></g>)}
           <rect x={x(now.from)} width={Math.max(4, x(now.to) - x(now.from))} y={0} height={players.length * LANE} fill="#fff" opacity={0.2} />
           {shown && <rect x={x(shown.from)} width={x(shown.to) - x(shown.from)} y={0} height={players.length * LANE} fill="#fff" opacity={0.12} />}
         </svg>
         <Signs signs={signs} colours={colours} />
-        {peek && <span className="g-strip-peek" style={{ '--x': peek.x, '--who': over.player === null ? '#b9b2a6' : shade(players[over.player].colour) }} aria-hidden="true"><b>{peek.turn}</b> {peek.text}</span>}
+        {peek && <span className="g-strip-peek" style={{ '--x': peek.x, '--who': over.player === null ? '#b9b2a6' : paint(players[over.player].colour) }} aria-hidden="true"><b>{peek.turn}</b> {peek.text}</span>}
         <span className="g-strip-later" style={here} />
         <span className="g-strip-head" style={here} />
         <input

@@ -1,7 +1,7 @@
 // The numbers behind a position: what everyone's land gives, how the dice fell, where cards came from.
 import { playerPips, expectedPerRoll, rollHistogram, incomeBreakdown, GAIN_KEYS, LOSS_KEYS, RESOURCES } from '../game/analysis'
 import { ResourceIcon, Settlement } from './BoardArt'
-import { shade } from './pictures'
+import { paint } from './pictures'
 import { LAND, LAND_OF, INK } from './land'
 
 const SOURCE = {
@@ -41,7 +41,7 @@ function Rolls({ bins }) {
           <g key={b.total}>
             <title>{`${b.total}: rolled ${b.actual}, expected ${b.expected.toFixed(1)}`}</title>
             {b.actual > 0 && <path d={`M${at(i) - 11},${H - FOOT}V${y(b.actual) + 4}q0,-4 4,-4h14q4,0 4,4V${H - FOOT}Z`} fill={b.total === 7 ? '#b9b2a6' : '#8fa3cd'} />}
-            <text x={at(i)} y={y(b.actual) - 5} textAnchor="middle" fontSize={15} fontWeight={800} fill={INK}>{b.actual}</text>
+            <text x={at(i)} y={y(b.actual) - 5} textAnchor="middle" fontSize={15} fontWeight={800} fill="var(--g-text)">{b.actual}</text>
             <circle cx={at(i)} cy={H - 15} r={13} fill="#fff" /><text x={at(i)} y={H - 14.4} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={800} fill={hot ? '#c8472f' : INK}>{b.total}</text>
           </g>
         )
@@ -61,7 +61,7 @@ function Cards({ players, income }) {
         {rows.map(([k, side, sign]) => (
           <tr key={k} className={`g-an-${side}`}>
             <th scope="row">{SOURCE[k]}</th>
-            {income.map((p, i) => <td key={i}>{p[side][k] > 0 ? <><i style={{ width: `${(p[side][k] / most) * 100}%`, background: shade(players[i].colour) }} /><b>{sign}{p[side][k]}</b></> : <b className="g-an-none">0</b>}</td>)}
+            {income.map((p, i) => <td key={i}>{p[side][k] > 0 ? <><i style={{ width: `${(p[side][k] / most) * 100}%`, background: paint(players[i].colour) }} /><b>{sign}{p[side][k]}</b></> : <b className="g-an-none">0</b>}</td>)}
           </tr>
         ))}
       </tbody>
