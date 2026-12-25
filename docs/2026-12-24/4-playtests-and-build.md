@@ -61,7 +61,7 @@ For creators and coaches. On the Big board, drag to draw an arrow and press to r
 
 | Choice | Why |
 |---|---|
-| Built "same dice" before the two modes | It is what no other tool does. See [the top player report](3-top-players.md) |
+| Built "same dice" before the two modes | A different move only teaches you something if the luck stays the same. See [the top player report](3-top-players.md) |
 | Old saved games keep the old rules | So they replay move for move and keep their winner |
 | Undo after "Done" goes back into the editor | One press should not wipe out a position that took 40 clicks |
 | Same steals and dev cards only until the line changes something | After that the hands and the deck are different, so they cannot match |

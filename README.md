@@ -7,9 +7,8 @@ control the dice, and replay or branch any game, all on one screen.
 
 ## Why I built this
 
-I'm Tony, and I made Catanalyst because competitive Catan players have nowhere to study
-their games. I wanted one tool that anyone who plays Catan seriously could open and use to
-get better.
+I'm Tony, and I made Catanalyst to study my own Catan games. I wanted one tool that anyone who
+plays Catan seriously could open and use to get better.
 
 I've had friends try it, from casual players on Colonist to national-level players,
 including the 2025 Canadian national champion, and they've all liked it. What they keep
@@ -33,10 +32,9 @@ after a game.
 
 ## The problem
 
-Casual Catan platforms are built for playing, not studying. You can't rebuild the board
-from last night's game, set up the exact position where you made a choice, decide what
-the dice will do, or rewind a finished game and try a different line. Chess players
-have had analysis boards for decades. Catan players have screenshots.
+Most Catan sites are built for playing first. After a game you want to rebuild the board from a
+screenshot, set up the exact position where you made a choice, decide what the dice will do, and
+try a different line. Chess players have had analysis boards for decades. This is one for Catan.
 
 ## Features
 
