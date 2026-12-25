@@ -53,7 +53,7 @@ const WhichTile = ({ step }) => (
   </svg>
 )
 
-function TracePanel({ trace, checks, tiles, order, duel, onOrder, onLoad, onRealign, onUse, onRemove }) {
+function TracePanel({ trace, checks, board: { tiles, numbers }, order, duel, onOrder, onLoad, onRealign, onUse, onRemove }) {
   if (!trace) {
     return (
       <div className="g-side-section">
@@ -79,13 +79,15 @@ function TracePanel({ trace, checks, tiles, order, duel, onOrder, onLoad, onReal
   }
   if (step === 'done') {
     const short = pieces ? shortOfHouses(pieces) : []
+    const twice = checks.length ? [] : [...new Set(overCounted(numbers).map(h => numbers[h]))] // checked, and still too many of a number
     const odds = landOdds(tiles) // of the board as it is now, so it goes when put right
     return (
       <div className="g-side-section">
         <strong>Compare it with your picture</strong>
         <Spot trace={trace} box={[BOARD_MIN_X, BOARD_MIN_Y, BOARD_WIDTH, BOARD_HEIGHT]} label="Your picture" />
         {odds && <span className="g-errors">Found {odds}. Press the wrong one on the board and put it right.</span>}
-        <span className={checks.length ? 'g-errors' : 'g-ok'}>{checks.length ? `${many(checks.length, 'spot')} we are not sure of, ringed on the board.` : 'Nothing left that we doubt.'} <b>Something else wrong? Press that tile or port.</b></span>
+        {twice.length > 0 && <span className="g-errors">There are too many tiles with {twice.join(' and ')}. Press the wrong one on the board and put it right.</span>}
+        <span className={checks.length ? 'g-errors' : 'g-ok'}>{checks.length ? `${many(checks.length, 'spot')} we are not sure of, ringed on the board.` : twice.length || odds ? '' : 'Nothing left that we doubt.'} <b>Something else wrong? Press that tile or port.</b></span>
         {pieces && (
           <span className="g-ok">
             Also found {many(pieces.roads.length, 'road')}, {many(pieces.buildings.filter(b => !b.city).length, 'settlement')} and {many(pieces.buildings.filter(b => b.city).length, 'city', 'cities')} of {many(new Set([...pieces.roads, ...pieces.buildings].map(p => p.player)).size, 'player')}. <b>Set up a position on it</b> starts with them on the board.
@@ -369,7 +371,7 @@ export default function BoardEditor({ initialBoard, initialImageFile = null, onS
           )}
           <TracePanel
             trace={trace} checks={checks}
-            tiles={board.tiles}
+            board={board}
             onLoad={loadTrace}
             order={order.slice(0, FORMATS[format].players)} duel={format === 'duel'}
             onOrder={next => setOrder([...next, ...order.slice(next.length)])}

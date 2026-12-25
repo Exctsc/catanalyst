@@ -448,6 +448,9 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
   spot by spot, enlarged from the picture, with our reading beside it. After reading, the board shows only what was read. The
   picture is no longer under it, because its own numbers showed through and made a misread one look right.
 - **Ports a crop cut off** (`fillPorts`): from three ships on, those seen are kept, the others are filled in and marked as guesses.
+  One guess puts all nine up for checking (`portsToCheck`): in tight crops a port that looked sure was wrong too often.
+- **Things a reading can't hide**: a number the board has too many of (`overCounted`), a colour with fewer than two houses
+  (`shortOfHouses`), and coast outside the picture (`edgesOutside`) are each said in words in the editor.
 - **1v1 ranked** (`format.js`): `state.format` is only there for `duel`. Points to win, the safe hand, trades and the friendly
   robber (`robberHexes`) all come from `formatOf(state)`. Files and links of a 1v1 game are version 2, others are unchanged.
 - **Pieces from a screenshot** (`readPieces`, `piecesFor`, `pieceEdits`): the bare borders show how far the two clicks were
@@ -480,7 +483,9 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Trades on a what if** (`playReal`): a real settlement or city that no longer fits is built after one or two bank trades if those
   pay for it (assumption: nobody lets a point go for that). Roads and dev cards are left out instead.
 - **Lining up a picture** (`lineUp.js`): `settle` follows the borders and is exact, but only finds them within 0.15 of a hex. In between, a
-  search for the spot where each hex has one colour finds the board up to 0.45 of a hex away.
+  search for the spot where each hex has one colour finds the board up to 0.45 of a hex away. Glossy tiles never have one colour,
+  so a small gain there does not move a board that already fits.
+- **Whiter paper** (`readToken`): a shine or a pale table can run into a token. If the patch is no disc or square, it is looked for again with less grey allowed.
 - **A crooked line-up** (`readingProblem`): land more than two hexes over what a normal board has is refused, with "Use it anyway".
 - **Turn number**: `setTurn` takes `turn`; only changing the number keeps the turn's dev card as played.
 - **Turn order of a screenshot**: no picture shows it for sure, so the board editor asks. `setColour` swaps two players' colours; seats and names stay.

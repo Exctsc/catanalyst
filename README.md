@@ -83,15 +83,16 @@ try a different line. Chess players have had analysis boards for decades. This i
   for fingers.
 - **Board generator**: standard random boards, or **balanced** boards with no touching
   6/8 and no touching equal numbers.
-- **Board from a screenshot**: load a screenshot of an online game's board (tested on Colonist),
-  click the top-left and bottom-right hexes to line it up, and the terrain, number tokens and all
-  9 ports fill in. It reads night mode, dimmed or warm screens, phone screenshots and crops. Runs entirely in the browser, no OCR: terrain by colour; numbers from the
-  token's pips, digit count and closed loops; ports by finding each ship, following its docks to
-  the coastal edge, and reading the sail's icon. Roads, settlements and cities are read as well, and
-  **Set up a position on it** starts with them on the board and the screenshot underneath, so you can see
-  what still needs a click. Anything doubtful is ringed and comes up spot by spot, enlarged from your
-  picture, and one press puts it right. The hard cases and the pieces have only been measured on pictures
-  drawn for the tests, not yet on real screenshots ([results](docs/2026-12-24/7-screenshot-and-1v1.md)).
+- **Board from a screenshot**: load a screenshot of an online game's board (an earlier version was tested on Colonist),
+  click the top-left and bottom-right hexes to line it up, and the terrain, number tokens and all 9
+  ports fill in. It reads night mode, dimmed or warm screens, phone screenshots and crops. Runs
+  entirely in the browser, no OCR: terrain by colour; numbers from the token's pips, digit count and
+  closed loops; ports by finding each ship, following its docks to the coastal edge, and reading the
+  sail's icon. Roads, settlements and cities are read as well, and **Set up a position on it**
+  starts with them on the board and the screenshot underneath, so you can see what still needs a
+  click. Anything doubtful is ringed and comes up spot by spot, enlarged from your picture, and one
+  press puts it right. The hard cases and the pieces have only been measured on pictures drawn for
+  the tests, not yet on real screenshots ([results](docs/2026-12-24/7-screenshot-and-1v1.md)).
 - **Board editor**: pick a picture (land, number or port) and click the board to put it down, and slide
   ports along the coast. Validates
   against standard counts, with a free mode for custom layouts.
