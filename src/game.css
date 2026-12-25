@@ -600,28 +600,6 @@ a.g-btn {
 
 /* ---------- Analysis tab ---------- */
 .g-analysis { flex: 0 0 auto; }
-.g-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12.5px;
-  font-variant-numeric: lining-nums tabular-nums;
-}
-.g-table th,
-.g-table td {
-  padding: 3px 4px;
-  text-align: right;
-  border-bottom: 1px solid var(--g-border);
-}
-.g-table thead th {
-  color: var(--g-text-dim);
-  font-weight: 600;
-}
-.g-table tbody th {
-  text-align: left;
-  padding-left: 6px;
-  font-weight: 600;
-}
-
 /* Keep the header one line tall whatever the status says, so the board never
    jumps under the cursor when the status text changes. */
 .g-header > *,
@@ -1157,7 +1135,6 @@ a.g-btn {
 .g-side-section .g-modal-row input[type='number'] { width: 56px; min-height: 38px; font: inherit; font-size: 18px; font-weight: 800; text-align: center; }
 .g-side-section .g-modal-row .g-count-res input { width: 100%; box-sizing: border-box; }
 .g-rename { width: 100%; padding: 8px; font-size: 16px; }
-.g-game-name .g-warning { display: block; margin-top: 6px; }
 .g-seat { display: flex; align-items: center; padding: 6px; font-size: 18px; }
 .g-seat-picked { outline: 3px solid var(--g-accent); }
 /* Whose points came from what: the number, then the pictures. */
