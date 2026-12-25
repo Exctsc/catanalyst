@@ -39,7 +39,7 @@ export default function Won({ state, onWhy, onBoard }) {
         <ol>
           {grouped(steps).map(({ kind, own, points, word }) => (
             <li key={kind} style={{ animationDelay: `${COUNT.start + own[0].i * COUNT.step}ms` }}>
-              <span>{own.map(({ i }) => <i key={i} style={{ animationDelay: `${COUNT.start + i * COUNT.step}ms` }}>{PICTURE[kind] ? <svg viewBox="-19 -18 38 34" aria-hidden="true">{PICTURE[kind](colour)}</svg> : <Icon name={kind === 'army' ? 'army' : 'trophy'} size={34} />}</i>)}<b>{points}</b></span>
+              <span>{own.map(({ i }) => <i key={i} style={{ animationDelay: `${COUNT.start + i * COUNT.step}ms` }}>{PICTURE[kind] ? <svg viewBox="-19 -18 38 34" aria-hidden="true">{PICTURE[kind](colour)}</svg> : <Icon name={kind === 'army' ? 'army' : 'trophy'} size={34} />}</i>)}<b>+{points}</b></span>
               <small>{word}</small>
             </li>
           ))}

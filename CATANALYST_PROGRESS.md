@@ -13,31 +13,31 @@
 
 ## The look (2026-12-24)
 
-- `components/land.js` draws each terrain as flat facets in a few colours, seeded by the tile's place, so a board always looks the
-  same. Every terrain is a raised slab with a height of its own (`RISE`), and shadows fall where the sun of the hour (`SUN`) throws them.
-  `BoardArt.jsx` has the slabs, pieces, ships, sea bed and beach; `HexBoard.jsx` puts them together and animates only what is new
-  (`useFresh`, on while `live`). No filters, no blur, shapes merged by colour: a phone has to scrub it at 60 frames a second.
-- **The board is drawn on sheets**, bottom to top: `.g-sea-bed`, `.g-water` (two wave patterns that slide), `.g-land` (tiles, numbers,
-  ports, light), `.g-island` (robber, roads, houses, places to press), `Spots` (the corners that can be built on, lit), `Sea` (surf) and `Trail` and `Fleet` (a win).
-  A move only draws `.g-island` again.
-  Boards that stand still and exported pictures (`savePicture.js`) draw it all in one svg.
-- **On a wide screen the sea runs under everything** and the panels float on it; a phone keeps its bars. `.g-game` is a grid there (last part of
+- **Glossy tiles on a warm white table.** The board is pictures of 3D renders, in one folder a look: `src/art/<look>/`, the same file names in each. The usual one is `soft-glass`;
+  `?look=<name>` in the address shows another, and a look may hold only the pictures in which it differs. `components/pictures.js` has names and sizes (tested against the
+  files themselves), `artFiles.js` finds the files, `python3 tools/pictures.py <renders> <look>` makes them.
+- **A thing and its shadow are two pictures.** The four colours of a piece share one shadow, all tiles share one and it lies under the whole island, so nothing is
+  dirtied by its neighbour, and in the log and on buttons things stand without any. `ground` on a piece adds the shadow. Pieces are rendered once in grey and coloured by the tool.
+- `land.js` has the few colours the drawn parts share with the pictures and the outline of a tile's face (`FACE_PATH`). `BoardArt.jsx` has the pictures as components, the harbours
+  and the action signs; `HexBoard.jsx` puts them together and animates only what is new (`useFresh`, on while `live`).
+- **The board lies on sheets**, bottom to top: `.g-land` (tiles, numbers, ports), `.g-island` (robber, roads, houses, places to press), `Spots` (the corners that can be built
+  on, lit) and `Trail` (a win). A move only draws `.g-island` again. Boards that stand still and exported pictures (`savePicture.js`) draw it all in one svg.
+- **On a wide screen the table runs under everything** and the panels lie on it; a phone keeps its bars. `.g-game` is a grid there (last part of
   `game.css`): the island over the whole height, and one column beside it with the players and the log over the tray, which holds the cards and what
   they buy. `.g-body` is `display: contents`. With `.g-foot` (a replay, a win) the tray lies along the bottom. Whatever opens for a choice lies over
   the log, never over the island. In a window under 830 px high the build buttons lie down.
-- **Ships lie where `dock` in `gameRules.js` puts them**: straight out from the middle of their two corners, one hex size away, for old saves too. The board is
-  only as wide as its ships (`PADDING_X`, `PADDING_Y`), so an island fills a phone from side to side.
+- **Harbours lie where `dock` in `gameRules.js` puts them**: straight out from the middle of their two corners, one hex size away, for old saves too. The board is
+  only as wide as its harbours (`PADDING_X`, `PADDING_Y`), so an island fills a phone from side to side.
 - **The log has one line for a roll and all it paid** (`logGroups` in `game/logWords.js`). In a replay the hands give way while the Analysis tab is open.
-- **What belongs to a player or can be chosen is cream, like the sails in harbour** (`#fbf0d6`, ink `#1c2a33`, a band in the player's colour): the scores, the
-  hands in a replay, the players in a comparison and on the big board, and what a new game can be. A card in hand carries its count on a number token. The rest of the
-  column floats on the sea.
+- **White is what can be pressed or belongs to a player, dark ink is the one main button, gold is what is picked or new, purple is the what-if.** The colours are variables at the top of `game.css`.
+  A resource card is its tile (`ResourceIcon`), with its count on a white disc in the hand. One typeface, Figtree, for everything.
 - **The four scores are one row** over the log on a wide screen (`g-players-row`), and they stay in sight while something opens under them. On a phone the
   tray has a small handle on its edge, the cards across the whole width, the prompt with undo beside it, and the build buttons.
 - **During setup every free corner is lit**; the mouse or the arrow keys on one outline its tiles and say how many pips it has, and the column
-  shows what it would bring (`Corner.jsx`, `cornerBrings` in `game/analysis.js`; `wire.js` carries the corner there without drawing the game again). After setup the corners are faint.
-- **A what-if lies in a violet sea** (`OtherSea`, on `HexBoard`'s `other`) with a sign over it (`WhatIfSign`), so it is never taken for the real game. The
-  comparison uses the same two seas.
-- **A comparison never dims a board.** Gold is what only this game has, dashed is what only the other has, and the legend lies on the sea. On a phone
+  shows what it would bring (`Corner.jsx`, `cornerBrings` in `game/analysis.js`; `wire.js` carries the corner there without drawing the game again). After setup the corners show only in the editor.
+- **A what-if lies on a lilac table** (`OtherFloor`, on `HexBoard`'s `other`) with a sign over it (`WhatIfSign`), so it is never taken for the real game. The
+  comparison uses the same two tables.
+- **A comparison never dims a board.** Gold is what only this game has, dashed is what only the other has, and the legend lies on the table. On a phone
   "Large" gives one board the whole height, and a press on it turns to the other.
 - **Nothing covers a number.** The robber stands behind his tile's number, his gold runs along the tile's edge, what only the other game has shows
   through in a dashed line (`piecesOnlyIn` says which piece and whose), and the sums of a win hang over a road (`byRoof`).
@@ -59,30 +59,27 @@
 - **The board can be played by keyboard**: Tab to it, arrows go from place to place, Enter presses. `game/cursor.js` picks the place and says it
   aloud (tested); `HexBoard` gathers the places from whatever can be pressed at that moment.
 - Keep `:has()` off `:root` and off anything that wraps the board: it made every step of a replay restyle the whole page.
-- `Dice.jsx` CSS cubes, thrown in from the right and in sight from the first frame; `Icons.jsx` one set of signs instead of emoji; `Timeline.jsx`
+- `Dice.jsx` CSS cubes, thrown in from the right and in sight from the first frame; `Icons.jsx` one set of signs instead of emoji.
 - `die.js` is how a die lies: the face on top is what was rolled, as with real dice, and you look down on it from 60 degrees. The top is bright, the sides darker (tests/die.test.mjs).
-- `docs/art-directions/` holds five flat art directions, drawn in code (`src/`). Tony turned all five down on 2026-12-24: the next look is glossy 3D renders in calm colours, made elsewhere. The drawn art stays until he has picked one.
-- **Pictures can take the place of the drawings** (`components/pictures.js` names and sizes, `artFiles.js` which files there are, `tools/pictures.py` turns renders into them): a file in `src/art` replaces its drawing everywhere, on the board, in the log, on the cards and in a saved picture; what has no file stays drawn. Numbers, harbours, sea and beach are always drawn. There are no files yet.
-  the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`). A sign on the sea says
+- `docs/art-directions/` holds five flat art directions, drawn in code (`src/`). Tony turned all five down on 2026-12-24 and picked glossy "soft glass" renders.
+- `Timeline.jsx` the replay's strip: a lane a player, filled as high as their points, and pins to look at again (data in `game/timeline.js`). A sign on the table says
   the turn and what was just done, or why the pin under the mouse is there; a pin rings the places where that build was possible (`couldBuild` in `game/moments.js`). That sign is always about
   the board as it stands: what the mouse is over on the strip gets a tag of its own right there; "Try another move here" stands at its end. Points read the same there and in the list.
   `Compare.jsx` both games, one tile a player and the road that forks (`forkSigns`). The strip's signs are drawn once: only the handle knows where the replay
   stands, and its flag says the turn and what was just done.
 - What a scrub step does not change must stay the same object: `Land`, `Port`, `Road`, the houses and the log are memoised, and
   the log and the sounds wait while the handle is held.
-- **The light follows the leader.** `hour(state)` in `game/events.js` goes from morning (0) to dusk (4, at nine points on view); 5 is the evening while
-  a win is counted. `HexBoard` lays one flat colour over the sea and one over the land; pieces and numbers stay clear of it.
-- **A win keeps the board readable**: the winner's pieces are lifted one by one and the tiles round them take the winner's colour along their edge, the others step back a little, a light runs along the winner's roads and the
-  ships in the winner's own harbours run up a flag. The robber's tile keeps its colour under dark stripes. Every piece has a pale rim (`Rim`, `RoadRim`).
+- **A win keeps the board readable**: the winner's pieces are lifted one by one and the tiles round them take the winner's colour along their edge, the others step back a little, and a light runs along the winner's
+  roads. The robber's tile goes dull under a grey veil.
 - **What just happened is staged.** `game/events.js` works out which cards moved, whose points to count and in what order (tested);
   `Flights.jsx` flies the cards, `Won.jsx` and `Count` in `HexBoard.jsx` count a win, `GameLog.jsx` + `game/logWords.js` show the log in pictures.
-- **Anything that keeps moving sits on a sheet of its own** (`Sea`, `Beckon`, `Trail`, `Fleet`: transform and opacity only). An animation inside the board's own
-  svg draws the whole board again every frame, so those are short, and the change of light goes in nine steps.
+- **Anything that keeps moving sits on a sheet of its own** (`Beckon`, `Trail`: transform and opacity only). An animation inside the board's own
+  svg draws the whole board again every frame, so those are short.
 - `Hero.jsx` replays turn 75 of a game the test bots played: what happened, and the same position with one more road.
 - `Analysis.jsx`: pips, rolls and where the cards came from. The header's other buttons are in one menu (`#more`, a popover).
 - When every development card nobody has seen is a victory point, buying one is certain, and the search counts it so.
 - `game/verdict.js` runs in a worker. `game/winline.js` is the search; `tests/win-oracle.mjs` is the slow one it is checked against.
-- Fonts: Alegreya Sans and Alegreya (SIL Open Font License, `src/fonts/OFL.txt`), served from here.
+- Font: Figtree (SIL Open Font License, `src/fonts/OFL.txt`), served from here.
 
 ---
 
@@ -100,7 +97,7 @@ multiplayer, AI and chat are deliberately out of scope.
 src/
   main.jsx, index.css        Vite entry
   App.jsx                    screen switcher (home / editor / game / guest), game library, autosave, import/export, ?board= and ?join= links, hosting + joining
-  game.css                   the whole dark theme: CSS variables + every g-* class
+  game.css                   the whole theme: CSS variables + every g-* class
   components/
     Home.jsx                 new game (board + dice mode), join a friend's room, saved games, board editor, import
     Cards.jsx                resource cards, click-to-pick rows, trade panel
@@ -110,7 +107,7 @@ src/
     GameScreen.jsx           the play screen + sandbox panel, replay panel, analysis tab, trade UI
     HexBoard.jsx             SVG board; renders only from gameRules geometry + gameState.board
     BoardViewport.jsx        zoom/pan frame around the board (CSS transform)
-    BoardArt.jsx             hand-drawn SVG art: terrain icons, beach, pieces, robber, harbours, bar icons
+    BoardArt.jsx             tiles, pieces and robber as pictures; harbours and bar icons in SVG
   game/                      pure, no React — all tested in Node
     gameRules.js             geometry: vertices, hexes, edges, adjacency, port slots, board extents, standard counts, DEFAULT_BOARD
     gameState.js             createGame(options) → initial state; default export is a fixed-seed game for tests
@@ -269,7 +266,7 @@ and tells a guest when the host is gone.
   Monopoly). Follows the replay position when replaying.
 
 **Shell**
-- **Board art** (added after the run, at Tony's request): drawn in SVG in `BoardArt.jsx`, no image
+- **Board art** (added after the run, at Tony's request; **replaced on 2026-12-24 by pictures, see "The look"**): drawn in SVG in `BoardArt.jsx`, no image
   files or licences. The whole board area is sea (the frame's background) with a sand beach around the island; each tile has a soft bevel and
   an illustration above its token (pines, sheep, wheat, bricks, snowy peaks; a cactus fills the
   desert); settlements are houses, cities a tall house with a hall, the robber a pawn standing

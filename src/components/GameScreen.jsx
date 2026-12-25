@@ -937,7 +937,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   )
 
   return (
-    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying || sandbox ? ' g-replaying' : ''}${replaying || wonBar ? ' g-foot' : ''}${rings ? ' g-ringed' : ''}${tab === 'analysis' && !finished ? ' g-reading' : ''}${rolling ? ' g-rolling' : ''}${tradeOpen && showActions && !preRoll && !offer ? ' g-trading' : ''}${dragging ? ' g-scrubbing' : ''}`}>
+    <div className={`g-app g-game${trayOpen ? '' : ' g-tray-folded'}${replaying || sandbox ? ' g-replaying' : ''}${sandbox ? ' g-editing' : ''}${replaying || wonBar ? ' g-foot' : ''}${rings ? ' g-ringed' : ''}${tab === 'analysis' && !finished ? ' g-reading' : ''}${rolling ? ' g-rolling' : ''}${tradeOpen && showActions && !preRoll && !offer ? ' g-trading' : ''}${dragging ? ' g-scrubbing' : ''}`}>
       <header className="g-header">
         <button className="g-brand" onClick={onHome} title="Home" aria-label="Home"><Icon name="hex" size={28} /><span className="g-brand-text"> Catanalyst</span></button>
         <span className="g-turn"><svg viewBox="-19 -20 38 32" width={30} height={26} aria-hidden="true"><Settlement colour={(winner ?? currentPlayer).colour} /></svg>{winner ? `${winner.name} won` : `${currentPlayer.name}'s turn`}</span>

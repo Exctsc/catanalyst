@@ -179,14 +179,14 @@ const Numbers = memo(function Numbers({ numbers, hidden, dealt }) {
 const OtherFloor = () => <path className="g-other-floor" d="M-3000,-3000H3000V3000H-3000Z" fill="#dcd6ea" pointerEvents="none" />;
 
 // The tiles a roll pays from rise out of the island for a moment.
-const Lift = memo(function Lift({ board, total, robberHex }) {
+const Lift = memo(function Lift({ board, total, robberHex, edge = GOLD }) {
   return board.numbers.flatMap((n, i) => (n !== total || i === robberHex ? [] : [(
     <g key={i} transform={`translate(${HEX_CENTERS[i].cx},${HEX_CENTERS[i].cy})`} pointerEvents="none">
       <path className="g-lift-hole" d={FACE_PATH} fill="#b8ab98" />
       <g className="g-lift">
         <g transform="translate(0,-7)">
           <Tile ground terrain={board.tiles[i]} />
-          <path d={FACE_PATH} fill="none" stroke={GOLD} strokeWidth={4} strokeLinejoin="round" />
+          <path d={FACE_PATH} fill="none" stroke={edge} strokeWidth={4} strokeLinejoin="round" />
           <Token cx={0} cy={TOKEN_Y} number={n} />
         </g>
       </g>
@@ -281,13 +281,13 @@ const Corners = memo(function Corners() {
 const Spots = memo(function Spots({ free, own }) {
   return (
     <g pointerEvents="none">
-      <path d={dots(free, 5.6)} fill={GOLD} stroke="#fff" strokeWidth={2.2} />
+      <path d={dots(free, 4.9)} fill={GOLD} stroke="#fff" strokeWidth={2} />
       <path d={dots(own, 20)} fill="none" stroke={GOLD} strokeWidth={4} />
     </g>
   );
 });
 const Beckon = memo(function Beckon({ free }) {
-  return <svg className="g-beckon" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} aria-hidden="true"><path d={dots(free, 9.4)} fill="none" stroke={GOLD} strokeWidth={2.2} /></svg>;
+  return <svg className="g-beckon" viewBox={`${VB_MIN_X} ${VB_MIN_Y} ${VB_W} ${VB_H}`} aria-hidden="true"><path d={dots(free, 7.8)} fill="none" stroke={GOLD} strokeWidth={1.8} /></svg>;
 });
 
 // What a corner is worth, said by the board itself: its tiles in gold and their pips together, while a mouse
@@ -428,7 +428,7 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
       {/* The robber's tile loses its shine. Its number stays as clear as the others: it counts again the moment the robber leaves. */}
       {robber && art && <path key={`dark ${robberHex}`} className={jump ? 'g-darken' : undefined} d={FACE_PATH} transform={slabAt(robberHex)} fill="#5c564e" fillOpacity={0.5} pointerEvents="none" />}
       {robber && art && !dealt && !hidden && board.numbers[robberHex] !== null && <Token cx={tokenAt(robberHex).x} cy={tokenAt(robberHex).y} number={board.numbers[robberHex]} />}
-      {roll && <Lift key={`lift ${roll.key}`} board={board} total={roll.total} robberHex={robberHex} />}
+      {roll && <Lift key={`lift ${roll.key}`} board={board} total={roll.total} robberHex={robberHex} edge={plain ? '#fff' : GOLD} />} {/* beside another game gold means "only here" */}
       {/* A whole tile to notice gets its edge drawn, under the pieces, so that its number stays free. */}
       {[['#fff', 9], [INK, 4.6]].map(([colour, width]) => marks.map(({ hex }) => hex !== undefined && <path key={`${colour} ${hex}`} d={FACE_PATH} transform={slabAt(hex)} fill="none" stroke={colour} strokeWidth={width} strokeLinejoin="round" pointerEvents="none" />))}
       {/* Gold under a piece: only this game has it. */}
@@ -469,6 +469,13 @@ export default function HexBoard({ board, underlay = null, hexOpacity = 1, pipLa
           </g>
         );
         if (hex !== undefined) return null; // its edge is drawn under the pieces
+        // A free corner gets a bead of its own size: a ring would lie over the numbers beside it.
+        if (vertex !== undefined && ![...placements, ...cities].some(p => p.intersectionIndex === vertex)) return (
+          <g key={i} pointerEvents="none">
+            <circle cx={VERTICES[vertex].x} cy={VERTICES[vertex].y + 2.5} r={11.5} fill="#4a3d28" opacity={0.22} />
+            <circle cx={VERTICES[vertex].x} cy={VERTICES[vertex].y} r={9.5} fill="#fff" stroke={INK} strokeWidth={4} />
+          </g>
+        );
         const r = number !== undefined ? 23 : port !== undefined ? 34 : vertex !== undefined ? 21 : 17;
         const [a, b] = edge !== undefined ? EDGES[edge].map(v => VERTICES[v]) : [];
         const { x, y } = vertex !== undefined ? VERTICES[vertex]

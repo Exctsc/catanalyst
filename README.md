@@ -48,7 +48,7 @@ have had analysis boards for decades. Catan players have screenshots.
   everyone's real moves up to your next turn; a move that no longer fits is left out and named.
   Pick "New dice" instead to see the same spot with fresh luck.
 
-  ![The real game and the what if, side by side](docs/2026-12-24/shots/new-compare.jpg)
+  ![The real game and the what if, side by side](docs/2026-12-24/shots/glass-compare.jpg)
 
 - **What cost the game?** Pick a player and see the win they let go, if there was one: the turn, the moves in
   pictures, the spot on the board, and what they did instead. It looks through every build, bank trade and card
@@ -112,10 +112,9 @@ have had analysis boards for decades. Catan players have screenshots.
   expected cards per roll, a histogram of rolled totals against the 2d6 expectation,
   and an income breakdown (rolls, setup, trades, dev cards, steals; losses to the robber,
   discards and Monopoly).
-- Original board art (SVG, no image files): the board as a relief map on a sea chart. Every tile is a small landscape
-  lit from the same side, no two of a kind alike; depth lines run round the island, and harbours are moored
-  ships with their goods on the sail. Dice tumble, pieces are set down, the robber jumps, and a roll lights up
-  the land that pays. With Reduce Motion on, all of it simply appears.
+- Original board art: glossy 3D tiles and pieces, rendered for this app, on a warm white table. Resource cards
+  are the same tiles. Dice tumble, pieces are set down, the robber jumps, and a roll lifts the tiles that pay.
+  With Reduce Motion on, all of it simply appears.
 - Zoom and pan (wheel, trackpad pinch, touch, or the − / + / Fit buttons), the board opening
   fitted to the window, synthesized sound effects with a mute
   toggle, and an action log.
