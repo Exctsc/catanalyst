@@ -81,6 +81,11 @@
 - **Anything that keeps moving sits on a sheet of its own** (`Beckon`, `Trail`: transform and opacity only). An animation inside the board's own
   svg draws the whole board again every frame, so those are short.
 - `Hero.jsx` replays turn 75 of a game the test bots played: what happened, and the same position with one more road.
+  "Try this turn" opens that very moment as a what-if (`game/example.js`, packed like a shared link; `tests/example.test.mjs`
+  checks that what the page says about it is true). A what-if before its first move does not open on both boards and does not
+  offer the real turn yet: there is nothing to compare.
+- **Nothing lies on a harbour.** A phone's board leaves room for the tab of the card tray and for the sign of a what-if; on a computer
+  a long line about a move has its own strip above each of the two boards.
 - `Analysis.jsx`: pips, rolls and where the cards came from. The header's other buttons are in one menu (`#more`, a popover).
 - When every development card nobody has seen is a victory point, buying one is certain, and the search counts it so.
 - `game/verdict.js` runs in a worker. `game/winline.js` is the search; `tests/win-oracle.mjs` is the slow one it is checked against.
@@ -561,6 +566,10 @@ failed while zero-travel synthetic clicks passed. Capture is now taken only once
 - **Fonts were enlarged after the run at Tony's request** (CSS sizes ~15% up, Home larger still), an explicit exception to "no restyling".
 - **Screenshot number reading** trusts the token's structure (pips, digit count, loops, red ink) rather than recognising digit shapes, so it works across token styles without OCR; desert hexes are always left without a number.
 - **The Home file import is relabelled "Open a Catanalyst game file"**: online platforms don't export games, so it is presented as moving Catanalyst's own exports between browsers, and "Board from a screenshot" is the way in for online games.
+
+**First visit (2026-12-28, branch `first-visit`)**
+- **A roll that brings the player to move nothing is said in words** ("A 5 brings Player 1 no cards"). A 7 is not: the robber speaks for itself.
+- **A won what-if leads to both boards** instead of "What cost the game?", which is about the real game.
 
 **Earlier sessions (still current)**
 - The dev deck is the standard 25 (14 Knight, 5 VP, 2 each Road Building / Year of Plenty / Monopoly).

@@ -7,7 +7,7 @@ import { NOTE_MAX } from '../game/shareLink'
 import { DEV_META, DEV_ORDER } from './devMeta'
 import ShowBoard from './ShowBoard'
 import { PIECE_LIMITS, vpCardCount } from '../game/gameActions'
-import { cardMoves, countPoints } from '../game/events'
+import { cardMoves, countPoints, paidNothing } from '../game/events'
 import { keyMoments, worthALook, couldBuild } from '../game/moments'
 import { formatOf, FRIENDLY } from '../game/format'
 import { parseDiceScript, formatDiceQueue, DICE_LABELS } from '../game/dice'
@@ -485,7 +485,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const [doubt, setDoubt] = useState(picture?.doubt ?? [])
   const [copyLink, setCopyLink] = useState(null) // a share link the browser would not copy
   const [noting, setNoting] = useState(false) // writing a note to go with the link
-  const [greeting, setGreeting] = useState(startAt !== null) // the words on a game opened from a link, until closed
+  const [greeted, setGreeting] = useState(startAt !== null ? game.actions.length : null) // the words on a game opened from a link, until closed or the first move
+  const greeting = greeted === game.actions.length
   const [copied, setCopied] = useState(null) // what the message about a copied link says
   useEffect(() => {
     if (!copied) return
@@ -524,7 +525,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   // an online game: it shows every player's cards.
   const parentGame = online ? null : parent?.game, parentAt = parent?.at
   const cmp = useMemo(() => (parentGame ? compareLines(parentGame, parentAt, game) : null), [parentGame, parentAt, game])
-  const [comparing, setComparing] = useState(startAt !== null && startAt === game.actions.length) // a shared line opens on both boards
+  const [comparing, setComparing] = useState(startAt !== null && startAt === game.actions.length && !(parent && startAt <= parent.at + 1)) // a shared line opens on both boards, once it has a move of its own
   const [shared, setShared] = useState(comparing) // until that first look is closed
   const [showing, setShowing] = useState(false) // the big board with every hand
   // The browser's Back closes a full-screen view first, then the replay, then the game.
@@ -739,7 +740,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   }
   const [notice, setNotice] = useState(null) // what the real moves left out, shown until the next move: { at, text }
   const told = notice?.at === game.actions && notice.text
-  const realTurn = cmp?.turn && !sandbox && !replaying
+  const untouched = Boolean(parent) && game.actions.length === undoFloor // a what-if before its first move: nothing to set against the real game yet
+  const realTurn = cmp?.turn && !sandbox && !replaying && !untouched
   const noRealTurn = !sandbox && !replaying && winner === null && cmp?.turnProblem // why it can't go on
   const warnings = useMemo(() => (sandbox ? positionWarnings(game.state) : []), [sandbox, game.state])
 
@@ -851,7 +853,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
   const ask = kind => on => setQuestion(was => (on ? { kind, at: game.actions } : was?.kind === kind ? null : was))
   const asked = question?.at === game.actions ? question.kind : null
   function aboutTile(kind) {
-    if (isSetup) return 'You build once everyone has placed two settlements'
+    if (isSetup) return `Not yet. First place a ${gameState.setup.expecting}: choose a glowing ${gameState.setup.expecting === 'road' ? 'edge' : 'corner'}`
     const cost = BUILD_COSTS[kind], hand = currentPlayer.resources
     const short = Object.entries(cost).some(([r, n]) => hand[r] < n)
     if (kind === 'devCard' ? gameState.devCardDeck.length === 0 : piecesLeft[kind] <= 0) return 'None left'
@@ -871,6 +873,8 @@ export default function GameScreen({ game, setGame, online = null, parent = null
     else if (mode === 'road') prompt = 'Choose a glowing edge to build a road'
     else if (mode === 'settlement') prompt = 'Choose a glowing corner to build a settlement'
     else if (mode === 'city') prompt = 'Choose a glowing settlement to make it a city'
+    else if (untouched) prompt = 'What if? Build, trade, or end the turn'
+    else if (news?.roll && !rolling && paidNothing(news.before, gameState, me)) prompt = `A ${news.roll.total} brings ${currentPlayer.name} no cards. ${ANY_MOVE}`
     else prompt = ANY_MOVE
   } else if (robber?.stage === 'move' && interactive && !sandbox && myTurn) {
     prompt = `${currentPlayer.name}: choose a hex to move the robber there${friendly ? `, not beside a player with only ${FRIENDLY} points` : ''}`
@@ -1007,7 +1011,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
           {greeting && !sandbox && (
             <div className="g-toast g-copy-link g-greeting" role="status">
               <span>{startNote ? <><Icon name="note" /> {startNote}</> : 'Someone shared this game with you. Try another move: it does not change theirs.'}</span>
-              <button className="g-panel-close" onClick={() => setGreeting(false)} aria-label="Close">×</button>
+              <button className="g-panel-close" onClick={() => setGreeting(null)} aria-label="Close">×</button>
             </div>
           )}
           {copyLink && (
@@ -1155,7 +1159,7 @@ export default function GameScreen({ game, setGame, online = null, parent = null
         <button className="g-tray-toggle" onClick={() => setTrayOpen(o => !o)} aria-expanded={trayOpen} aria-label={trayOpen ? 'Hide cards' : undefined}>
           {trayOpen ? <Icon name="back" size={17} /> : 'Show cards'}
         </button>
-        {wonBar && <Won state={gameState} onBoard={() => setBannerSeen(true)} onWhy={online ? null : () => { setBannerSeen(true); setWhy(closestLoser(gameState)) }} />}
+        {wonBar && <Won state={gameState} onBoard={() => setBannerSeen(true)} onBoth={cmp && (() => { setBannerSeen(true); setComparing(true) })} onWhy={online ? null : () => { setBannerSeen(true); setWhy(closestLoser(gameState)) }} />}
         <div className="g-tray-float">
           {robber?.stage === 'discard' && interactive && owns(robber.pending[0]) && (
             <DiscardPanel
@@ -1300,12 +1304,12 @@ export default function GameScreen({ game, setGame, online = null, parent = null
                 <div className={`g-prompt${realTurn || noRealTurn || told ? ' g-prompt-more' : ''}`}>
                   {realTurn && (
                     <span className="g-real-turns">
-                      <button className="g-btn g-btn-primary" onClick={() => playOn(playReal(game, cmp.turn.actions))} title="Play this turn the way it went in the real game"><Icon name="on" size={14} /> {currentPlayer.name}'s real turn</button>
-                      <button className="g-btn" onClick={() => playOn(playRound(parentGame, parentAt, game, cmp.mover))} title={`Play every turn the way it went in the real game, up to ${gameState.players[cmp.mover].name}'s next one`}><Icon name="on" size={14} /><Icon name="on" size={14} /> To {gameState.players[cmp.mover].name}'s next turn</button>
+                      <button className="g-btn g-btn-primary" onClick={() => playOn(playReal(game, cmp.turn.actions))} title="Play this turn the way it went in the real game"><Icon name="on" size={14} /> Same as the real turn</button>
+                      <button className="g-btn" onClick={() => playOn(playRound(parentGame, parentAt, game, cmp.mover))} title={`Play every turn the way it went in the real game, up to ${gameState.players[cmp.mover].name}'s next one`}><Icon name="on" size={14} /><Icon name="on" size={14} /> Same until {gameState.players[cmp.mover].name}'s turn</button>
                     </span>
                   )}
                   {told ? <span className="g-no-real-turn">{told}</span> : noRealTurn && <span className="g-no-real-turn">{noRealTurn}. Then the real moves go on.</span>}
-                  {asked && showActions ? <span className="g-asked">{aboutTile(asked)}</span> : realTurn && prompt === ANY_MOVE ? null : <span>{prompt}</span>}
+                  {asked && showActions ? <span className="g-asked">{aboutTile(asked)}</span> : realTurn && prompt?.endsWith(ANY_MOVE) ? null : <span>{prompt}</span>}
                 </div>
               )}
               {showActions && <div className="g-tiles">

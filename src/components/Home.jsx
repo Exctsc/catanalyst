@@ -38,7 +38,7 @@ const NAME_KEY = 'catanalyst.name'
 const savedName = () => { try { return window.localStorage.getItem(NAME_KEY) ?? '' } catch { return '' } }
 
 // Landing screen: start a game, bring in a board, resume or open a game.
-export default function Home({ error, games = [], joinCode = '', onJoin, onResume, onDelete, onRename, onImport, onNewGame, onEditor, onScreenshot }) {
+export default function Home({ error, games = [], joinCode = '', onJoin, onResume, onDelete, onRename, onImport, onNewGame, onEditor, onScreenshot, onExample }) {
   const [name, setName] = useState(savedName)
   const [code, setCode] = useState(joinCode)
   const join = () => {
@@ -60,11 +60,13 @@ export default function Home({ error, games = [], joinCode = '', onJoin, onResum
       <div className="g-home">
         <Hero>
           <h1>Catanalyst</h1>
-          <p>Change one move. Play it again on the same dice.</p>
+          <p>Change one Catan move. Keep the same dice.</p>
           <span className="g-row">
             <ThemeSwitch />
+            {games.length === 0 && <button className="g-btn g-btn-primary" onClick={onExample}>Try this turn</button>}
             {games.length > 0 && <button className="g-btn g-btn-primary" onClick={() => onResume(games[0].id)}>Go on playing</button>}
-            <button className={`g-btn${games.length ? '' : ' g-btn-primary'}`} onClick={() => document.getElementById('new-game').scrollIntoView({ block: 'start' })}>New game</button>
+            <button className="g-btn" onClick={() => document.getElementById('new-game').scrollIntoView({ block: 'start' })}>New game</button>
+            {games.length > 0 && <button className="g-btn" onClick={onExample}>Try this turn</button>}
           </span>
         </Hero>
         <div className="g-home-card">

@@ -28,6 +28,10 @@ export function cardMoves(before, after) {
   return from === -1 || to === -1 ? [] : [{ from, to, resource: RESOURCES.find(r => gained[to][r] > 0), n: 1 }];
 }
 
+// Whether a roll left a player's hand as it was. Not said of a 7: that brings nobody anything, and the robber speaks for itself.
+export const paidNothing = (before, after, player) =>
+  after.dice !== before.dice && after.dice?.total !== 7 && held(after.players[player]) === held(before.players[player]);
+
 // When the count of a winner's points starts, and how long it stays on each, in ms.
 export const COUNT = { start: 260, step: 360 };
 
