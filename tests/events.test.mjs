@@ -1,6 +1,6 @@
 // What the board shows of a move: who gets which card from where, and how a winner's points add up.
 import { replay } from '../src/game/engine.js';
-import { cardMoves, countPoints, inARow } from '../src/game/events.js';
+import { cardMoves, countPoints, inARow, paidNothing } from '../src/game/events.js';
 import { RESOURCES } from '../src/game/analysis.js';
 import { EDGES, HEX_TO_VERTICES, TILE_TO_RESOURCE } from '../src/game/gameRules.js';
 import { vpCardCount, longestRoadLength } from '../src/game/gameActions.js';
@@ -12,13 +12,14 @@ function check(name, cond) {
   console.log(`${cond ? 'PASS' : 'FAIL'}: ${name}`);
 }
 
-let exact = true, sources = true, steals = 0, stealsRight = true, rolls = 0, quiet = true, points = true, where = true;
+let exact = true, sources = true, steals = 0, stealsRight = true, rolls = 0, quietRolls = true, quiet = true, points = true, where = true;
 for (let seed = 1; seed <= 25; seed++) {
   const g = playGame({ seed }), { states } = replay(g.options, g.actions);
   g.actions.forEach((action, i) => {
     const [before, after] = [states[i], states[i + 1]], cards = cardMoves(before, after);
     if (action.type === 'roll') {
       rolls++;
+      after.players.forEach((p, n) => { quietRolls &&= paidNothing(before, after, n) === (after.dice.total !== 7 && !cards.some(c => c.to === n)); });
       // Every card that arrives is shown, and no other.
       after.players.forEach((p, n) => RESOURCES.forEach(r => {
         const shown = cards.filter(c => c.to === n && c.resource === r).reduce((sum, c) => sum + c.n, 0);
@@ -58,6 +59,8 @@ check('one step for each building, and the longest road as it lies', where);
   const far = EDGES.findIndex((_, i) => path.every(p => !touch(p, i) && p !== i)), two = inARow([...path, far]);
   check('two networks: all of both, each once', two.length === 6 && new Set(two).size === 6 && inARow([]).length === 0);
 }
+
+check('A roll that brings a player nothing is told from one that does, and a 7 from both', quietRolls);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

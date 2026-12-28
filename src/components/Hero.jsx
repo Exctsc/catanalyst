@@ -61,7 +61,7 @@ export default function Hero({ children }) {
       <Twin
         className="g-hero-twin" parted={scene !== SETUP}
         real={{ title: 'What happened', points: 8, quiet: true, board: { ...island, labels: true, ghosts: laid ? GAP : undefined } }}
-        line={{ title: 'One more road', points: laid ? 10 : 8, quiet: true, board: { ...island, ...(laid ? LINE : {}), labels: true, halos: laid && !counted ? ROAD : undefined, count: counted ? WON : null } }}
+        line={{ title: 'One more road: the longest, +2', points: laid ? 10 : 8, quiet: true, board: { ...island, ...(laid ? LINE : {}), labels: true, halos: laid && !counted ? ROAD : undefined, count: counted ? WON : null } }}
       >
         <button className="g-hero-dice" onClick={() => setRoll(r => ({ key: (r.key ?? 0) + 1, dice: throwDice() }))} aria-label="Roll the dice, the same for both"><Dice dice={roll.dice} fell={roll.key} /><span className="g-hero-press">Roll them</span></button>
       </Twin>

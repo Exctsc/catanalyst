@@ -9,6 +9,7 @@ import { generateBoard } from './game/boardGen'
 import { decodeBoard } from './game/boardCode'
 import { exportGame, importGame, openLibrary, saveLibrary, takeStored, freeName, renamed, STORAGE_KEY } from './game/saveFile'
 import { encodeShare, decodeShare, shareLink, readShareHash } from './game/shareLink'
+import { EXAMPLE } from './game/example'
 import { createRoom, hostAct, hostReceive, hostLeave, hostReclaim, guestReceive, emptyView } from './game/online'
 import { hostRoom, joinRoom, cleanRoomCode } from './net/peer'
 import Home from './components/Home'
@@ -127,7 +128,7 @@ export default function App() {
       // storage unavailable: a reload goes to Home
     }
   }, [screen, currentId, openAt])
-  const openShared = useEffectEvent(shared => {
+  function openLinked(shared) {
     stopHosting()
     leaveGuest()
     if (typeof shared === 'string') { setImportError(shared); setScreen('home'); return }
@@ -146,7 +147,8 @@ export default function App() {
     setCurrentId(id)
     setOpenAt({ id, at, note })
     setScreen('game')
-  })
+  }
+  const openShared = useEffectEvent(openLinked)
   useEffect(() => {
     const read = async () => {
       const code = readShareHash(window.location.hash)
@@ -371,6 +373,7 @@ export default function App() {
       onRename={(id, name) => setGames(list => renamed(list, id, name))}
       onNewGame={({ balanced, ...options }) => startGame({ board: randomBoard(balanced), ...options })}
       onEditor={() => { setScreenshot(null); setScreen('editor') }}
+      onExample={async () => openLinked(await decodeShare(EXAMPLE))}
       onScreenshot={file => { setScreenshot(file); setScreen('editor') }}
     />
   )

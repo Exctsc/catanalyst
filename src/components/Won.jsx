@@ -30,7 +30,7 @@ const grouped = steps => [...new Set(steps.map(s => s.kind))].map(kind => {
   return { kind, own, points, word: WORD[kind].length > 1 ? `${n} ${WORD[kind][n === 1 ? 0 : 1]}` : WORD[kind][0] }
 })
 
-export default function Won({ state, onWhy, onBoard }) {
+export default function Won({ state, onWhy, onBoth, onBoard }) {
   const { name, colour } = state.players[state.winner], [steps] = useState(() => countPoints(state, state.winner))
   return (
     <section className="g-won" style={{ '--who': paint(colour) }} role="status" aria-label={`${name} wins`}>
@@ -47,7 +47,8 @@ export default function Won({ state, onWhy, onBoard }) {
         </ol>
       </div>
       <span className="g-won-go">
-        {onWhy && <button className="g-btn g-btn-primary" onClick={onWhy}>What cost the game?</button>}
+        {/* On a what-if the thing to see is the real game beside it. */}
+        {onBoth ? <button className="g-btn g-btn-primary" onClick={onBoth}>See both boards</button> : onWhy && <button className="g-btn g-btn-primary" onClick={onWhy}>What cost the game?</button>}
         <button className="g-btn" onClick={onBoard}>Look at the board</button>
       </span>
     </section>

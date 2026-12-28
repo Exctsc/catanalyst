@@ -1486,7 +1486,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-hero-words > .g-row { grid-column: 1; grid-row: auto; margin-top: 6px; }
   .g-hero h1 { font-size: 58px; }
   .g-hero p { font-size: 22px; }
-  .g-hero .g-btn { padding: 12px 24px 14px; font-size: 22px; }
+  .g-hero .g-btn { padding: 12px 18px 14px; font-size: 20px; }
   /* One island at a time, and the two names as switches between them. */
   .g-hero-dice .g-dice { gap: 16px; }
   .g-hero-dice .g-die { --half: 19px; width: 38px; height: 38px; }
@@ -2415,3 +2415,32 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
   .g-dice-spot { left: 178px; }
   .g-dice-spot .g-dice-total { margin-left: 1px; font-size: 21px; }
 }
+
+/* Nothing lies on a harbour: a phone's board leaves room for the tab of the card tray below it, and for the sign of a
+   what-if above it. */
+@media (max-width: 720px) {
+  .g-game:where(:not(.g-replaying, .g-foot)) .g-center { box-sizing: border-box; padding-bottom: 24px; background: var(--g-floor); }
+  .g-game.g-trading .g-center { padding-bottom: max(24px, var(--covered, 0px)); }
+  .g-game .g-center:has(> .g-other) { padding-top: 46px; }
+  /* A replay has two more buttons in the head, where the dice lie. There they go to the free corner of the board. */
+  .g-game.g-replaying .g-dice-spot { position: absolute; left: 10px; top: auto; bottom: 10px; transform: none; }
+}
+/* On a computer the same goes for the two boards side by side: a long line about a move gets the width of its board, and
+   the island lies below it. */
+@media (min-width: 721px) {
+  .g-hero-twin .g-twin-line .g-twin-name span { max-width: 160px; white-space: normal; line-height: 1.15; }
+  .g-compare .g-twin:has(.g-said-long) { --top: 66px; }
+  .g-compare .g-twin-text:has(.g-said-long) { width: max-content; max-height: 58px; }
+}
+/* The words on a link someone sent are dark on their light card, like every other panel's. */
+.g-toast.g-copy-link { color: var(--g-text); }
+@media (max-width: 720px) {
+  .g-game .g-center:has(> .g-other) { background: var(--g-other-floor); }
+  /* On a phone they stand above the island, not on it, until they are put away. */
+  .g-game .g-toast.g-greeting { position: relative; top: auto; left: auto; flex-shrink: 0; align-self: center; width: calc(100% - 16px); margin-top: 8px; padding: 8px 8px 9px 14px; font-size: 16px; line-height: 1.35; transform: none; }
+  .g-game .g-center:has(> .g-greeting) { padding-top: 0; }
+  .g-center:has(> .g-greeting) > :is(.g-other, .g-board-top) { display: none; }
+}
+/* Three buttons beside the words at home: the words keep to one line, off the island below. */
+@media (min-width: 721px) and (max-width: 1500px) { .g-hero .g-btn { padding: 12px 20px 14px; font-size: 21px; } }
+@media (min-width: 721px) and (max-width: 1200px) { .g-hero .g-btn { padding: 9px 14px 11px; font-size: 18px; } }
