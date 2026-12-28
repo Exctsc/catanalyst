@@ -2419,7 +2419,7 @@ button, input, select, textarea { font-family: inherit; word-spacing: inherit; }
 /* Nothing lies on a harbour: a phone's board leaves room for the tab of the card tray below it, and for the sign of a
    what-if above it. */
 @media (max-width: 720px) {
-  .g-game:not(.g-replaying) .g-center { box-sizing: border-box; padding-bottom: 24px; background: var(--g-floor); }
+  .g-game:where(:not(.g-replaying, .g-foot)) .g-center { box-sizing: border-box; padding-bottom: 24px; background: var(--g-floor); }
   .g-game.g-trading .g-center { padding-bottom: max(24px, var(--covered, 0px)); }
   .g-game .g-center:has(> .g-other) { padding-top: 46px; }
   /* A replay has two more buttons in the head, where the dice lie. There they go to the free corner of the board. */
